@@ -1,0 +1,62 @@
+# Changelog — MeteoAlerta
+
+Todos los cambios notables de este proyecto se documentan en este archivo.
+
+El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y el proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
+
+## [Sin publicar]
+
+### Añadido
+### Corregido
+### Cambiado
+
+---
+
+## [3.0.6] — actual
+
+Versión actual en producción (`package.json`).
+
+### Añadido
+- **Panel de administración completo** en `/admin` con 8 pestañas: panel, alertas, notificaciones, usuarios, códigos postales, mapa de alertas, configuración y tests.
+- Refactor del admin en módulos (`src/components/admin/`): tipos, helpers, design system, tablas ordenables/paginadas, preview de destinatarios, import/export CSV de códigos postales.
+- Salud de cron, cobertura CP→zona, tendencias, ficha de usuario con drawer, buscador global y auditoría.
+- Mapa interactivo de alertas activas por código postal en el admin (con edición de CP desde el mapa).
+- Tarjetas de alertas dinámicas: cuenta atrás, barra de vigencia, badge "NUEVA", acordeón in-situ y animaciones de lista/detalle/tooltip.
+- Rediseño visual con tokens semánticos, dark mode robusto, mapa oscuro y navegación con pill/badge.
+- Selector de zona AEMET con todas las zonas disponibles y preselección en el modal de CP.
+- Geocodificación de códigos postales vía Zippopotam con 5 workers en paralelo y cancelación en salida.
+- Formularios de soporte conectados a la función de contacto con destino `SUPPORT_EMAIL` configurable.
+- Email de contacto configurable desde el panel; literal Telegram en el mail de confirmación.
+- Código postal en el formulario de alta (sustituye el CP hardcodeado).
+- Sistema de diseño (`ui-card`, `ui-input`, `ui-label`, `ui-btn`), modo oscuro completo auditado, ajustes de móvil, accesibilidad de modales/navegación y estados de carga/offline en alertas.
+- SEO (sitemap, robots, meta mejoradas) + compartir alertas + modo oscuro.
+- Unificación de emails de contacto + link de baja directa con token HMAC en todos los correos.
+
+### Corregido
+- Conexiones, tests y sesión del worker en el admin; verificación de conectividad.
+- Errores reales de las Edge Functions visibles en el admin (en vez del genérico "non-2xx"), cierre de sesión automática al caducar el token.
+- Tiles de mapa sin API key: sustitución de CARTO (ahora requiere API key) por OSM claro y Esri Dark Gray Canvas con atribución correcta.
+- Altura del sticky de pestañas del admin; cierre de sesión al caducar el token.
+- Dominio correcto `alertasmeteo.vercel.app` en SEO, sitemap, robots y enlaces de compartir.
+- Carga global de tipografía Hanken Grotesk + Material Symbols; parseo de fechas `dd/MM/yyyy`.
+- Botón de "avisos activos" muestra la lista cuando hay varias alertas.
+- Geocodificación de CP (zippopotam) con reintentos y caché.
+
+### Cambiado
+- `AdminPage` partido en módulos reutilizables (`admin/`).
+- Design system del admin con tokens semánticos y tipografía mínima.
+- Alertas leídas desde el endpoint del Worker en lugar de directamente de Supabase (evita RLS).
+- Code splitting con chunks manuales (`react-vendor`, `motion`, `supabase`, `icons`) e imágenes en WebP.
+
+---
+
+## Referencias rápidas del historial
+
+Los commits recientes que inspiraron estos cambios (formato `tipo(alcance)`):
+
+- `fix(admin)`: conexiones, tests, sesión del worker y verificación de conectividad
+- `feat(admin)`: refactor en módulos, preview de destinatarios, auto-refresh, tablas ordenables, donut de severidad, CSV
+- `feat`: tarjetas dinámicas, redesign con tokens, zona AEMET desplegable, panel admin con salud de cron
+- `fix`: tiles sin API key, dominio en SEO, fechas y tipografía
+
+> **Nota**: al publicar una nueva versión, mueve el bloque de `[Sin publicar]` a una entrada nueva con fecha y actualiza la versión en `package.json`.

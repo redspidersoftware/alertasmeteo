@@ -1,99 +1,118 @@
-# AEMET Weather Alerts Dashboard 🌦️
+# Panel de Alertas Meteorológicas AEMET 🌦️
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/redspidersoftware/alertasmeteo)
+[![Desplegar en Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/redspidersoftware/alertasmeteo)
 
-Real-time weather alert monitoring system for Spain using AEMET OpenData API.
+Sistema de monitorización de alertas meteorológicas en tiempo real para España utilizando la API AEMET OpenData.
 
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![React](https://img.shields.io/badge/React-18-blue)
+![Licencia](https://img.shields.io/badge/licencia-MIT-blue.svg)
+![React](https://img.shields.io/badge/React-19-blue)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)
 
-## Features
+## Características
 
-- 🗺️ **Interactive Map** - Visualize alerts across Spain with severity-based color coding
-- 🔔 **Real-time Alerts** - Live updates from AEMET OpenData API
-- 🌍 **Bilingual** - Full support for Spanish and English
-- 🔐 **User Authentication** - Secure registration and login with Supabase
-- 📧 **Email Verification** - User verification workflow
-- 🎯 **Smart Filtering** - Filter alerts by type and severity
-- 📱 **Responsive Design** - Works on desktop, tablet, and mobile
+- 🗺️ **Mapa interactivo** - Visualiza las alertas en toda España con colores según severidad
+- 🔔 **Alertas en tiempo real** - Actualizaciones en vivo desde la API AEMET OpenData
+- 🌍 **Bilingüe** - Soporte completo para español e inglés
+- 🔐 **Autenticación de usuarios** - Registro e inicio de sesión seguros con Supabase
+- 📧 **Verificación por email** - Flujo de verificación de usuarios
+- 🎯 **Filtrado inteligente** - Filtra alertas por tipo y severidad
+- 📱 **Diseño responsive** - Funciona en escritorio, tablet y móvil
 
-## Tech Stack
+## Stack tecnológico
 
-- **Frontend**: React 18 + TypeScript + Vite
-- **Styling**: TailwindCSS + Framer Motion
-- **Database**: Supabase (PostgreSQL)
-- **Authentication**: Supabase Auth
-- **Maps**: React Leaflet
+- **Frontend**: React 19 + TypeScript + Vite
+- **Estilos**: TailwindCSS + Framer Motion
+- **Base de datos**: Supabase (PostgreSQL)
+- **Autenticación**: Supabase Auth
+- **Mapas**: React Leaflet
 - **API**: AEMET OpenData
 
-## Getting Started
+## Puesta en marcha
 
-### Prerequisites
+### Requisitos previos
 
 - Node.js 18+
-- npm or yarn
-- Supabase account
-- AEMET API key
+- npm o yarn
+- Cuenta en Supabase
+- API key de AEMET
 
-### Installation
+### Instalación
 
-1. Clone the repository
-\`\`\`bash
+1. Clona el repositorio
+```bash
 git clone https://github.com/redspidersoftware/alertasmeteo.git
 cd alertasmeteo
-\`\`\`
+```
 
-2. Install dependencies
-\`\`\`bash
+2. Instala las dependencias
+```bash
 npm install
-\`\`\`
+```
 
-3. Set up environment variables
-\`\`\`bash
+3. Configura las variables de entorno
+```bash
 cp .env.example .env
-\`\`\`
+```
 
-Edit `.env` with your credentials:
-\`\`\`
-VITE_AEMET_API_KEY=your_aemet_api_key
-VITE_SUPABASE_URL=your_supabase_url
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-\`\`\`
+Edita `.env` con tus credenciales:
+```
+VITE_AEMET_API_KEY=tu_api_key_aemet
+VITE_SUPABASE_URL=tu_url_supabase
+VITE_SUPABASE_ANON_KEY=tu_clave_anon_supabase
+```
 
-4. Set up Supabase database
-- Run the SQL in `supabase_schema.sql` in your Supabase SQL Editor
+4. Configura la base de datos de Supabase
+   - Ejecuta el SQL de `supabase_schema.sql` en el SQL Editor de Supabase
 
-5. Start development server
-\`\`\`bash
+5. Inicia el servidor de desarrollo
+```bash
 npm run dev
-\`\`\`
+```
 
-Visit `http://localhost:5173`
+Visita `http://localhost:5173`
 
-## Deployment
+## Despliegue
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for detailed deployment instructions to Vercel or Netlify.
+Consulta [DEPLOYMENT.md](DEPLOYMENT.md) para las instrucciones detalladas de despliegue en Vercel o Netlify.
 
-## Project Structure
+## Estructura del proyecto
 
-\`\`\`
+```
 alertasmeteo/
 ├── src/
-│   ├── components/      # React components
-│   ├── context/         # React context (Auth, Language)
-│   ├── services/        # API services
-│   ├── lib/            # Supabase client
-│   └── types/          # TypeScript types
-├── public/             # Static assets
-├── supabase_schema.sql # Database schema
-└── DEPLOYMENT.md       # Deployment guide
-\`\`\`
+│   ├── components/      # Componentes React
+│   ├── context/         # Contextos de React (Auth, Language)
+│   ├── services/        # Servicios de API
+│   ├── lib/            # Cliente de Supabase
+│   └── types/          # Tipos TypeScript
+├── public/             # Recursos estáticos
+├── supabase_schema.sql # Esquema de la base de datos
+└── DEPLOYMENT.md       # Guía de despliegue
+```
 
-## License
+## 📚 Documentación
+
+| Documento | Contenido |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Arquitectura, estructura de carpetas y decisiones técnicas |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Flujo de trabajo, convenciones de código y commits |
+| [CHANGELOG.md](CHANGELOG.md) | Registro de cambios por versión |
+| [ENVIRONMENT.md](ENVIRONMENT.md) | Todas las variables de entorno (frontend y Edge Functions) |
+| [API.md](API.md) | Integraciones: AEMET, Supabase, Worker, Edge Functions, mapas |
+| [ADMIN.md](ADMIN.md) | Panel de administración `/admin` |
+| [PWA.md](PWA.md) | PWA, Service Worker y notificaciones push |
+| [TESTING.md](TESTING.md) | Guía de tests (Vitest + Testing Library) |
+| [SECURITY.md](SECURITY.md) | Seguridad: RLS, tokens HMAC, secrets |
+| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Errores frecuentes y solución |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Despliegue a Vercel/Netlify |
+| [ROADMAP.md](ROADMAP.md) | Hoja de ruta y deuda técnica |
+
+> Los archivos `SUPABASE_FIX.md`, `VERCEL_FIX.md` y `VERCEL_ENV_FIX.md` son guías puntuales de problemas concretos.
+
+## Licencia
 
 MIT
 
-## Author
+## Autor
 
 Red Spider Software

@@ -1,0 +1,63 @@
+# Hoja de Ruta — MeteoAlerta
+
+> Planificación de mejoras futuras. Edita este archivo según prioridades y avances.
+
+**Leyenda de estado**: `⬜ Pendiente` · `🔄 En curso` · `✅ Hecho` · `⏸️ Pausado`
+
+---
+
+## Versión actual
+
+- **Versión**: 3.0.6 (`package.json`)
+- **Último foco**: panel de administración (refactor, mapa, tests del worker, salud), tarjetas dinámicas, redesign con tokens y dark mode.
+
+---
+
+## Próximos pasos (corto plazo)
+
+- ⬜ Revisar y **limpiar los archivos `*_FIX.md`** → consolidarlos en [TROUBLESHOOTING.md](TROUBLESHOOTING.md) si ya no son necesarios.
+- ⬜ **README en español** (o bilingüe) + enlaces a toda la documentación nueva.
+- ⬜ Revisar la **política RLS abierta** (`Allow all auth users to read all profiles`) — decidir si se elimina o se reemplaza por una vista admin segura vía Edge Function.
+- ⬜ Añadir **CI en GitHub Actions** (lint + test + build en cada PR). Ya existe `.github/` preparado.
+- ⬜ Completar **cobertura de tests** (componentes y hooks principales).
+
+## Medio plazo
+
+- ⬜ **Gestión de incidencias meteorológicas**: historial y evolución de alertas por zona.
+- ⬜ **Suscripción por zona/código postal**: avisos de zonas distintas a la del usuario.
+- ⬜ **Emails transaccionales**: bienvenida, resumen diario, alertas relevantes (ya hay base con `send-confirmation`).
+- ⬜ **Favoritos / alertas guardadas** por usuario.
+- ⬜ **Modo widget embebible** (iframe) para sitios de terceros.
+- ⬜ **Mejoras de rendimiento**: precarga de tiles, virtualización de listas largas.
+- ⬜ **Auditoría de accesibilidad completa** (WCAG 2.1 AA) con herramientas automatizadas.
+- ⬜ **Internacionalización completa**: revisar claves de `LanguageProvider` y añadir tests de i18n.
+
+## Largo plazo
+
+- ⬜ App ** nativa** (Capacitor/React Native) reutilizando la lógica de servicios.
+- ⬜ **Predicciones** por localidad además de avisos.
+- ⬜ Integración con **más fuentes** (MeteoGalicia, AEMET por autonomías…).
+- ⬜ **Multi-país** (extendiendo el modelo CAP más allá de España).
+- ⬜ Panel admin con **roles** (admin/operador) y 2FA.
+
+---
+
+## Deuda técnica conocida
+
+| Útem | Detalle |
+|---|---|
+| Enrutado manual | `App.tsx` usa `window.location.pathname`; con más rutas valorar react-router. |
+| Política RLS abierta | Cualquier usuario autenticado lee todos los perfiles (ver SECURITY.md). |
+| Claves con fallback | `src/lib/supabase.ts` tiene URL/keys por defecto hardcodeadas; revisar para producción. |
+| Archios `*_FIX.md` | Son notas históricas; migrar lo vigente a TROUBLESHOOTING.md. |
+| Worker fuera del repo | El Cloudflare Worker no está en este repositorio; documentar o versionarlo aparte. |
+| `dist/` versionado | `dist/` está en `.gitignore`, pero si hay artifacts sueltos, revisar. |
+
+---
+
+## Cómo usar este archivo
+
+1. Mueve un ítem a `🔄 En curso` cuando empieces.
+2. Mueve a `✅ Hecho` y anótalo en [CHANGELOG.md](CHANGELOG.md) al terminar.
+3. Revisa las prioridades en cada release.
+4. Añade "Deuda técnica" en cuanto detectes algo pendiente.

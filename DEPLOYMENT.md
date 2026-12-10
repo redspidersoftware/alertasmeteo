@@ -1,75 +1,75 @@
-# Deployment Guide - AEMET Weather Alerts
+# Guía de Despliegue - Alertas Meteorológicas AEMET
 
-## Prerequisites
-✅ Supabase project created and configured
-✅ Database schema executed (see `supabase_schema.sql`)
-✅ Environment variables configured
+## Requisitos previos
+✅ Proyecto de Supabase creado y configurado
+✅ Esquema de la base de datos ejecutado (ver `supabase_schema.sql`)
+✅ Variables de entorno configuradas
 
-## Step 1: Prepare for Deployment
+## Paso 1: Preparar el despliegue
 
-### Build the Application
+### Compilar la aplicación
 ```bash
 npm run build
 ```
 
-This creates an optimized production build in the `dist/` folder.
+Esto crea una compilación optimizada para producción en la carpeta `dist/`.
 
-## Step 2: Deploy to Vercel (Recommended - Free Tier)
+## Paso 2: Desplegar en Vercel (Recomendado - Plan gratuito)
 
-### Option A: Using Vercel CLI
-1. Install Vercel CLI:
+### Opción A: Usando Vercel CLI
+1. Instala Vercel CLI:
    ```bash
    npm install -g vercel
    ```
 
-2. Deploy:
+2. Despliega:
    ```bash
    vercel
    ```
 
-3. Follow the prompts and configure environment variables when asked.
+3. Sigue las indicaciones y configura las variables de entorno cuando te lo solicite.
 
-### Option B: Using Vercel Dashboard
-1. Go to [vercel.com](https://vercel.com) and sign in with GitHub
-2. Click "Add New Project"
-3. Import your Git repository (push your code to GitHub first)
-4. Configure Environment Variables in the Vercel dashboard:
-   - `VITE_AEMET_API_KEY` = Your AEMET API Key
-   - `VITE_USE_MOCK` = `false` (for production)
+### Opción B: Usando el panel de Vercel
+1. Ve a [vercel.com](https://vercel.com) e inicia sesión con GitHub
+2. Haz clic en "Add New Project"
+3. Importa tu repositorio Git (primero sube tu código a GitHub)
+4. Configura las variables de entorno en el panel de Vercel:
+   - `VITE_AEMET_API_KEY` = Tu API Key de AEMET
+   - `VITE_USE_MOCK` = `false` (para producción)
    - `VITE_SUPABASE_URL` = `https://ewfbpmlcbmkvedgbqfgj.supabase.co`
-   - `VITE_SUPABASE_ANON_KEY` = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...` (your full key)
-5. Click "Deploy"
+   - `VITE_SUPABASE_ANON_KEY` = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...` (tu clave completa)
+5. Haz clic en "Deploy"
 
-## Step 3: Verify Deployment
+## Paso 3: Verificar el despliegue
 
-1. Visit your deployed URL (e.g., `https://your-app.vercel.app`)
-2. Test user registration
-3. Check Supabase Dashboard to verify data is being saved
-4. Test login/logout functionality
+1. Visita tu URL desplegada (por ejemplo, `https://tu-app.vercel.app`)
+2. Prueba el registro de usuarios
+3. Revisa el panel de Supabase para verificar que los datos se están guardando
+4. Prueba el inicio y cierre de sesión
 
-## Alternative Hosting Options
+## Opciones de hosting alternativas
 
-### Netlify (Also Free)
-1. Go to [netlify.com](https://netlify.com)
-2. Drag and drop your `dist/` folder
-3. Configure environment variables in Site Settings
+### Netlify (También gratuito)
+1. Ve a [netlify.com](https://netlify.com)
+2. Arrastra y suelta tu carpeta `dist/`
+3. Configura las variables de entorno en Site Settings
 
-### GitHub Pages (Static Only - No Server-Side)
-Not recommended for this app as it requires environment variables at build time.
+### GitHub Pages (Solo estático - Sin lado servidor)
+No se recomienda para esta aplicación, ya que necesita variables de entorno en tiempo de compilación.
 
-## Important Notes
+## Notas importantes
 
-- **Environment Variables**: Never commit `.env` to Git. Add it to `.gitignore`.
-- **Supabase RLS**: Ensure Row Level Security policies are properly configured.
-- **Email Verification**: For production, configure Supabase Email Templates in Authentication > Email Templates.
+- **Variables de entorno**: Nunca subas `.env` a Git. Añádelo a `.gitignore`.
+- **RLS de Supabase**: Asegúrate de que las políticas de Row Level Security estén correctamente configuradas.
+- **Verificación de email**: En producción, configura las plantillas de email de Supabase en Authentication > Email Templates.
 
-## Troubleshooting
+## Solución de problemas
 
-**Issue**: "Invalid API key" errors
-- **Solution**: Verify environment variables are set correctly in Vercel/Netlify dashboard
+**Problema**: Errores de "Invalid API key"
+- **Solución**: Verifica que las variables de entorno estén bien configuradas en el panel de Vercel/Netlify
 
-**Issue**: Users can't register
-- **Solution**: Check Supabase logs and ensure the `users` table exists with correct policies
+**Problema**: Los usuarios no pueden registrarse
+- **Solución**: Revisa los logs de Supabase y asegúrate de que la tabla `users` existe con las políticas correctas
 
-**Issue**: Build fails
-- **Solution**: Run `npm run build` locally first to catch any errors
+**Problema**: La compilación falla
+- **Solución**: Ejecuta `npm run build` en local primero para detectar cualquier error
