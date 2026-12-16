@@ -74,6 +74,10 @@ export type Tab = 'panel' | 'alertas' | 'notificaciones' | 'usuarios' | 'codigos
 
 export const TOKEN_KEY = 'meteoalerta-admin-token';
 export const ADMIN_USER_KEY = 'meteoalerta-admin-user';
+/** Marca de cuándo se inició sesión (el token HMAC caduca a las 12 h) */
+export const ADMIN_TS_KEY = 'meteoalerta-admin-ts';
+/** Para avisar solo una vez de la caducidad próxima de la sesión */
+export const ADMIN_WARNED_KEY = 'meteoalerta-admin-warned';
 export const TOTAL_POSTAL_PAGES = 38;
 
 /* Una zona + sus códigos postales, usado por el preview de destinatarios (A1) */

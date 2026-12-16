@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import type { ReactNode, FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -6,13 +6,18 @@ import { AdminMap } from './AdminMap';
 import type { MapPoint } from './AdminMap';
 import { HealthBadge, BarChart, DonutChart } from './AdminWidgets';
 import type { BarPoint } from './AdminWidgets';
+import { useDarkMode } from '../hooks/useDarkMode';
+import { useModalFocus } from '../hooks/useModalFocus';
+import { ConfirmDialog } from './admin/ConfirmDialog';
+import type { ConfirmRequest } from './admin/ConfirmDialog';
+import { STAT_GRAD, SERVICE_HEX, ADMIN_HEX } from '../theme/admin';
 
 // Módulos del panel (refactor C1): tipos, helpers y UI reutilizable
 import type {
     AdminUser, AdminStats, WorkerUser, WeatherAlert, NotifLog, PostalMapping,
     WStats, LStats, AuditEntry, ServiceHealth, CoverageInfo, Tab,
 } from './admin/types';
-import { TOKEN_KEY, ADMIN_USER_KEY, TOTAL_POSTAL_PAGES } from './admin/types';
+import { TOKEN_KEY, ADMIN_USER_KEY, ADMIN_TS_KEY, ADMIN_WARNED_KEY, TOTAL_POSTAL_PAGES } from './admin/types';
 import {
     parseV, fmtDT, fmtD, rel, expiresSoon, parseHours, parseLevels, parseAudit,
     dayKey, weekStart, downloadCsv, sev, ch, normalizeZone, alertZoneKeys, extractFnError,
@@ -28,6 +33,21 @@ import { PostalTools } from './admin/PostalTools';
 
 /* ══════════════ PÁGINA ADMIN ══════════════ */
 
+/** Reloj de Madrid en vivo, aislado: evita re-renderizar el panel entero cada segundo. */
+const MadridClock = () => {
+    const [t, setT] = useState('--:--:--');
+    useEffect(() => {
+        const fmt = new Intl.DateTimeFormat('es-ES', {
+            timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+        });
+        const tick = () => setT(fmt.format(new Date()));
+        tick();
+        const iv = window.setInterval(tick, 1000);
+        return () => window.clearInterval(iv);
+    }, []);
+    return <span className="font-mono">{t}</span>;
+};
+
 export const AdminPage = () => {
     const [token, setToken] = useState<string | null>(() => sessionStorage.getItem(TOKEN_KEY));
     const [username, setUsername] = useState('');
@@ -35,13 +55,16 @@ export const AdminPage = () => {
     const [loginLoading, setLoginLoading] = useState(false);
     const [loginError, setLoginError] = useState<string | null>(null);
 
+    // Modo oscuro: mismo hook/clave que la app (la clase .dark va en <html>)
+    const { dark: darkMode, toggle: toggleDarkMode } = useDarkMode();
+
     const [tab, setTab] = useState<Tab>('panel');
     const loaded = useRef<Set<string>>(new Set());
     const [toast, setToast] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
-    const [clock, setClock] = useState('--:--:--');
 
     // Panel
     const [panelLoading, setPanelLoading] = useState(false);
+    const [panelError, setPanelError] = useState<string | null>(null);
 
     // Usuarios
     const [users, setUsers] = useState<AdminUser[]>([]);
@@ -56,6 +79,9 @@ export const AdminPage = () => {
     const [alertsLoading, setAlertsLoading] = useState(false);
     const [wForm, setWForm] = useState({ severity: '', area: '', active: 'true', limit: '100' });
     const [openAlert, setOpenAlert] = useState<string | null>(null);
+    // Búsqueda libre + paginación local de la lista de alertas (filas en acordeón)
+    const [alertQuery, setAlertQuery] = useState('');
+    const [alertLimit, setAlertLimit] = useState(20);
 
     // Logs
     const [logs, setLogs] = useState<NotifLog[]>([]);
@@ -70,6 +96,7 @@ export const AdminPage = () => {
     // Códigos postales
     const [postal, setPostal] = useState<PostalMapping[]>([]);
     const [postalProgress, setPostalProgress] = useState({ done: 0, loading: false });
+    const [postalFailed, setPostalFailed] = useState(0);
     const [postalSearch, setPostalSearch] = useState('');
     const [postalModal, setPostalModal] = useState<{ cp: string; zone: string; prov: string; isNew: boolean; customZone?: boolean } | null>(null);
     const [postalSaving, setPostalSaving] = useState(false);
@@ -77,6 +104,13 @@ export const AdminPage = () => {
     // Config
     const [cfg, setCfg] = useState<Record<string, string>>({});
     const [cfgLoading, setCfgLoading] = useState(false);
+    // Campos del borrador con cambios sin guardar (bloquean el auto-refresco)
+    const [dirtyFields, setDirtyFields] = useState<Set<string>>(new Set());
+    const [savingBlock, setSavingBlock] = useState<string | null>(null);
+    const dirtyRef = useRef(false);
+    useEffect(() => { dirtyRef.current = dirtyFields.size > 0; }, [dirtyFields]);
+    const markDirty = (f: string) => setDirtyFields(prev => { const n = new Set(prev); n.add(f); return n; });
+    const clearDirty = (fs: string[]) => setDirtyFields(prev => { const n = new Set(prev); fs.forEach(f => n.delete(f)); return n; });
 
     // Tests
     const [testResult, setTestResult] = useState<Record<string, { loading: boolean; ok?: boolean; msg: string }>>({});
@@ -103,6 +137,7 @@ export const AdminPage = () => {
     const [cfgDraft, setCfgDraft] = useState({
         tgHours: '', tgLevels: ['red', 'orange'] as string[], twHours: '',
         aemetInterval: '15', aemetRetry: '2',
+        dailyTime: '', supportEmail: '',
     });
 
     // C2 · selects controlados de la pestaña Tests
@@ -115,7 +150,38 @@ export const AdminPage = () => {
         twHours: parseHours(c.twitter_forecast_hours, [8, 20]).join(', '),
         aemetInterval: String(c.aemet_check_interval_minutes || '15'),
         aemetRetry: String(c.aemet_retry_delay_seconds || '2'),
+        dailyTime: c.daily_forecast_time || '',
+        supportEmail: c.support_email || '',
     });
+
+    /* ── Confirmaciones estilizadas (sustituyen a window.confirm) ── */
+    const [confirmReq, setConfirmReq] = useState<ConfirmRequest | null>(null);
+    const askConfirm = (title: string, message: string, opts?: { confirmLabel?: string; danger?: boolean }) =>
+        new Promise<boolean>(resolve => {
+            setConfirmReq({
+                title, message,
+                confirmLabel: opts?.confirmLabel,
+                danger: opts?.danger,
+                resolve: ok => { setConfirmReq(null); resolve(ok); },
+            });
+        });
+
+    /* ── Foco/Escape de los modales (useModalFocus) ── */
+    const postalModalRef = useRef<HTMLDivElement>(null);
+    const previewRef = useRef<HTMLDivElement>(null);
+    const drawerRef = useRef<HTMLElement>(null);
+    const closePostalModal = useCallback(() => setPostalModal(null), []);
+    const closePreview = useCallback(() => setPreviewAlert(null), []);
+    const closeDrawer = useCallback(() => setSelUser(null), []);
+    useModalFocus(!!postalModal, closePostalModal, postalModalRef);
+    useModalFocus(!!previewAlert, closePreview, previewRef);
+    useModalFocus(!!selUser, closeDrawer, drawerRef);
+
+    /** Envoltorio para tests que envían mensajes reales: pide confirmación antes. */
+    const askThenRun = async (message: string, run: () => void) => {
+        const ok = await askConfirm('Envío real', message, { confirmLabel: 'Enviar' });
+        if (ok) run();
+    };
 
     const notify = (type: 'ok' | 'err', msg: string) => {
         setToast({ type, msg });
@@ -127,20 +193,35 @@ export const AdminPage = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token]);
 
+    // Aviso de caducidad: el token HMAC del panel vive 12 h; avisamos 1 h antes
     useEffect(() => {
-        const tick = () => setClock(new Intl.DateTimeFormat('es-ES', {
-            timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
-        }).format(new Date()));
-        tick();
-        const iv = window.setInterval(tick, 1000);
+        if (!token) return undefined;
+        const check = () => {
+            const ts = Number(sessionStorage.getItem(ADMIN_TS_KEY) || 0);
+            if (!ts) return;
+            if (Date.now() - ts > 11 * 3600 * 1000 && !sessionStorage.getItem(ADMIN_WARNED_KEY)) {
+                sessionStorage.setItem(ADMIN_WARNED_KEY, '1');
+                notify('err', 'La sesión del panel caduca en ~1 hora. Guarda tu trabajo: podrás volver a entrar con tus credenciales.');
+            }
+        };
+        check();
+        const iv = window.setInterval(check, 5 * 60 * 1000);
         return () => window.clearInterval(iv);
-    }, []);
+    }, [token]);
 
-    // A2 · auto-refresco: recarga la pestaña activa cada 2 min si la pestaña del navegador está visible
+    // A2 · auto-refresco: recarga la pestaña activa cada 2 min si la pestaña del
+    // navegador está visible. Se salta cuando molestaría: mientras se escribe en
+    // un campo, con un modal abierto, en Configuración con cambios sin guardar y
+    // en Códigos Postales (descarga de 38 páginas ? solo manual).
     useEffect(() => {
         if (!token || !autoRefresh) return undefined;
         const refresh = () => {
             if (document.hidden) return;
+            const ae = document.activeElement as HTMLElement | null;
+            if (ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return;
+            if (postalModal || previewAlert || selUser || confirmReq) return;
+            if (tab === 'codigos') return;
+            if (tab === 'config' && dirtyRef.current) return;
             goto(tab, true);
             setLastRefresh(new Date());
         };
@@ -149,14 +230,7 @@ export const AdminPage = () => {
         document.addEventListener('visibilitychange', onVis);
         return () => { window.clearInterval(iv); document.removeEventListener('visibilitychange', onVis); };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [token, autoRefresh, tab]);
-
-    useEffect(() => {
-        if (!selUser) return undefined;
-        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelUser(null); };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [selUser]);
+    }, [token, autoRefresh, tab, postalModal, previewAlert, selUser, confirmReq]);
 
     const invoke = async (fn: string, body: Record<string, unknown>) => {
         const { data, error, response } = await supabase.functions.invoke(fn, { body: { ...body, token } });
@@ -177,14 +251,27 @@ export const AdminPage = () => {
     const callApi = (body: Record<string, unknown>) => invoke('admin-api', body);
     const callWorker = (body: Record<string, unknown>) => invoke('admin-worker', body);
 
+    /* ── Caché compartida de alertas activas ──
+       Las alertas activas se necesitan en Panel, Usuarios, Códigos, Mapa y
+       Tests: sin caché se descargaban hasta 4 veces seguidas. TTL de 60 s. */
+    const alertsCache = useRef<{ key: string; t: number; data: { alerts: WeatherAlert[]; stats?: WStats } } | null>(null);
+    const fetchActiveAlerts = async (force = false) => {
+        const hit = alertsCache.current;
+        if (!force && hit && hit.key === 'active-500' && Date.now() - hit.t < 60_000) return hit.data;
+        const data = await callWorker({ action: 'get-weather-alerts', params: { active: 'true', limit: '500' } });
+        alertsCache.current = { key: 'active-500', t: Date.now(), data };
+        return data;
+    };
+
     /* ── PANEL ── */
     const loadPanel = async (force = false) => {
         if (loaded.current.has('panel') && !force) return;
         setPanelLoading(true);
+        setPanelError(null);
         try {
             const from30 = new Date(Date.now() - 30 * 86400 * 1000).toISOString();
             const [a, l, u, c, l30] = await Promise.allSettled([
-                callWorker({ action: 'get-weather-alerts', params: { active: 'true', limit: '500' } }),
+                fetchActiveAlerts(force),
                 callWorker({ action: 'get-logs', params: { limit: '8' } }),
                 callApi({ action: 'list' }),
                 callWorker({ action: 'get-config' }),
@@ -193,8 +280,15 @@ export const AdminPage = () => {
             if (a.status === 'fulfilled') { setAlerts(a.value.alerts || []); setWStats(a.value.stats || wStats); }
             if (l.status === 'fulfilled') { setLogs(l.value.logs || []); setLStats(l.value.stats || lStats); }
             if (u.status === 'fulfilled') { setUsers(u.value.users || []); setStats(u.value.stats || null); }
-            if (c.status === 'fulfilled') { setCfg(c.value.config || {}); syncCfgDraft(c.value.config || {}); }
+            if (c.status === 'fulfilled') { setCfg(c.value.config || {}); if (!dirtyRef.current) syncCfgDraft(c.value.config || {}); }
             if (l30.status === 'fulfilled') setLogs30(l30.value.logs || []);
+
+            // Avisamos si alguna sección falló (antes se ignoraba en silencio)
+            const failed = [a, l, u, c, l30].filter(r => r.status === 'rejected') as PromiseRejectedResult[];
+            if (failed.length > 0) {
+                const reason = failed[0].reason;
+                setPanelError(`${failed.length} sección${failed.length > 1 ? 'es' : ''} no pudo${failed.length > 1 ? 'n' : ''} cargarse: ${reason instanceof Error ? reason.message : 'error de conexión'}`);
+            }
             loaded.current.add('panel');
             loaded.current.add('usuarios');
             loaded.current.add('config');
@@ -208,7 +302,7 @@ export const AdminPage = () => {
         try {
             const [list, al, lg] = await Promise.allSettled([
                 callApi({ action: 'list' }),
-                callWorker({ action: 'get-weather-alerts', params: { active: 'true', limit: '500' } }),
+                fetchActiveAlerts(force),
                 callWorker({ action: 'get-logs', params: { limit: '300' } }),
             ]);
             if (list.status === 'fulfilled') {
@@ -224,7 +318,12 @@ export const AdminPage = () => {
     };
 
     const handleDeleteUser = async (u: AdminUser) => {
-        if (!confirm(`¿Eliminar definitivamente a ${u.email}?\n\nEsta acción no se puede deshacer.`)) return;
+        const ok = await askConfirm(
+            'Eliminar usuario',
+            `¿Eliminar definitivamente a ${u.email}? Esta acción no se puede deshacer.`,
+            { confirmLabel: 'Eliminar' },
+        );
+        if (!ok) return;
         try {
             await callApi({ action: 'delete', userId: u.id, targetEmail: u.email });
             setUsers(prev => prev.filter(x => x.id !== u.id));
@@ -273,19 +372,20 @@ export const AdminPage = () => {
     const loadPostalCodes = async (force = false) => {
         if (loaded.current.has('postal') && !force) return;
         setPostalProgress({ done: 0, loading: true });
+        setPostalFailed(0);
         // Las alertas activas son necesarias para calcular la cobertura CP↔zona
-        void callWorker({ action: 'get-weather-alerts', params: { active: 'true', limit: '500' } })
+        void fetchActiveAlerts(force)
             .then(data => setAlerts(data.alerts || []))
             .catch(() => { /* la cobertura se recalculará cuando haya datos */ });
         const all: PostalMapping[] = [];
-        let next = 0; let done = 0;
+        let next = 0; let done = 0; let failed = 0;
         const run = async () => {
             while (next < TOTAL_POSTAL_PAGES) {
                 const page = next++;
                 try {
                     const data = await callWorker({ action: 'get-postal-codes', params: { page: String(page) } });
                     all.push(...(data.mappings || []));
-                } catch { /* skip page */ }
+                } catch { failed++; }
                 done++;
                 setPostalProgress({ done, loading: done < TOTAL_POSTAL_PAGES });
             }
@@ -295,6 +395,11 @@ export const AdminPage = () => {
         setPostal(all);
         loaded.current.add('postal');
         setPostalProgress({ done: TOTAL_POSTAL_PAGES, loading: false });
+        // Antes las páginas fallidas se ignoraban en silencio ? base incompleta
+        if (failed > 0) {
+            setPostalFailed(failed);
+            notify('err', `${failed} de ${TOTAL_POSTAL_PAGES} páginas fallaron: la base puede estar incompleta`);
+        }
     };
 
     const savePostal = async () => {
@@ -323,7 +428,8 @@ export const AdminPage = () => {
     };
 
     const deletePostal = async (cp: string) => {
-        if (!confirm(`¿Eliminar el código postal ${cp}?`)) return;
+        const ok = await askConfirm('Eliminar código postal', `¿Eliminar el código postal ${cp}? Los usuarios de ese CP dejarían de recibir alertas de su zona.`, { confirmLabel: 'Eliminar' });
+        if (!ok) return;
         try {
             await callWorker({ action: 'delete-postal-code', params: { postal_code: cp } });
             setPostal(prev => prev.filter(p => p.postal_code !== cp));
@@ -337,7 +443,7 @@ export const AdminPage = () => {
         if (loaded.current.has('mapa') && !force) return;
         setMapLoading(true);
         try {
-            const data = await callWorker({ action: 'get-weather-alerts', params: { active: 'true', limit: '500' } });
+            const data = await fetchActiveAlerts(force);
             setMapAlerts(data.alerts || []);
             loaded.current.add('mapa');
             if (!loaded.current.has('postal')) await loadPostalCodes();
@@ -381,17 +487,23 @@ export const AdminPage = () => {
         try {
             const data = await callWorker({ action: 'get-config' });
             setCfg(data.config || {});
-            syncCfgDraft(data.config || {});
+            // No pisamos el borrador si hay cambios sin guardar (p. ej. por auto-refresco)
+            if (!dirtyRef.current) syncCfgDraft(data.config || {});
             loaded.current.add('config');
         } catch (err) { notify('err', err instanceof Error ? err.message : 'Error cargando configuración'); }
         finally { setCfgLoading(false); }
     };
 
+    /** Guarda una clave; devuelve true/false y avisa del error en pantalla. */
     const saveRawConfig = async (key: string, value: string) => {
         try {
             await callWorker({ action: 'save-config', key, value });
             setCfg(prev => ({ ...prev, [key]: value }));
-        } catch (err) { console.warn(`No se pudo guardar la clave ${key}:`, err); }
+            return true;
+        } catch (err) {
+            notify('err', `No se pudo guardar "${key}": ${err instanceof Error ? err.message : 'error de conexión'}`);
+            return false;
+        }
     };
 
     const logAudit = (what: string) => {
@@ -400,22 +512,52 @@ export const AdminPage = () => {
         void saveRawConfig('admin_audit_log', JSON.stringify(next));
     };
 
-    const saveConfigValues = async (entries: [string, string][], okMsg = '¡Guardado!') => {
+    /**
+     * Guarda un bloque de configuración con feedback (spinner + toast),
+     * y si algo falla hace rollback de las claves ya escritas para no
+     * dejar la configuración guardada a medias.
+     */
+    const saveConfigValues = async (
+        entries: [string, string][],
+        okMsg = '¡Guardado!',
+        block?: string,
+        dirtyKeys: string[] = [],
+    ) => {
+        if (block) setSavingBlock(block);
+        const prev: Record<string, string> = {};
+        const written: string[] = [];
         try {
             for (const [k, v] of entries) {
+                prev[k] = cfg[k] ?? '';
                 await callWorker({ action: 'save-config', key: k, value: v });
-                setCfg(prev => ({ ...prev, [k]: v }));
+                written.push(k);
+                setCfg(p => ({ ...p, [k]: v }));
             }
+            clearDirty(dirtyKeys);
             logAudit(`Configuración actualizada: ${entries.map(e => e[0]).join(', ')}`);
             notify('ok', okMsg);
-        } catch (err) { notify('err', err instanceof Error ? err.message : 'Error al guardar'); }
+            return true;
+        } catch (err) {
+            // Rollback best-effort de lo que ya se había escrito
+            for (const k of written) {
+                try {
+                    await callWorker({ action: 'save-config', key: k, value: prev[k] });
+                    setCfg(p => ({ ...p, [k]: prev[k] }));
+                } catch { /* sin red no hay rollback: se avisa abajo */ }
+            }
+            const saved = written.length > 0 ? ` Se revirtieron ${written.length} cambio${written.length > 1 ? 's' : ''}.` : '';
+            notify('err', `${err instanceof Error ? err.message : 'Error al guardar'}.${saved}`);
+            return false;
+        } finally {
+            if (block) setSavingBlock(null);
+        }
     };
 
     /* ── TESTS ── */
     const loadWorkerData = async (force = false) => {
         if (loaded.current.has('tests') && !force) return;
         const [alertsRes, usersRes, predRes] = await Promise.allSettled([
-            callWorker({ action: 'get-weather-alerts', params: { active: 'true', limit: '100' } }),
+            fetchActiveAlerts(force),
             callWorker({ action: 'get-users' }),
             callWorker({ action: 'run-test', path: '/test-national-prediction' }),
         ]);
@@ -603,11 +745,21 @@ export const AdminPage = () => {
     const logout = (reason?: string) => {
         sessionStorage.removeItem(TOKEN_KEY);
         sessionStorage.removeItem(ADMIN_USER_KEY);
+        sessionStorage.removeItem(ADMIN_TS_KEY);
+        sessionStorage.removeItem(ADMIN_WARNED_KEY);
         setToken(null);
-        setUsers([]); setStats(null);
+        // Limpia todo el estado de la sesión anterior (evita parpadeos al reentrar)
+        loaded.current.clear();
+        alertsCache.current = null;
+        setUsers([]); setStats(null); setUsersError(null);
+        setAlerts([]); setWStats({ extreme: 0, severe: 0, moderate: 0, minor: 0, total: 0 });
+        setLogs([]); setLStats({ email: 0, telegram: 0, push: 0, total: 0 }); setLogs30([]);
+        setMapAlerts([]); setPostal([]); setPostalFailed(0); setPostalSearch('');
+        setCfg({}); setCfgDraft({ tgHours: '', tgLevels: ['red', 'orange'], twHours: '', aemetInterval: '15', aemetRetry: '2', dailyTime: '', supportEmail: '' });
+        setDirtyFields(new Set()); setSavingBlock(null); setPanelError(null);
+        setTestResult({}); setWorkerAlerts([]); setWorkerUsers([]); setNationalPrediction('Cargando...');
+        setSelUser(null); setGSearch(''); setGOpen(false); setPreviewAlert(null); setPostalModal(null);
         setUsername(''); setPassword('');
-        setSelUser(null); setGSearch(''); setGOpen(false);
-        setLogs30([]);
         setTab('panel');
         if (reason) setLoginError(reason);
     };
@@ -658,7 +810,7 @@ export const AdminPage = () => {
                             {group.items.map(it => (
                                 <button key={it.id} onMouseDown={e => { e.preventDefault(); it.go(); }}
                                     className="w-full text-left px-4 py-2.5 flex items-center gap-3 hover:bg-canvas transition-colors border-t border-line/20">
-                                    <span className="w-7 h-7 rounded-lg bg-[#d7e2ff] flex items-center justify-center flex-shrink-0">
+                                    <span className="w-7 h-7 rounded-lg bg-brand/15 flex items-center justify-center flex-shrink-0">
                                         <span className="material-symbols-outlined text-brand-ink" style={{ fontSize: 15 }}>{it.icon}</span>
                                     </span>
                                     <div className="min-w-0 flex-1">
@@ -684,6 +836,8 @@ export const AdminPage = () => {
             if (!data?.success) throw new Error(data?.error || 'Error de autenticación');
             sessionStorage.setItem(TOKEN_KEY, data.token);
             sessionStorage.setItem(ADMIN_USER_KEY, username);
+            sessionStorage.setItem(ADMIN_TS_KEY, String(Date.now()));
+            sessionStorage.removeItem(ADMIN_WARNED_KEY);
             setToken(data.token);
         } catch (err) { setLoginError(err instanceof Error ? err.message : 'Error de autenticación'); }
         finally { setLoginLoading(false); }
@@ -738,7 +892,7 @@ export const AdminPage = () => {
         items.push({
             id: 'aemet', label: 'Alertas AEMET',
             desc: 'Descarga periódicamente las alertas oficiales de la API de AEMET, las guarda en base de datos y avisa a los usuarios de las zonas afectadas.',
-            icon: 'cloud_sync', color: '#f97316',
+            icon: 'cloud_sync', color: SERVICE_HEX.aemet,
             last: aemetLast,
             state: !aemetLast ? 'unknown' : aemetAge > aemetMaxMs ? 'down' : aemetAge > aemetMaxMs * 0.7 ? 'warn' : 'ok',
             hint: `cada ${intervalMin} min`,
@@ -751,7 +905,7 @@ export const AdminPage = () => {
         items.push({
             id: 'telegram', label: 'Resumen Telegram',
             desc: 'Envía al canal de Telegram un resumen con las alertas activas a las horas configuradas, filtrando por los niveles de severidad elegidos.',
-            icon: 'send', color: '#0088cc',
+            icon: 'send', color: SERVICE_HEX.telegram,
             last: tgLast,
             state: !tgLast ? 'unknown' : tgAge > 26 * 3600e3 ? 'down' : tgAge > 20 * 3600e3 ? 'warn' : 'ok',
             hint: `horas: ${parseHours(cfg.telegram_summary_hours, [9, 17]).map(h => `${h}h`).join(' · ')}`,
@@ -765,7 +919,7 @@ export const AdminPage = () => {
         items.push({
             id: 'daily', label: 'Previsión diaria',
             desc: 'Cada día envía la previsión meteorológica por email y Telegram a la hora programada a todos los usuarios suscritos.',
-            icon: 'wb_twilight', color: '#7c3aed',
+            icon: 'wb_twilight', color: SERVICE_HEX.daily,
             last: parseV(cfg.last_daily_sent_date) || parseV(cfg.last_daily_sent_id),
             state: sentToday ? 'ok' : pastSched ? 'down' : 'ok',
             hint: sentToday ? `enviada hoy a las ${sched}` : `programada a las ${sched}`,
@@ -778,7 +932,7 @@ export const AdminPage = () => {
         items.push({
             id: 'twitter', label: 'Twitter / X',
             desc: 'Publica automáticamente la predicción nacional en X (Twitter) a las horas configuradas, sin intervención manual.',
-            icon: 'alternate_email', color: '#475569',
+            icon: 'alternate_email', color: SERVICE_HEX.twitter,
             last: twLast,
             state: !twLast ? 'unknown' : twAge > 26 * 3600e3 ? 'down' : twAge > 22 * 3600e3 ? 'warn' : 'ok',
             hint: `horas: ${parseHours(cfg.twitter_forecast_hours, [8, 20]).map(h => `${h}h`).join(' · ')}`,
@@ -920,9 +1074,9 @@ export const AdminPage = () => {
                     <section className="bg-surface rounded-3xl shadow-xl border border-surface-2 p-6">
                         <form onSubmit={handleLogin} className="flex flex-col gap-4">
                             {loginError && (
-                                <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 flex items-start gap-2">
-                                    <span className="material-symbols-outlined text-red-500" style={{ fontSize: 18 }}>error</span>
-                                    <p className="text-xs text-red-700">{loginError}</p>
+                                <div className="bg-[var(--err-tint)] border border-[var(--err-border)] rounded-xl px-4 py-3 flex items-start gap-2">
+                                    <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 18 }}>error</span>
+                                    <p className="text-xs text-[var(--err-ink)]">{loginError}</p>
                                 </div>
                             )}
                             <Field label="Usuario">
@@ -955,9 +1109,12 @@ export const AdminPage = () => {
 
     /* ══════════ PANELES DE PESTAÑAS ══════════ */
 
-    const runServiceTest = (svc: ServiceHealth) => {
+    const runServiceTest = async (svc: ServiceHealth) => {
         if (!svc.test) return;
-        if (svc.test.confirm && !window.confirm(svc.test.confirm)) return;
+        if (svc.test.confirm) {
+            const ok = await askConfirm('Ejecutar test con envío real', svc.test.confirm, { confirmLabel: 'Ejecutar' });
+            if (!ok) return;
+        }
         if (svc.id === 'twitter') {
             void runTwitterIntent();
             return;
@@ -969,20 +1126,37 @@ export const AdminPage = () => {
         const activeAlerts = alerts.slice(0, 6);
         return (
             <div className="space-y-5">
-                {downServices.length > 0 && (
-                    <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
-                        className="bg-red-50 border border-red-200 rounded-2xl px-4 sm:px-5 py-3.5 flex flex-wrap items-center gap-3">
-                        <span className="w-9 h-9 rounded-xl bg-red-100 flex items-center justify-center flex-shrink-0">
-                            <span className="material-symbols-outlined text-[#b3261e]" style={{ fontSize: 20 }}>error</span>
+                {panelError && (
+                    <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
+                        className="bg-[var(--err-tint)] border border-[var(--err-border)] rounded-2xl px-4 sm:px-5 py-3.5 flex flex-wrap items-center gap-3">
+                        <span className="w-9 h-9 rounded-xl bg-surface flex items-center justify-center flex-shrink-0">
+                            <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 20 }}>cloud_off</span>
                         </span>
                         <div className="flex-1 min-w-[200px]">
-                            <p className="text-xs font-extrabold text-[#b91c1c]">
+                            <p className="text-xs font-extrabold text-[var(--err-ink)]">Datos parciales</p>
+                            <p className="text-xs text-ink-500">{panelError}</p>
+                        </div>
+                        <button onClick={() => void loadPanel(true)} disabled={panelLoading}
+                            className={`${BTN} px-3.5 py-2 bg-surface border border-line text-ink-700 hover:border-brand/60 hover:text-brand-ink`}>
+                            <span className="material-symbols-outlined" style={{ fontSize: 15 }}>refresh</span>Reintentar
+                        </button>
+                    </motion.div>
+                )}
+
+                {downServices.length > 0 && (
+                    <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
+                        className="bg-[var(--err-tint)] border border-[var(--err-border)] rounded-2xl px-4 sm:px-5 py-3.5 flex flex-wrap items-center gap-3">
+                        <span className="w-9 h-9 rounded-xl bg-surface flex items-center justify-center flex-shrink-0">
+                            <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 20 }}>error</span>
+                        </span>
+                        <div className="flex-1 min-w-[200px]">
+                            <p className="text-xs font-extrabold text-[var(--err-ink)]">
                                 {downServices.length} servicio{downServices.length > 1 ? 's' : ''} caído{downServices.length > 1 ? 's' : ''}
                             </p>
-                            <p className="text-xs text-red-700/80">{downServices.map(s => s.label).join(' · ')}</p>
+                            <p className="text-xs text-ink-500">{downServices.map(s => s.label).join(' · ')}</p>
                         </div>
                         <button onClick={() => goto('tests')}
-                            className={`${BTN} px-3.5 py-2 bg-surface border border-red-200 text-[#b91c1c] hover:bg-red-100`}>
+                            className={`${BTN} px-3.5 py-2 bg-surface border border-line text-ink-700 hover:border-brand/60 hover:text-brand-ink`}>
                             <span className="material-symbols-outlined" style={{ fontSize: 15 }}>science</span>Probar ahora
                         </button>
                     </motion.div>
@@ -990,34 +1164,34 @@ export const AdminPage = () => {
 
                 {postal.length > 0 && coverage.unmapped.length > 0 && (
                     <motion.button initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} onClick={() => goto('codigos')}
-                        className="w-full bg-amber-50 border border-amber-200 rounded-2xl px-4 sm:px-5 py-3 flex items-center gap-3 text-left hover:bg-amber-100/70 transition-colors">
-                        <span className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0">
-                            <span className="material-symbols-outlined text-[#b45309]" style={{ fontSize: 18 }}>coverage</span>
+                        className="w-full bg-[var(--warn-tint)] border border-[var(--warn-border)] rounded-2xl px-4 sm:px-5 py-3 flex items-center gap-3 text-left hover:brightness-[0.98] dark:hover:brightness-110 transition-all">
+                        <span className="w-8 h-8 rounded-lg bg-surface flex items-center justify-center flex-shrink-0">
+                            <span className="material-symbols-outlined text-[var(--warn-ink)]" style={{ fontSize: 18 }}>coverage</span>
                         </span>
                         <div className="flex-1 min-w-0">
-                            <p className="text-xs font-extrabold text-[#92400e]">
+                            <p className="text-xs font-extrabold text-[var(--warn-ink)]">
                                 {coverage.unmapped.length} alerta{coverage.unmapped.length > 1 ? 's' : ''} activa{coverage.unmapped.length > 1 ? 's' : ''} sin códigos postales que la reciban
                             </p>
-                            <p className="text-xs text-amber-700 truncate">Cobertura actual: {coverage.pct}% de las alertas · pulsa para revisar el mapeo</p>
+                            <p className="text-xs text-ink-500 truncate">Cobertura actual: {coverage.pct}% de las alertas · pulsa para revisar el mapeo</p>
                         </div>
-                        <span className="material-symbols-outlined text-[#b45309] flex-shrink-0" style={{ fontSize: 18 }}>arrow_forward</span>
+                        <span className="material-symbols-outlined text-[var(--warn-ink)] flex-shrink-0" style={{ fontSize: 18 }}>arrow_forward</span>
                     </motion.button>
                 )}
 
                 <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-                    <StatCard icon="warning" color="linear-gradient(135deg,#f97316,#ea580c)" label="Alertas activas" value={wStats.total || alerts.length} hint="AEMET en tiempo real" />
-                    <StatCard icon="group" color="linear-gradient(135deg,#003f87,#0056b3)" label="Usuarios" value={stats?.total ?? '—'}
-                        hint={stats ? `${stats.verified} verificados` : 'cargando'} spark={userWeekly.map(w => w.value)} sparkColor="#003f87" />
-                    <StatCard icon="notifications" color="linear-gradient(135deg,#0891b2,#06b6d4)" label="Notificaciones" value={lStats.total}
-                        hint={`${lStats.telegram} telegram · ${lStats.email} email · ${lStats.push} push`} spark={notifDaily.map(p => p.value)} sparkColor="#0891b2" />
-                    <StatCard icon="wb_twilight" color="linear-gradient(135deg,#16a34a,#22c55e)" label="Previsión diaria" value={cfg.daily_forecast_time || '—'} hint={`Último: ${cfg.last_daily_sent_id || 'ninguno'}`} />
+                    <StatCard icon="warning" color={STAT_GRAD.orange} label="Alertas activas" value={wStats.total || alerts.length} hint="AEMET en tiempo real" />
+                    <StatCard icon="group" color={STAT_GRAD.brand} label="Usuarios" value={stats?.total ?? '—'}
+                        hint={stats ? `${stats.verified} verificados` : 'cargando'} spark={userWeekly.map(w => w.value)} sparkColor={ADMIN_HEX.brand} />
+                    <StatCard icon="notifications" color={STAT_GRAD.cyan} label="Notificaciones" value={lStats.total}
+                        hint={`${lStats.telegram} telegram · ${lStats.email} email · ${lStats.push} push`} spark={notifDaily.map(p => p.value)} sparkColor={ADMIN_HEX.cyan} />
+                    <StatCard icon="wb_twilight" color={STAT_GRAD.green} label="Previsión diaria" value={cfg.daily_forecast_time || '—'} hint={`Último: ${cfg.last_daily_sent_id || 'ninguno'}`} />
                 </div>
 
                 <div className="grid lg:grid-cols-5 gap-5">
                     <div className="lg:col-span-3 space-y-5">
                         <Card icon="warning" title="Alertas activas" sub="Pulsa una fila para ver el detalle completo"
                             action={<button onClick={() => goto('alertas')} className={`${BTN} px-3 py-2 bg-surface-3 text-ink-700 hover:bg-surface-2`}>Ver todas</button>}>
-                            {panelLoading ? <Loading /> : activeAlerts.length === 0 ? (
+                            {panelLoading ? <Loading rows={4} text="Cargando alertas activas..." /> : activeAlerts.length === 0 ? (
                                 <Empty icon="weather_sunny" title="Sin alertas activas" sub="Todo tranquilo por ahora" />
                             ) : (
                                 <div className="flex flex-col gap-2.5">
@@ -1076,8 +1250,8 @@ export const AdminPage = () => {
                                             </div>
                                             {res && !res.loading && (
                                                 <p className={`text-xs font-semibold px-3 py-2 rounded-xl border break-words ${res.ok
-                                                    ? 'bg-green-50 text-green-800 border-green-200'
-                                                    : 'bg-red-50 text-red-700 border-red-200'}`}>
+                                                    ? 'bg-[var(--ok-tint)] text-[var(--ok-ink)] border-[var(--ok-border)]'
+                                                    : 'bg-[var(--err-tint)] text-[var(--err-ink)] border-[var(--err-border)]'}`}>
                                                     {res.ok ? '✓ ' : '✗ '}{res.msg.replace(/\s+/g, ' ').slice(0, 160)}
                                                 </p>
                                             )}
@@ -1093,19 +1267,19 @@ export const AdminPage = () => {
                                     <div className="flex items-center justify-between gap-2 mb-3">
                                         <p className="text-xs font-extrabold text-ink-700">Notificaciones · 30 días</p>
                                         <div className="flex items-center gap-2.5 flex-wrap justify-end">
-                                            <span className="flex items-center gap-1 text-xs font-bold text-ink-500"><span className="w-2 h-2 rounded-sm" style={{ background: '#0277bd' }} />{logs30Stats.email} email</span>
-                                            <span className="flex items-center gap-1 text-xs font-bold text-ink-500"><span className="w-2 h-2 rounded-sm" style={{ background: '#0088cc' }} />{logs30Stats.telegram} tg</span>
-                                            <span className="flex items-center gap-1 text-xs font-bold text-ink-500"><span className="w-2 h-2 rounded-sm" style={{ background: '#5e35b1' }} />{logs30Stats.push} push</span>
+                                            <span className="flex items-center gap-1 text-xs font-bold text-ink-500"><span className="w-2 h-2 rounded-sm" style={{ background: ADMIN_HEX.email }} />{logs30Stats.email} email</span>
+                                            <span className="flex items-center gap-1 text-xs font-bold text-ink-500"><span className="w-2 h-2 rounded-sm" style={{ background: ADMIN_HEX.telegram }} />{logs30Stats.telegram} tg</span>
+                                            <span className="flex items-center gap-1 text-xs font-bold text-ink-500"><span className="w-2 h-2 rounded-sm" style={{ background: ADMIN_HEX.push }} />{logs30Stats.push} push</span>
                                         </div>
                                     </div>
-                                    <BarChart data={notifDaily} color="#0891b2" />
+                                    <BarChart data={notifDaily} color={ADMIN_HEX.cyan} />
                                 </div>
                                 <div className="min-w-0 md:border-l md:border-line/30 md:pl-5">
                                     <div className="flex items-center justify-between gap-2 mb-3">
                                         <p className="text-xs font-extrabold text-ink-700">Altas de usuarios · 12 semanas</p>
                                         <p className="text-[11px] font-bold text-ink-500">{userWeekly.reduce((n, w) => n + w.value, 0)} nuevos</p>
                                     </div>
-                                    <BarChart data={userWeekly} color="#003f87" />
+                                    <BarChart data={userWeekly} color={ADMIN_HEX.brand} />
                                 </div>
                             </div>
                         </Card>
@@ -1118,10 +1292,10 @@ export const AdminPage = () => {
                                     centerValue={wStats.total || alerts.length}
                                     centerLabel="activas"
                                     slices={[
-                                        { label: 'Extremas', value: wStats.extreme, color: '#b3261e' },
-                                        { label: 'Severas', value: wStats.severe, color: '#e65100' },
-                                        { label: 'Moderadas', value: wStats.moderate, color: '#f59e0b' },
-                                        { label: 'Leves', value: wStats.minor, color: '#0277bd' },
+                                        { label: 'Extremas', value: wStats.extreme, color: ADMIN_HEX.err },
+                                        { label: 'Severas', value: wStats.severe, color: ADMIN_HEX.severe },
+                                        { label: 'Moderadas', value: wStats.moderate, color: ADMIN_HEX.warn },
+                                        { label: 'Leves', value: wStats.minor, color: ADMIN_HEX.minor },
                                     ]}
                                 />
                             )}
@@ -1131,7 +1305,7 @@ export const AdminPage = () => {
                     <div className="lg:col-span-2">
                         <Card icon="notifications" title="Actividad reciente" sub="Últimas notificaciones enviadas"
                             action={<button onClick={() => goto('notificaciones')} className={`${BTN} px-3 py-2 bg-surface-3 text-ink-700 hover:bg-surface-2`}>Historial</button>}>
-                            {panelLoading ? <Loading /> : logs.length === 0 ? (
+                            {panelLoading ? <Loading rows={4} text="Cargando actividad reciente..." /> : logs.length === 0 ? (
                                 <Empty icon="notifications_off" title="Sin notificaciones" />
                             ) : (
                                 <div className="flex flex-col gap-2">
@@ -1159,7 +1333,13 @@ export const AdminPage = () => {
         );
     };
 
-    const renderAlertas = () => (
+    const renderAlertas = () => {
+        const q = alertQuery.trim().toLowerCase();
+        const alertList = q
+            ? alerts.filter(a => `${a.event} ${a.area_desc || ''} ${a.headline || ''} ${a.aemet_id || a.id}`.toLowerCase().includes(q))
+            : alerts;
+        const shown = alertList.slice(0, alertLimit);
+        return (
         <div className="space-y-5">
             <Card icon="filter_alt" title="Filtros" sub="Busca por zona o tipo de fenómeno (búsqueda parcial)">
                 <div className="grid sm:grid-cols-2 xl:grid-cols-5 gap-3 items-end">
@@ -1189,19 +1369,25 @@ export const AdminPage = () => {
             </Card>
 
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                <StatChip label="Extremas" value={wStats.extreme} color="#b3261e" />
-                <StatChip label="Severas" value={wStats.severe} color="#e65100" />
-                <StatChip label="Moderadas" value={wStats.moderate} color="#f59e0b" />
-                <StatChip label="Leves" value={wStats.minor} color="#0277bd" />
-                <StatChip label="Total" value={wStats.total} color="#5f6368" />
+                <StatChip label="Extremas" value={wStats.extreme} color={ADMIN_HEX.err} />
+                <StatChip label="Severas" value={wStats.severe} color={ADMIN_HEX.severe} />
+                <StatChip label="Moderadas" value={wStats.moderate} color={ADMIN_HEX.warn} />
+                <StatChip label="Leves" value={wStats.minor} color={ADMIN_HEX.minor} />
+                <StatChip label="Total" value={wStats.total} color={ADMIN_HEX.neutral} />
             </div>
 
-            <Card icon="warning" title="Alertas meteorológicas" sub={`${alerts.length} resultados · pulsa una fila para desplegar`} pad={false}>
-                {alertsLoading ? <Loading text="Consultando el servicio AEMET..." /> : alerts.length === 0 ? (
+            <Card icon="warning" title="Alertas meteorológicas" sub={`${alertList.length} de ${alerts.length} resultados · pulsa una fila para desplegar`} pad={false}>
+                <div className="p-4 border-b border-line/30">
+                    <SearchBox value={alertQuery} onChange={v => { setAlertQuery(v); setAlertLimit(20); }}
+                        placeholder="Buscar por título, zona o ID..." />
+                </div>
+                {alertsLoading ? <Loading rows={5} text="Consultando el servicio AEMET..." /> : alerts.length === 0 ? (
                     <Empty icon="weather_sunny" title="Sin resultados" sub="Prueba a cambiar los filtros de búsqueda" />
+                ) : alertList.length === 0 ? (
+                    <Empty icon="search_off" title="Sin coincidencias" sub={`Ninguna alerta coincide con "${alertQuery}"`} />
                 ) : (
                     <div className="divide-y divide-line/20">
-                        {alerts.map(a => {
+                        {shown.map(a => {
                             const s = sev(a.severity);
                             const open = openAlert === a.id;
                             return (
@@ -1219,7 +1405,7 @@ export const AdminPage = () => {
                                             <p className="text-xs text-ink-500 truncate">{a.area_desc || 'España'}</p>
                                         </div>
                                         <div className="text-right flex-shrink-0 hidden sm:block">
-                                            <p className={`text-xs font-bold ${expiresSoon(a.expires) ? 'text-[#e65100]' : 'text-ink-500'}`}>{expiresSoon(a.expires) ? '⚡ ' : ''}Expira {fmtDT(a.expires)}</p>
+                                            <p className={`text-xs font-bold ${expiresSoon(a.expires) ? 'text-[var(--warn-ink)]' : 'text-ink-500'}`}>{expiresSoon(a.expires) ? '⚡ ' : ''}Expira {fmtDT(a.expires)}</p>
                                             <p className="text-[11px] text-ink-500">Recibida {rel(a.created_at)}</p>
                                         </div>
                                         <span className="material-symbols-outlined text-ink-500 transition-transform" style={{ fontSize: 20, transform: open ? 'rotate(180deg)' : 'none' }}>expand_more</span>
@@ -1261,9 +1447,22 @@ export const AdminPage = () => {
                         })}
                     </div>
                 )}
+                {alertList.length > shown.length && (
+                    <div className="px-5 py-3.5 border-t border-line/20 bg-canvas flex items-center justify-between gap-3 flex-wrap">
+                        <p className="text-xs text-ink-500">
+                            Mostrando {shown.length} de {alertList.length} alertas
+                        </p>
+                        <button onClick={() => setAlertLimit(l => l + 20)}
+                            className={`${BTN} px-4 py-2 bg-surface-3 text-ink-700 hover:bg-surface-2`}>
+                            <span className="material-symbols-outlined" style={{ fontSize: 15 }}>expand_more</span>
+                            Mostrar 20 más
+                        </button>
+                    </div>
+                )}
             </Card>
         </div>
-    );
+        );
+    };
 
     const renderLogs = () => (
         <div className="space-y-5">
@@ -1292,14 +1491,14 @@ export const AdminPage = () => {
             </Card>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <StatChip label="Email" value={lStats.email} color="#0277bd" />
-                <StatChip label="Telegram" value={lStats.telegram} color="#0088cc" />
-                <StatChip label="Push" value={lStats.push} color="#5e35b1" />
-                <StatChip label="Total" value={lStats.total} color="#5f6368" />
+                <StatChip label="Email" value={lStats.email} color={ADMIN_HEX.minor} />
+                <StatChip label="Telegram" value={lStats.telegram} color={ADMIN_HEX.telegram} />
+                <StatChip label="Push" value={lStats.push} color={ADMIN_HEX.push} />
+                <StatChip label="Total" value={lStats.total} color={ADMIN_HEX.neutral} />
             </div>
 
             <Card icon="notifications" title="Historial de notificaciones" sub={`${logs.length} registros mostrados`} pad={false}>
-                {logsLoading ? <Loading text="Cargando notificaciones..." /> : (
+                {logsLoading ? <Loading rows={5} text="Cargando notificaciones..." /> : (
                     <DataTable<NotifLog>
                         columns={[
                             {
@@ -1379,10 +1578,10 @@ export const AdminPage = () => {
         return (
             <div className="space-y-5">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <StatCard icon="group" color="linear-gradient(135deg,#003f87,#0056b3)" label="Usuarios totales" value={stats?.total ?? '—'}
-                        spark={userWeekly.map(w => w.value)} sparkColor="#003f87" />
-                    <StatCard icon="verified_user" color="linear-gradient(135deg,#16a34a,#22c55e)" label="Verificados" value={stats?.verified ?? '—'} />
-                    <StatCard icon="markunread_mailbox" color="linear-gradient(135deg,#f97316,#ea580c)" label="Con código postal" value={stats?.withPostalCode ?? '—'} />
+                    <StatCard icon="group" color={STAT_GRAD.brand} label="Usuarios totales" value={stats?.total ?? '—'}
+                        spark={userWeekly.map(w => w.value)} sparkColor={ADMIN_HEX.brand} />
+                    <StatCard icon="verified_user" color={STAT_GRAD.green} label="Verificados" value={stats?.verified ?? '—'} />
+                    <StatCard icon="markunread_mailbox" color={STAT_GRAD.orange} label="Con código postal" value={stats?.withPostalCode ?? '—'} />
                 </div>
 
                 <Card icon="person_search" title="Usuarios registrados" sub="Busca por nombre, email o código postal · pulsa una fila para ver la ficha" pad={false}
@@ -1392,7 +1591,7 @@ export const AdminPage = () => {
                                 <span className="material-symbols-outlined" style={{ fontSize: 15 }}>refresh</span>Recargar
                             </button>
                             <button onClick={exportUsersCsv} disabled={filteredUsers.length === 0}
-                                className={`${BTN} px-3.5 py-2 bg-[#0f7b3f] text-white shadow hover:brightness-110`}>
+                                className={`${BTN} px-3.5 py-2 bg-[var(--ok)] text-white shadow hover:brightness-110`}>
                                 <span className="material-symbols-outlined" style={{ fontSize: 15 }}>download</span>CSV
                             </button>
                         </div>
@@ -1425,19 +1624,19 @@ export const AdminPage = () => {
                             )}
                             {hasFilters && (
                                 <button onClick={() => { setSearch(''); setUserFilter('all'); setUserProv(''); }}
-                                    className="px-3 py-1.5 rounded-full text-xs font-bold text-[#b91c1c] bg-red-50 border border-red-200 hover:bg-red-100 transition-all">
+                                    className="px-3 py-1.5 rounded-full text-xs font-bold text-[var(--err-ink)] bg-[var(--err-tint)] border border-[var(--err-border)] hover:brightness-95 dark:hover:brightness-125 transition-all">
                                     Limpiar filtros
                                 </button>
                             )}
                         </div>
                     </div>
                     {usersError && (
-                        <div className="mx-4 mt-4 bg-red-50 border border-red-200 rounded-xl px-4 py-3 flex items-center gap-2">
-                            <span className="material-symbols-outlined text-red-500" style={{ fontSize: 17 }}>error</span>
-                            <p className="text-xs text-red-700">{usersError}</p>
+                        <div className="mx-4 mt-4 bg-[var(--err-tint)] border border-[var(--err-border)] rounded-xl px-4 py-3 flex items-center gap-2">
+                            <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 17 }}>error</span>
+                            <p className="text-xs text-[var(--err-ink)]">{usersError}</p>
                         </div>
                     )}
-                    {usersLoading ? <Loading text="Cargando usuarios..." /> : (
+                    {usersLoading ? <Loading rows={5} text="Cargando usuarios..." /> : (
                         <DataTable<AdminUser>
                             columns={[
                                 {
@@ -1445,13 +1644,13 @@ export const AdminPage = () => {
                                     sortValue: u => (u.name || u.email || '').toLowerCase(),
                                     render: u => (
                                         <div className="flex items-center gap-2.5">
-                                            <div className="w-8 h-8 rounded-full bg-[#d7e2ff] flex items-center justify-center text-[#003f87] font-bold text-xs flex-shrink-0">
+                                            <div className="w-8 h-8 rounded-full bg-brand/15 flex items-center justify-center text-brand-ink font-bold text-xs flex-shrink-0">
                                                 {(u.name || u.email || '?').charAt(0).toUpperCase()}
                                             </div>
                                             <div className="min-w-0">
                                                 <div className="flex items-center gap-1.5">
                                                     <p className="font-bold truncate max-w-[180px]">{u.name || '—'}</p>
-                                                    {u.isVerified && <span className="material-symbols-outlined text-[#16a34a] flex-shrink-0" style={{ fontSize: 14 }} title="Verificado">verified</span>}
+                                                    {u.isVerified && <span className="material-symbols-outlined text-[var(--ok-ink)] flex-shrink-0" style={{ fontSize: 14 }} title="Verificado">verified</span>}
                                                 </div>
                                                 <p className="text-xs text-ink-500 truncate max-w-[180px]">{u.email}</p>
                                             </div>
@@ -1477,7 +1676,7 @@ export const AdminPage = () => {
                                     key: 'acciones', label: 'Acciones', className: 'text-right',
                                     render: u => (
                                         <button onClick={e => { e.stopPropagation(); handleDeleteUser(u); }}
-                                            className={`${BTN} px-3 py-1.5 bg-red-50 hover:bg-red-100 text-[#ba1a1a] ml-auto`}>
+                                            className={`${BTN} px-3 py-1.5 bg-[var(--err-tint)] hover:brightness-95 dark:hover:brightness-125 text-[var(--err-ink)] ml-auto`}>
                                             <span className="material-symbols-outlined" style={{ fontSize: 14 }}>delete</span><span className="hidden sm:inline">Eliminar</span>
                                         </button>
                                     ),
@@ -1501,10 +1700,10 @@ export const AdminPage = () => {
     const renderCodigos = () => (
         <div className="space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <StatCard icon="pin_drop" color="linear-gradient(135deg,#003f87,#0056b3)" label="Códigos postales" value={postal.length || '—'}
+                <StatCard icon="pin_drop" color={STAT_GRAD.brand} label="Códigos postales" value={postal.length || '—'}
                     hint={postalProgress.loading ? `Cargando ${postalProgress.done}/${TOTAL_POSTAL_PAGES}` : 'base de datos AEMET'} />
-                <StatCard icon="map" color="linear-gradient(135deg,#0891b2,#06b6d4)" label="Zonas AEMET" value={uniqueZones.length || '—'} hint="provincias y zonas costeras" />
-                <StatCard icon="location_city" color="linear-gradient(135deg,#f97316,#ea580c)" label="Provincias" value={uniqueProvinces.length || '—'} />
+                <StatCard icon="map" color={STAT_GRAD.cyan} label="Zonas AEMET" value={uniqueZones.length || '—'} hint="provincias y zonas costeras" />
+                <StatCard icon="location_city" color={STAT_GRAD.orange} label="Provincias" value={uniqueProvinces.length || '—'} />
             </div>
 
             <PostalTools
@@ -1521,6 +1720,24 @@ export const AdminPage = () => {
                     });
                 }}
             />
+
+            {postalFailed > 0 && (
+                <div className="bg-[var(--warn-tint)] border border-[var(--warn-border)] rounded-2xl px-4 sm:px-5 py-3.5 flex flex-wrap items-center gap-3">
+                    <span className="w-9 h-9 rounded-xl bg-surface flex items-center justify-center flex-shrink-0">
+                        <span className="material-symbols-outlined text-[var(--warn-ink)]" style={{ fontSize: 20 }}>cloud_off</span>
+                    </span>
+                    <div className="flex-1 min-w-[200px]">
+                        <p className="text-xs font-extrabold text-[var(--warn-ink)]">
+                            {postalFailed} de {TOTAL_POSTAL_PAGES} páginas fallaron al descargarse
+                        </p>
+                        <p className="text-xs text-ink-500">La base de códigos postales puede estar incompleta.</p>
+                    </div>
+                    <button onClick={() => void loadPostalCodes(true)} disabled={postalProgress.loading}
+                        className={`${BTN} px-3.5 py-2 bg-surface border border-line text-ink-700 hover:border-brand/60 hover:text-brand-ink disabled:opacity-60`}>
+                        <span className="material-symbols-outlined" style={{ fontSize: 15 }}>refresh</span>Reintentar
+                    </button>
+                </div>
+            )}
 
             {postalProgress.loading && (
                 <div className="bg-surface rounded-2xl border border-line/30 shadow-sm p-5">
@@ -1548,10 +1765,10 @@ export const AdminPage = () => {
                 }>
                 {postal.length > 0 && alerts.length > 0 && (
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-                        <StatChip label="% cubierta" value={coverage.pct} color={coverage.pct === 100 ? '#16a34a' : coverage.pct >= 90 ? '#f59e0b' : '#b3261e'} />
-                        <StatChip label="Sin CP" value={coverage.unmapped.length} color={coverage.unmapped.length > 0 ? '#b3261e' : '#16a34a'} />
-                        <StatChip label="CP inválidos" value={coverage.invalid.length} color={coverage.invalid.length > 0 ? '#e65100' : '#16a34a'} />
-                        <StatChip label="Duplicados" value={coverage.duplicates.length} color={coverage.duplicates.length > 0 ? '#e65100' : '#16a34a'} />
+                        <StatChip label="% cubierta" value={coverage.pct} color={coverage.pct === 100 ? ADMIN_HEX.ok : coverage.pct >= 90 ? ADMIN_HEX.warn : ADMIN_HEX.err} />
+                        <StatChip label="Sin CP" value={coverage.unmapped.length} color={coverage.unmapped.length > 0 ? ADMIN_HEX.err : ADMIN_HEX.ok} />
+                        <StatChip label="CP inválidos" value={coverage.invalid.length} color={coverage.invalid.length > 0 ? ADMIN_HEX.warn : ADMIN_HEX.ok} />
+                        <StatChip label="Duplicados" value={coverage.duplicates.length} color={coverage.duplicates.length > 0 ? ADMIN_HEX.warn : ADMIN_HEX.ok} />
                     </div>
                 )}
 
@@ -1562,40 +1779,40 @@ export const AdminPage = () => {
                             ? `Descargando CP ${postalProgress.done}/${TOTAL_POSTAL_PAGES}`
                             : `Faltan ${alerts.length === 0 ? 'las alertas activas' : ''}${alerts.length === 0 && postal.length === 0 ? ' y ' : ''}${postal.length === 0 ? 'los códigos postales' : ''}. Pulsa Recargar en la tabla de abajo.`} />
                 ) : coverage.unmapped.length === 0 && coverage.invalid.length === 0 && coverage.duplicates.length === 0 ? (
-                    <div className="flex items-center gap-3 p-4 rounded-xl bg-green-50 border border-green-200">
-                        <span className="w-9 h-9 rounded-lg bg-green-100 flex items-center justify-center flex-shrink-0">
-                            <span className="material-symbols-outlined text-[#15803d]" style={{ fontSize: 20 }}>task_alt</span>
+                    <div className="flex items-center gap-3 p-4 rounded-xl bg-[var(--ok-tint)] border border-[var(--ok-border)]">
+                        <span className="w-9 h-9 rounded-lg bg-[var(--ok-tint)] flex items-center justify-center flex-shrink-0">
+                            <span className="material-symbols-outlined text-[var(--ok-ink)]" style={{ fontSize: 20 }}>task_alt</span>
                         </span>
                         <div>
-                            <p className="text-xs font-extrabold text-[#15803d]">Cobertura completa</p>
-                            <p className="text-xs text-green-700/80">Las {coverage.total} alertas activas tienen zonas con CP asignados y la base está limpia</p>
+                            <p className="text-xs font-extrabold text-[var(--ok-ink)]">Cobertura completa</p>
+                            <p className="text-xs text-[var(--ok-ink)]">Las {coverage.total} alertas activas tienen zonas con CP asignados y la base está limpia</p>
                         </div>
                     </div>
                 ) : (
                     <div className="space-y-4">
                         {coverage.unmapped.length > 0 && (
                             <div>
-                                <p className="text-[11px] font-bold uppercase tracking-wider text-[#b3261e] mb-2">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--err-ink)] mb-2">
                                     Alertas sin ningún CP que las reciba ({coverage.unmapped.length})
                                 </p>
                                 <div className="flex flex-col gap-2">
                                     {coverage.unmapped.slice(0, 8).map(({ alert, missing }) => {
                                         const s = sev(alert.severity);
                                         return (
-                                            <div key={alert.id} className="flex items-center gap-3 p-3 rounded-xl border border-red-100 bg-red-50/50">
+                                            <div key={alert.id} className="flex items-center gap-3 p-3 rounded-xl border border-[var(--err-border)] bg-[var(--err-tint)]">
                                                 <span className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: s.bg }}>
                                                     <span className="material-symbols-outlined" style={{ fontSize: 17, color: s.fg }}>{s.icon}</span>
                                                 </span>
                                                 <div className="min-w-0 flex-1">
                                                     <p className="text-xs font-bold text-ink truncate">{alert.event}</p>
-                                                    <p className="text-[11px] text-[#b3261e] truncate">Sin CP: {missing.join(', ')}</p>
+                                                    <p className="text-[11px] text-[var(--err-ink)] truncate">Sin CP: {missing.join(', ')}</p>
                                                 </div>
                                                 <button onClick={() => setPostalModal({
                                                     cp: '',
                                                     zone: missing[0].charAt(0).toUpperCase() + missing[0].slice(1),
                                                     prov: '', isNew: true,
                                                 })}
-                                                    className={`${BTN} px-3 py-1.5 bg-surface border border-red-200 text-[#b3261e] hover:bg-red-50 flex-shrink-0`}>
+                                                    className={`${BTN} px-3 py-1.5 bg-surface border border-[var(--err-border)] text-[var(--err-ink)] hover:bg-[var(--err-tint)] flex-shrink-0`}>
                                                     <span className="material-symbols-outlined" style={{ fontSize: 14 }}>add_location</span>Mapear CP
                                                 </button>
                                             </div>
@@ -1610,15 +1827,15 @@ export const AdminPage = () => {
                         {(coverage.invalid.length > 0 || coverage.duplicates.length > 0) && (
                             <div className="grid sm:grid-cols-2 gap-4">
                                 {coverage.invalid.length > 0 && (
-                                    <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 min-w-0">
-                                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#b45309] mb-1.5">CP con formato inválido ({coverage.invalid.length})</p>
-                                        <p className="text-xs text-amber-800 font-mono break-all">{coverage.invalid.slice(0, 12).map(p => p.postal_code || '(vacío)').join(' · ')}</p>
+                                    <div className="p-3.5 rounded-xl bg-[var(--warn-tint)] border border-[var(--warn-border)] min-w-0">
+                                        <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--warn-ink)] mb-1.5">CP con formato inválido ({coverage.invalid.length})</p>
+                                        <p className="text-xs text-[var(--warn-ink)] font-mono break-all">{coverage.invalid.slice(0, 12).map(p => p.postal_code || '(vacío)').join(' · ')}</p>
                                     </div>
                                 )}
                                 {coverage.duplicates.length > 0 && (
-                                    <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 min-w-0">
-                                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#b45309] mb-1.5">CP duplicados ({coverage.duplicates.length})</p>
-                                        <p className="text-xs text-amber-800 font-mono break-all">{coverage.duplicates.slice(0, 12).join(' · ')}</p>
+                                    <div className="p-3.5 rounded-xl bg-[var(--warn-tint)] border border-[var(--warn-border)] min-w-0">
+                                        <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--warn-ink)] mb-1.5">CP duplicados ({coverage.duplicates.length})</p>
+                                        <p className="text-xs text-[var(--warn-ink)] font-mono break-all">{coverage.duplicates.slice(0, 12).join(' · ')}</p>
                                     </div>
                                 )}
                             </div>
@@ -1649,42 +1866,46 @@ export const AdminPage = () => {
                 ) : postalFiltered.length === 0 ? (
                     <Empty icon="search_off" title="Sin resultados" sub={`No hay códigos que coincidan con "${postalSearch}"`} />
                 ) : (
-                    <>
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                                <thead>
-                                    <tr className="bg-surface-3 text-[11px] uppercase tracking-wider text-ink-500">
-                                        <th className="text-left px-5 py-3 font-bold">Código Postal</th>
-                                        <th className="text-left px-5 py-3 font-bold">Zona AEMET</th>
-                                        <th className="text-left px-5 py-3 font-bold hidden sm:table-cell">Provincia</th>
-                                        <th className="text-right px-5 py-3 font-bold">Acciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {postalFiltered.slice(0, 300).map((p, i) => (
-                                        <tr key={p.postal_code} className={`border-t border-line/20 hover:bg-canvas transition-colors ${i % 2 === 1 ? 'bg-canvas/60' : ''}`}>
-                                            <td className="px-5 py-2.5"><span className="font-mono font-extrabold text-ink">{p.postal_code}</span></td>
-                                            <td className="px-5 py-2.5 text-ink-700">{p.aemet_zone_name}</td>
-                                            <td className="px-5 py-2.5 text-ink-500 hidden sm:table-cell">{p.province}</td>
-                                            <td className="px-5 py-2.5 text-right whitespace-nowrap">
-                                                <button onClick={() => setPostalModal({ cp: p.postal_code, zone: p.aemet_zone_name, prov: p.province, isNew: false })}
-                                                    className={`${BTN} px-2.5 py-1.5 bg-surface-3 hover:bg-surface-2 text-ink-700 mr-1.5`}>
-                                                    <span className="material-symbols-outlined" style={{ fontSize: 14 }}>edit</span>
-                                                </button>
-                                                <button onClick={() => deletePostal(p.postal_code)}
-                                                    className={`${BTN} px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-[#ba1a1a]`}>
-                                                    <span className="material-symbols-outlined" style={{ fontSize: 14 }}>delete</span>
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                        <p className="px-5 py-3 text-xs text-ink-500 border-t border-line/20">
-                            Mostrando {Math.min(300, postalFiltered.length)} de {postalFiltered.length} coincidencias · {postal.length} en total
-                        </p>
-                    </>
+                    <DataTable
+                        columns={[
+                            {
+                                key: 'cp', label: 'Código Postal', sortValue: p => p.postal_code,
+                                render: p => <span className="font-mono font-extrabold text-ink">{p.postal_code}</span>,
+                            },
+                            {
+                                key: 'zona', label: 'Zona AEMET', sortValue: p => p.aemet_zone_name,
+                                render: p => <span className="text-ink-700">{p.aemet_zone_name}</span>,
+                            },
+                            {
+                                key: 'prov', label: 'Provincia', className: 'hidden sm:table-cell', sortValue: p => p.province || '',
+                                render: p => <span className="text-ink-500">{p.province}</span>,
+                            },
+                            {
+                                key: 'acciones', label: 'Acciones', className: 'text-right',
+                                render: p => (
+                                    <span className="inline-flex gap-1.5 justify-end">
+                                        <button onClick={() => setPostalModal({ cp: p.postal_code, zone: p.aemet_zone_name, prov: p.province, isNew: false })}
+                                            aria-label={`Editar código postal ${p.postal_code}`}
+                                            className={`${BTN} px-2.5 py-1.5 bg-surface-3 hover:bg-surface-2 text-ink-700`}>
+                                            <span className="material-symbols-outlined" style={{ fontSize: 14 }}>edit</span>
+                                        </button>
+                                        <button onClick={() => deletePostal(p.postal_code)}
+                                            aria-label={`Eliminar código postal ${p.postal_code}`}
+                                            className={`${BTN} px-2.5 py-1.5 bg-[var(--err-tint)] hover:brightness-95 dark:hover:brightness-125 text-[var(--err-ink)]`}>
+                                            <span className="material-symbols-outlined" style={{ fontSize: 14 }}>delete</span>
+                                        </button>
+                                    </span>
+                                ),
+                            },
+                        ]}
+                        rows={postalFiltered}
+                        rowKey={p => p.postal_code}
+                        pageSize={25}
+                        footer={(shown, total) => `${shown} en esta página · ${total} de ${postal.length} códigos postales`}
+                        emptyIcon="search_off"
+                        emptyTitle="Sin resultados"
+                        emptySub={`No hay códigos que coincidan con "${postalSearch}"`}
+                    />
                 )}
             </Card>
         </div>
@@ -1693,9 +1914,9 @@ export const AdminPage = () => {
     const renderMapa = () => (
         <div className="space-y-5">
             <div className="grid grid-cols-3 gap-3">
-                <StatChip label="CP con alertas" value={mapPoints.length} color="#003f87" />
-                <StatChip label="Alertas activas" value={mapAlerts.length} color="#b3261e" />
-                <StatChip label="Total CP mapeados" value={postal.length} color="#5f6368" />
+                <StatChip label="CP con alertas" value={mapPoints.length} color={ADMIN_HEX.brand} />
+                <StatChip label="Alertas activas" value={mapAlerts.length} color={ADMIN_HEX.err} />
+                <StatChip label="Total CP mapeados" value={postal.length} color={ADMIN_HEX.neutral} />
             </div>
             <AdminMap
                 points={mapPoints}
@@ -1712,21 +1933,32 @@ export const AdminPage = () => {
     );
 
     const renderConfig = () => (
-        <Card icon="tune" title="Parámetros del Sistema" sub="Configuración del servicio de notificaciones (Cloudflare Worker)">
-            {cfgLoading ? <Loading text="Cargando configuración..." /> : (
+        <Card icon="tune" title="Parámetros del Sistema" sub="Configuración del servicio de notificaciones (Cloudflare Worker)"
+            action={dirtyFields.size > 0 ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-extrabold bg-[var(--warn-tint)] text-[var(--warn-ink)] border border-[var(--warn-border)]">
+                    <span className="material-symbols-outlined" style={{ fontSize: 14 }}>edit_note</span>
+                    {dirtyFields.size} cambio{dirtyFields.size > 1 ? 's' : ''} sin guardar
+                </span>
+            ) : undefined}>
+            {cfgLoading ? <Loading rows={4} text="Cargando configuración..." /> : (
                 <div className="space-y-7">
                     <ConfigBlock title="Previsión Diaria" icon="wb_twilight">
                         <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
                             <div className="flex-1">
                                 <Field label="Hora de envío (HH:mm)">
-                                    <input type="time" value={cfg.daily_forecast_time || ''} onChange={e => setCfg(p => ({ ...p, daily_forecast_time: e.target.value }))} className={inputCls} />
+                                    <input type="time" value={cfgDraft.dailyTime}
+                                        onChange={e => { setCfgDraft(p => ({ ...p, dailyTime: e.target.value })); markDirty('dailyTime'); }}
+                                        className={inputCls} />
                                 </Field>
                             </div>
-                            <button onClick={() => saveConfigValues([['daily_forecast_time', cfg.daily_forecast_time || '']])}
-                                className={`${BTN} h-11 px-5 bg-brand text-white shadow hover:brightness-110`}>Guardar</button>
+                            <button onClick={() => void saveConfigValues([['daily_forecast_time', cfgDraft.dailyTime || '']], 'Hora de la previsión diaria guardada', 'daily', ['dailyTime'])}
+                                disabled={savingBlock !== null}
+                                className={`${BTN} h-11 px-5 bg-brand text-white shadow hover:brightness-110 disabled:opacity-60`}>
+                                {savingBlock === 'daily' ? 'Guardando…' : 'Guardar'}
+                            </button>
                         </div>
                         <p className="text-xs text-ink-500 mt-2.5 flex items-center gap-1.5">
-                            <span className="inline-block w-2 h-2 rounded-full" style={{ background: cfg.last_daily_sent_id ? '#22c55e' : '#9ca3af' }} />
+                            <span className="inline-block w-2 h-2 rounded-full" style={{ background: cfg.last_daily_sent_id ? ADMIN_HEX.ok : ADMIN_HEX.neutral }} />
                             Último envío: <strong className="text-ink">{cfg.last_daily_sent_id || 'Ninguno'}</strong>
                             {cfg.last_daily_sent_date && <span className="text-ink-500">· registrado {cfg.last_daily_sent_date}</span>}
                         </p>
@@ -1736,17 +1968,19 @@ export const AdminPage = () => {
                         <p className="text-xs text-ink-500 mb-3">Horas (0-23, separadas por coma) y niveles de alerta que se envían al canal.</p>
                         <div className="grid sm:grid-cols-2 gap-4">
                             <Field label="Horas (ej: 9, 17)">
-                                <input type="text" value={cfgDraft.tgHours} onChange={e => setCfgDraft(p => ({ ...p, tgHours: e.target.value }))} placeholder="9, 17" className={inputCls} />
+                                <input type="text" value={cfgDraft.tgHours}
+                                    onChange={e => { setCfgDraft(p => ({ ...p, tgHours: e.target.value })); markDirty('tgHours'); }}
+                                    placeholder="9, 17" className={inputCls} />
                             </Field>
                             <Field label="Niveles de alerta">
                                 <div className="flex gap-4 h-11 items-center">
                                     {(['red', 'orange', 'yellow'] as const).map(lvl => (
                                         <label key={lvl} className="flex items-center gap-1.5 text-sm font-semibold capitalize cursor-pointer">
                                             <input type="checkbox" checked={cfgDraft.tgLevels.includes(lvl)}
-                                                onChange={() => setCfgDraft(p => ({
+                                                onChange={() => { markDirty('tgLevels'); setCfgDraft(p => ({
                                                     ...p,
                                                     tgLevels: p.tgLevels.includes(lvl) ? p.tgLevels.filter(x => x !== lvl) : [...p.tgLevels, lvl],
-                                                }))}
+                                                })); }}
                                                 className="rounded border-ink-500 text-brand-ink focus:ring-brand h-4 w-4" />
                                             {lvl === 'red' ? 'Rojo' : lvl === 'orange' ? 'Naranja' : 'Amarillo'}
                                         </label>
@@ -1756,8 +1990,11 @@ export const AdminPage = () => {
                         </div>
                         <button onClick={() => {
                             const hoursArr = cfgDraft.tgHours.split(',').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n));
-                            saveConfigValues([['telegram_summary_hours', JSON.stringify(hoursArr)], ['telegram_summary_levels', JSON.stringify(cfgDraft.tgLevels)]], 'Configuración de Telegram guardada');
-                        }} className={`${BTN} mt-4 h-11 px-5 bg-[#0088cc] text-white shadow hover:brightness-110`}>Guardar Config. Telegram</button>
+                            void saveConfigValues([['telegram_summary_hours', JSON.stringify(hoursArr)], ['telegram_summary_levels', JSON.stringify(cfgDraft.tgLevels)]], 'Configuración de Telegram guardada', 'tg', ['tgHours', 'tgLevels']);
+                        }} disabled={savingBlock !== null}
+                            className={`${BTN} mt-4 h-11 px-5 bg-channel-telegram text-white shadow hover:brightness-110 disabled:opacity-60`}>
+                            {savingBlock === 'tg' ? 'Guardando…' : 'Guardar Config. Telegram'}
+                        </button>
                     </ConfigBlock>
 
                     <ConfigBlock title="Autoposting Twitter/X" icon="alternate_email">
@@ -1765,13 +2002,18 @@ export const AdminPage = () => {
                         <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
                             <div className="flex-1">
                                 <Field label="Horas de envío (ej: 8, 20)">
-                                    <input type="text" value={cfgDraft.twHours} onChange={e => setCfgDraft(p => ({ ...p, twHours: e.target.value }))} placeholder="8, 20" className={inputCls} />
+                                    <input type="text" value={cfgDraft.twHours}
+                                        onChange={e => { setCfgDraft(p => ({ ...p, twHours: e.target.value })); markDirty('twHours'); }}
+                                        placeholder="8, 20" className={inputCls} />
                                 </Field>
                             </div>
                             <button onClick={() => {
                                 const arr = cfgDraft.twHours.split(',').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n) && n >= 0 && n <= 23);
-                                saveConfigValues([['twitter_forecast_hours', JSON.stringify(arr)]], 'Configuración de Twitter guardada');
-                            }} className={`${BTN} h-11 px-5 bg-[#475569] text-white shadow hover:brightness-110`}>Guardar Twitter</button>
+                                void saveConfigValues([['twitter_forecast_hours', JSON.stringify(arr)]], 'Configuración de Twitter guardada', 'tw', ['twHours']);
+                            }} disabled={savingBlock !== null}
+                                className={`${BTN} h-11 px-5 bg-channel-x text-white shadow hover:brightness-110 disabled:opacity-60`}>
+                                {savingBlock === 'tw' ? 'Guardando…' : 'Guardar Twitter'}
+                            </button>
                         </div>
                     </ConfigBlock>
 
@@ -1779,15 +2021,22 @@ export const AdminPage = () => {
                         <p className="text-xs text-ink-500 mb-3">Ajusta la frecuencia de descarga de alertas para evitar bloqueos por límite de peticiones (429).</p>
                         <div className="grid sm:grid-cols-2 gap-4">
                             <Field label="Intervalo de comprobación (minutos)">
-                                <input type="number" min={1} max={60} value={cfgDraft.aemetInterval} onChange={e => setCfgDraft(p => ({ ...p, aemetInterval: e.target.value }))} className={inputCls} />
+                                <input type="number" min={1} max={60} value={cfgDraft.aemetInterval}
+                                    onChange={e => { setCfgDraft(p => ({ ...p, aemetInterval: e.target.value })); markDirty('aemetInterval'); }}
+                                    className={inputCls} />
                             </Field>
                             <Field label="Retraso tras error/429 (segundos)">
-                                <input type="number" min={1} max={10} value={cfgDraft.aemetRetry} onChange={e => setCfgDraft(p => ({ ...p, aemetRetry: e.target.value }))} className={inputCls} />
+                                <input type="number" min={1} max={10} value={cfgDraft.aemetRetry}
+                                    onChange={e => { setCfgDraft(p => ({ ...p, aemetRetry: e.target.value })); markDirty('aemetRetry'); }}
+                                    className={inputCls} />
                             </Field>
                         </div>
                         <button onClick={() => {
-                            saveConfigValues([['aemet_check_interval_minutes', cfgDraft.aemetInterval || '15'], ['aemet_retry_delay_seconds', cfgDraft.aemetRetry || '2']], 'Ajustes de AEMET guardados');
-                        }} className={`${BTN} mt-4 h-11 px-5 bg-[#f97316] text-white shadow hover:brightness-110`}>Guardar Ajustes AEMET</button>
+                            void saveConfigValues([['aemet_check_interval_minutes', cfgDraft.aemetInterval || '15'], ['aemet_retry_delay_seconds', cfgDraft.aemetRetry || '2']], 'Ajustes de AEMET guardados', 'aemet', ['aemetInterval', 'aemetRetry']);
+                        }} disabled={savingBlock !== null}
+                            className={`${BTN} mt-4 h-11 px-5 bg-alert-orange text-white shadow hover:brightness-110 disabled:opacity-60`}>
+                            {savingBlock === 'aemet' ? 'Guardando…' : 'Guardar Ajustes AEMET'}
+                        </button>
                     </ConfigBlock>
 
                     <ConfigBlock title="Soporte y Contacto" icon="contact_support">
@@ -1795,15 +2044,19 @@ export const AdminPage = () => {
                         <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
                             <div className="flex-1">
                                 <Field label="Email de destino">
-                                    <input type="email" value={cfg.support_email || ''} onChange={e => setCfg(p => ({ ...p, support_email: e.target.value }))}
+                                    <input type="email" value={cfgDraft.supportEmail}
+                                        onChange={e => { setCfgDraft(p => ({ ...p, supportEmail: e.target.value })); markDirty('supportEmail'); }}
                                         placeholder="ej: soporte@alertasmeteo.es" className={inputCls} />
                                 </Field>
                             </div>
                             <button onClick={() => {
-                                const v = (cfg.support_email || '').trim();
+                                const v = (cfgDraft.supportEmail || '').trim();
                                 if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { notify('err', 'Introduce un email válido'); return; }
-                                void saveConfigValues([['support_email', v]], 'Email de soporte guardado');
-                            }} className={`${BTN} h-11 px-5 bg-brand text-white shadow hover:brightness-110`}>Guardar</button>
+                                void saveConfigValues([['support_email', v]], 'Email de soporte guardado', 'support', ['supportEmail']);
+                            }} disabled={savingBlock !== null}
+                                className={`${BTN} h-11 px-5 bg-brand text-white shadow hover:brightness-110 disabled:opacity-60`}>
+                                {savingBlock === 'support' ? 'Guardando…' : 'Guardar'}
+                            </button>
                         </div>
                         <p className="text-xs text-ink-500 mt-2.5">
                             Actual: <strong className="text-ink">{cfg.support_email || 'ochentainueve@gmail.com (por defecto)'}</strong>
@@ -1822,7 +2075,7 @@ export const AdminPage = () => {
                                 <div className="max-h-[260px] overflow-y-auto divide-y divide-line/20">
                                     {auditEntries.map((e, i) => (
                                         <div key={`${e.t}-${i}`} className="flex items-start gap-3 px-3.5 py-2.5 hover:bg-canvas transition-colors">
-                                            <span className="w-7 h-7 rounded-lg bg-[#d7e2ff] flex items-center justify-center flex-shrink-0 mt-0.5">
+                                            <span className="w-7 h-7 rounded-lg bg-brand/15 flex items-center justify-center flex-shrink-0 mt-0.5">
                                                 <span className="material-symbols-outlined text-brand-ink" style={{ fontSize: 14 }}>admin_panel_settings</span>
                                             </span>
                                             <div className="min-w-0 flex-1">
@@ -1833,12 +2086,13 @@ export const AdminPage = () => {
                                     ))}
                                 </div>
                                 <div className="flex justify-end px-3.5 py-2.5 border-t border-line/20 bg-canvas">
-                                    <button onClick={() => {
-                                        if (!confirm('¿Borrar el registro de actividad?')) return;
+                                    <button onClick={async () => {
+                                        const ok = await askConfirm('Borrar registro de actividad', '¿Borrar todo el registro de actividad del panel? Esta acción no se puede deshacer.', { confirmLabel: 'Borrar' });
+                                        if (!ok) return;
                                         void saveRawConfig('admin_audit_log', '[]');
                                         notify('ok', 'Registro de actividad borrado');
                                     }}
-                                        className={`${BTN} px-3 py-1.5 bg-surface border border-line text-[#b3261e] hover:bg-red-50 hover:border-red-200`}>
+                                        className={`${BTN} px-3 py-1.5 bg-surface border border-line text-[var(--err-ink)] hover:bg-[var(--err-tint)] hover:border-[var(--err-border)]`}>
                                         <span className="material-symbols-outlined" style={{ fontSize: 14 }}>delete_sweep</span>Borrar registro
                                     </button>
                                 </div>
@@ -1852,9 +2106,9 @@ export const AdminPage = () => {
 
     const renderTests = () => (
         <div className="space-y-5">
-            <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex items-start gap-2.5">
-                <span className="material-symbols-outlined text-amber-600" style={{ fontSize: 18 }}>info</span>
-                <p className="text-xs text-amber-800 leading-relaxed">
+            <div className="bg-[var(--warn-tint)] border border-[var(--warn-border)] rounded-2xl px-4 py-3 flex items-start gap-2.5">
+                <span className="material-symbols-outlined text-[var(--warn-ink)]" style={{ fontSize: 18 }}>info</span>
+                <p className="text-xs text-[var(--warn-ink)] leading-relaxed">
                     <strong>Atención:</strong> algunos tests envían correos, mensajes de Telegram o notificaciones push reales a los usuarios. Úsalos solo cuando necesites verificar el sistema.
                 </p>
             </div>
@@ -1877,15 +2131,15 @@ export const AdminPage = () => {
             <TestSection icon="cloud_sync" title="Procesamiento de Alertas AEMET" sub="Descarga y procesamiento manual desde la API de AEMET">
                 <TestCard badge="AEMET" badgeClass="bg-orange-100 text-orange-700" title="Ejecutar Cron"
                     desc="Descarga y procesa manualmente las alertas activas. Equivale al cron automático."
-                    btnClass="bg-[#f97316]" label="Ejecutar Proceso"
+                    btnClass="bg-alert-orange" label="Ejecutar Proceso"
                     onClick={() => runTest('cron', '/test-cron')} result={testResult.cron} />
                 <TestCard badge="AEMET" badgeClass="bg-orange-100 text-orange-700" title="Generar Mapa"
                     desc="Genera el mapa estático de la Península con las alertas activas en tiempo real."
-                    btnClass="bg-[#f97316]" label="Ver Mapa"
+                    btnClass="bg-alert-orange" label="Ver Mapa"
                     onClick={() => runTest('image', '/test-image', {}, true)} result={testResult.image} isImage />
                 <TestCard badge="AEMET" badgeClass="bg-orange-100 text-orange-700" title="Consultar Alerta"
                     desc="Inspecciona los datos completos de una alerta concreta almacenada en base de datos."
-                    btnClass="bg-[#f97316]" label="Consultar Datos"
+                    btnClass="bg-alert-orange" label="Consultar Datos"
                     select={{
                         label: 'Seleccionar Alerta', value: testSel.get('info-id'), onChange: testSel.set('info-id'),
                         options: workerAlerts.map(a => ({ value: a.aemet_id || a.id, label: `[${(a.severity || 'INFO').toUpperCase()}] ${a.event} (${a.area_desc || 'España'})` })),
@@ -1904,7 +2158,7 @@ export const AdminPage = () => {
             <TestSection icon="mail" title="Notificaciones por Email" sub="Pruebas de envío de alertas e informes por correo">
                 <TestCard badge="EMAIL" badgeClass="bg-sky-100 text-sky-700" title="Enviar Alerta"
                     desc="Simula el envío de una alerta específica por email a un usuario registrado."
-                    btnClass="bg-[#0ea5e9]" label="Enviar Email"
+                    btnClass="bg-channel-email" label="Enviar Email"
                     select={{
                         label: 'Seleccionar Alerta', value: testSel.get('email-id'), onChange: testSel.set('email-id'),
                         options: workerAlerts.map(a => ({ value: a.aemet_id || a.id, label: `[${(a.severity || 'INFO').toUpperCase()}] ${a.event}` })),
@@ -1913,56 +2167,61 @@ export const AdminPage = () => {
                         label: 'Destinatario', value: testSel.get('email-to'), onChange: testSel.set('email-to'),
                         options: workerUsers.filter(u => u.email).map(u => ({ value: u.email, label: u.email })),
                     }}
-                    onClick={() => {
+                    onClick={async () => {
                         const alertId = testSel.get('email-id', workerAlerts[0]?.aemet_id || workerAlerts[0]?.id || '');
                         const toEmail = testSel.get('email-to', workerUsers.find(u => u.email)?.email || '');
                         if (!alertId || !toEmail) {
                             setTestResult(prev => ({ ...prev, email: { loading: false, ok: false, msg: !alertId ? 'No hay alertas disponibles para enviar' : 'No hay usuarios registrados con email' } }));
                             return;
                         }
-                        runTest('email', '/test-email', { id: alertId, email: toEmail });
+                        await askThenRun(`Se enviará una alerta de prueba por email a ${toEmail}. ¿Continuar?`,
+                            () => runTest('email', '/test-email', { id: alertId, email: toEmail }));
                     }} result={testResult.email} />
                 <TestCard badge="EMAIL" badgeClass="bg-sky-100 text-sky-700" title="Mapa por Email"
                     desc="Genera el mapa de alertas y lo envía por correo al destinatario seleccionado."
-                    btnClass="bg-[#0ea5e9]" label="Enviar Mapa x Email"
+                    btnClass="bg-channel-email" label="Enviar Mapa x Email"
                     select={{
                         label: 'Destinatario', value: testSel.get('map-to'), onChange: testSel.set('map-to'),
                         options: workerUsers.filter(u => u.email).map(u => ({ value: u.email, label: u.email })),
                     }}
-                    onClick={() => {
+                    onClick={async () => {
                         const toEmail = testSel.get('map-to', workerUsers.find(u => u.email)?.email || '');
                         if (!toEmail) {
                             setTestResult(prev => ({ ...prev, map: { loading: false, ok: false, msg: 'No hay usuarios registrados con email para recibir el mapa' } }));
                             return;
                         }
-                        runTest('map', '/test-map', { email: toEmail });
+                        await askThenRun(`Se enviará el mapa de alertas por email a ${toEmail}. ¿Continuar?`,
+                            () => runTest('map', '/test-map', { email: toEmail }));
                     }}
                     result={testResult.map} />
                 <TestCard badge="EMAIL" badgeClass="bg-sky-100 text-sky-700" title="Informe Diario"
                     desc="Envía el resumen de actividad diaria del sistema al administrador."
-                    btnClass="bg-[#0ea5e9]" label="Enviar Informe"
-                    onClick={() => runTest('summary', '/test-summary')} result={testResult.summary} />
+                    btnClass="bg-channel-email" label="Enviar Informe"
+                    onClick={() => void askThenRun('Se enviará el informe diario al administrador. ¿Continuar?',
+                        () => runTest('summary', '/test-summary'))} result={testResult.summary} />
             </TestSection>
 
             <TestSection icon="send" title="Telegram y Twitter / X" sub="Pruebas de envío de previsiones y resúmenes">
                 <TestCard badge="TELEGRAM" badgeClass="bg-cyan-100 text-cyan-700" title="Previsión Diaria"
                     desc="Fuerza el envío de la previsión meteorológica a todos los suscritos por Telegram."
-                    btnClass="bg-[#06b6d4]" label="Forzar Envío"
-                    onClick={() => runTest('tgdaily', '/test-daily-forecast-telegram')} result={testResult.tgdaily} />
+                    btnClass="bg-cyan-500" label="Forzar Envío"
+                    onClick={() => void askThenRun('Se forzará el envío de la previsión diaria a todos los suscriptores de Telegram. ¿Continuar?',
+                        () => runTest('tgdaily', '/test-daily-forecast-telegram'))} result={testResult.tgdaily} />
                 <TestCard badge="TELEGRAM" badgeClass="bg-cyan-100 text-cyan-700" title="Resumen de Alertas"
                     desc="Fuerza el envío del resumen de alertas activas usando la configuración de horas actual."
-                    btnClass="bg-[#06b6d4]" label="Forzar Resumen"
-                    onClick={() => runTest('tgsum', '/test-telegram-summary')} result={testResult.tgsum} />
+                    btnClass="bg-cyan-500" label="Forzar Resumen"
+                    onClick={() => void askThenRun('Se enviará el resumen de alertas al canal real de Telegram. ¿Continuar?',
+                        () => runTest('tgsum', '/test-telegram-summary'))} result={testResult.tgsum} />
                 <TestCard badge="X / TWITTER" badgeClass="bg-slate-200 text-slate-700" title="Publicar en X"
                     desc="Prepara y abre X (Twitter) con la predicción nacional lista para publicar."
-                    btnClass="bg-[#475569]" label="Preparar Post en X"
+                    btnClass="bg-channel-x" label="Preparar Post en X"
                     onClick={runTwitterIntent} result={testResult.twitter} />
             </TestSection>
 
             <TestSection icon="notifications_active" title="Notificaciones Push" sub="Envío manual de push a dispositivos registrados">
                 <TestCard badge="PUSH" badgeClass="bg-violet-100 text-violet-700" title="Push de Alerta"
                     desc="Envía una alerta existente por Push al navegador o móvil de un usuario."
-                    btnClass="bg-[#5e35b1]" label="Enviar Push"
+                    btnClass="bg-channel-push" label="Enviar Push"
                     select={{
                         label: 'Usuario Destino', value: testSel.get('push-user'), onChange: testSel.set('push-user'),
                         options: workerUsers.map(u => ({ value: u.id, label: u.email || u.id })),
@@ -1971,14 +2230,15 @@ export const AdminPage = () => {
                         label: 'Seleccionar Alerta', value: testSel.get('push-id'), onChange: testSel.set('push-id'),
                         options: workerAlerts.map(a => ({ value: a.aemet_id || a.id, label: `[${(a.severity || 'INFO').toUpperCase()}] ${a.event}` })),
                     }}
-                    onClick={() => {
+                    onClick={async () => {
                         const targetUser = testSel.get('push-user', workerUsers[0]?.id || '');
                         const alertId = testSel.get('push-id', workerAlerts[0]?.aemet_id || workerAlerts[0]?.id || '');
                         if (!targetUser || !alertId) {
                             setTestResult(prev => ({ ...prev, push: { loading: false, ok: false, msg: !targetUser ? 'No hay usuarios para enviar la notificación push' : 'No hay alertas disponibles' } }));
                             return;
                         }
-                        runTest('push', '/test-push-notification', { userId: targetUser, alertId });
+                        await askThenRun('Se enviará una notificación push de prueba al usuario seleccionado. ¿Continuar?',
+                            () => runTest('push', '/test-push-notification', { userId: targetUser, alertId }));
                     }} result={testResult.push} />
             </TestSection>
 
@@ -1999,8 +2259,10 @@ export const AdminPage = () => {
         if (!selUser) return null;
         const u = selUser;
         const zone = postal.find(p => p.postal_code === u.postalCode)?.aemet_zone_name || '';
-        const zoneAlerts = zone
-            ? alerts.filter(a => (a.area_desc || '').toLowerCase().split(';').some(part => part.trim() === zone.toLowerCase()))
+        // Comparación normalizada (acentos/mayúsculas): normalizeZone + alertZoneKeys
+        const zoneKeys = zone ? alertZoneKeys(zone) : [];
+        const zoneAlerts = zoneKeys.length > 0
+            ? alerts.filter(a => alertZoneKeys(a.area_desc).some(k => zoneKeys.includes(k)))
             : [];
         const target = zoneAlerts[0] || alerts[0] || workerAlerts[0];
         const targetId = target?.aemet_id || target?.id || '';
@@ -2016,10 +2278,10 @@ export const AdminPage = () => {
         );
 
         return (
-            <motion.aside initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
+            <motion.aside ref={drawerRef} tabIndex={-1} initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
                 transition={{ type: 'tween', duration: .22, ease: 'easeOut' }}
-                className="absolute right-0 top-0 h-full w-full sm:max-w-[440px] bg-surface shadow-2xl flex flex-col"
-                role="dialog" aria-label={`Ficha de ${u.email}`}>
+                className="absolute right-0 top-0 h-full w-full sm:max-w-[440px] bg-surface shadow-2xl flex flex-col outline-none"
+                role="dialog" aria-modal="true" aria-label={`Ficha de ${u.email}`}>
                 <header className="px-5 py-4 bg-gradient-to-r from-brand to-brand-500 text-white flex items-start gap-3 flex-shrink-0">
                     <div className="w-11 h-11 rounded-full bg-white/20 flex items-center justify-center font-extrabold text-lg flex-shrink-0">
                         {(u.name || u.email || '?').charAt(0).toUpperCase()}
@@ -2053,7 +2315,7 @@ export const AdminPage = () => {
                     <section>
                         <h4 className="text-[11px] font-bold uppercase tracking-wider text-ink-500 mb-2">Zona AEMET y alertas activas</h4>
                         {!u.postalCode ? (
-                            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                            <div className="p-3.5 rounded-xl bg-[var(--warn-tint)] border border-[var(--warn-border)] text-xs text-[var(--warn-ink)]">
                                 Este usuario no tiene código postal: no recibe alertas por zona.
                             </div>
                         ) : postal.length === 0 ? (
@@ -2063,7 +2325,7 @@ export const AdminPage = () => {
                                 {postalProgress.loading ? 'Descargando zonas…' : 'Cargar zonas AEMET para ver su zona'}
                             </button>
                         ) : !zone ? (
-                            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+                            <div className="p-3.5 rounded-xl bg-[var(--err-tint)] border border-[var(--err-border)] text-xs text-[var(--err-ink)]">
                                 El CP <strong className="font-mono">{u.postalCode}</strong> no está asignado a ninguna zona: este usuario no recibiría alertas.
                             </div>
                         ) : (
@@ -2142,39 +2404,41 @@ export const AdminPage = () => {
 
                 <footer className="p-4 border-t border-line/30 flex-shrink-0 space-y-2.5">
                     <div className="grid grid-cols-2 gap-2.5">
-                        <button onClick={() => {
+                        <button onClick={async () => {
                             if (!targetId) return;
-                            void runTest(`u-mail-${u.id}`, '/test-email', { id: targetId, email: u.email });
+                            await askThenRun(`Se enviará una alerta de prueba por email a ${u.email}. ¿Continuar?`,
+                                () => runTest(`u-mail-${u.id}`, '/test-email', { id: targetId, email: u.email }));
                         }} disabled={!targetId || mailRes?.loading}
                         title={targetId ? 'Envía una alerta activa por email a este usuario' : 'No hay alertas activas para probar'}
-                        className={`${BTN} h-10 bg-[#0ea5e9] text-white hover:brightness-110`}>
+                        className={`${BTN} h-10 bg-channel-email text-white hover:brightness-110`}>
                             {mailRes?.loading
                                 ? <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />Enviando…</span>
                                 : <><span className="material-symbols-outlined" style={{ fontSize: 15 }}>mail</span>Email de prueba</>}
                         </button>
-                        <button onClick={() => {
+                        <button onClick={async () => {
                             if (!targetId) return;
-                            void runTest(`u-push-${u.id}`, '/test-push-notification', { userId: u.id, alertId: targetId });
+                            await askThenRun(`Se enviará una notificación push de prueba a ${u.email}. ¿Continuar?`,
+                                () => runTest(`u-push-${u.id}`, '/test-push-notification', { userId: u.id, alertId: targetId }));
                         }} disabled={!targetId || pushRes?.loading}
                         title={targetId ? 'Envía una alerta activa por push a este usuario' : 'No hay alertas activas para probar'}
-                        className={`${BTN} h-10 bg-[#5e35b1] text-white hover:brightness-110`}>
+                        className={`${BTN} h-10 bg-channel-push text-white hover:brightness-110`}>
                             {pushRes?.loading
                                 ? <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />Enviando…</span>
                                 : <><span className="material-symbols-outlined" style={{ fontSize: 15 }}>notifications_active</span>Push de prueba</>}
                         </button>
                     </div>
                     {mailRes && !mailRes.loading && (
-                        <p className={`text-[11px] font-semibold px-3 py-2 rounded-xl border break-words ${mailRes.ok ? 'bg-green-50 text-green-800 border-green-200' : 'bg-red-50 text-red-700 border-red-200'}`}>
+                        <p className={`text-[11px] font-semibold px-3 py-2 rounded-xl border break-words ${mailRes.ok ? 'bg-[var(--ok-tint)] text-[var(--ok-ink)] border-[var(--ok-border)]' : 'bg-[var(--err-tint)] text-[var(--err-ink)] border-[var(--err-border)]'}`}>
                             <span className="font-bold">Email: </span>{mailRes.msg.replace(/\s+/g, ' ').slice(0, 200)}
                         </p>
                     )}
                     {pushRes && !pushRes.loading && (
-                        <p className={`text-[11px] font-semibold px-3 py-2 rounded-xl border break-words ${pushRes.ok ? 'bg-green-50 text-green-800 border-green-200' : 'bg-red-50 text-red-700 border-red-200'}`}>
+                        <p className={`text-[11px] font-semibold px-3 py-2 rounded-xl border break-words ${pushRes.ok ? 'bg-[var(--ok-tint)] text-[var(--ok-ink)] border-[var(--ok-border)]' : 'bg-[var(--err-tint)] text-[var(--err-ink)] border-[var(--err-border)]'}`}>
                             <span className="font-bold">Push: </span>{pushRes.msg.replace(/\s+/g, ' ').slice(0, 200)}
                         </p>
                     )}
                     <button onClick={() => handleDeleteUser(u)}
-                        className={`${BTN} h-10 w-full bg-red-50 border border-red-200 text-[#b3261e] hover:bg-red-100`}>
+                        className={`${BTN} h-10 w-full bg-[var(--err-tint)] border border-[var(--err-border)] text-[var(--err-ink)] hover:brightness-95 dark:hover:brightness-125`}>
                         <span className="material-symbols-outlined" style={{ fontSize: 15 }}>delete</span>Eliminar usuario
                     </button>
                 </footer>
@@ -2204,7 +2468,7 @@ export const AdminPage = () => {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-base font-extrabold leading-tight truncate">Panel de Administración</h1>
-                        <p className="text-xs text-white/70 leading-tight">MeteoAlerta España · <span className="font-mono">{clock}</span></p>
+                        <p className="text-xs text-white/70 leading-tight">MeteoAlerta España · <span className="font-mono"><MadridClock /></span></p>
                     </div>
                 </div>
                 {renderGlobalSearch(false)}
@@ -2212,6 +2476,12 @@ export const AdminPage = () => {
                     <button onClick={() => setGOpen(p => !p)} aria-label="Buscar en el panel" title="Buscar"
                         className="md:hidden flex items-center bg-white/15 hover:bg-white/25 px-2.5 py-2 rounded-xl transition-all">
                         <span className="material-symbols-outlined" style={{ fontSize: 17 }}>{gOpen ? 'close' : 'search'}</span>
+                    </button>
+                    <button onClick={toggleDarkMode}
+                        aria-label={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+                        title={darkMode ? 'Modo claro' : 'Modo oscuro'}
+                        className="flex items-center bg-white/15 hover:bg-white/25 px-2.5 py-2 rounded-xl transition-all">
+                        <span className="material-symbols-outlined" style={{ fontSize: 17 }}>{darkMode ? 'light_mode' : 'dark_mode'}</span>
                     </button>
                     {downServices.length > 0 && (
                         <button onClick={() => goto('panel')} title={`${downServices.length} servicios caídos: ${downServices.map(s => s.label).join(', ')}`}
@@ -2252,9 +2522,10 @@ export const AdminPage = () => {
             {/* Tabs */}
             <div className="sticky top-[68px] z-20 bg-canvas/95 backdrop-blur border-b border-line/30">
                 <div className="max-w-7xl mx-auto px-3 sm:px-7">
-                    <div className="flex gap-1.5 py-2.5 overflow-x-auto">
+                    <div className="flex gap-1.5 py-2.5 overflow-x-auto" role="tablist" aria-label="Secciones del panel">
                         {TABS.map(([id, icon, label]) => (
-                            <button key={id} onClick={() => goto(id)}
+                            <button key={id} onClick={() => goto(id)} role="tab"
+                                id={`tab-${id}`} aria-controls="admin-tabpanel" aria-selected={tab === id}
                                 className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex-shrink-0 ${tab === id
                                     ? 'bg-brand text-white shadow-md shadow-brand/25'
                                     : 'text-ink-500 hover:bg-surface hover:text-brand-ink border border-transparent hover:border-line/40'}`}>
@@ -2272,8 +2543,8 @@ export const AdminPage = () => {
                     <motion.div initial={{ opacity: 0, y: -14, scale: .96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -14, scale: .96 }}
                         className="fixed top-20 right-4 z-50 max-w-[320px]">
                         <div className={`flex items-start gap-2.5 px-4 py-3 rounded-2xl shadow-xl border text-xs font-bold ${toast.type === 'ok'
-                            ? 'bg-green-50 border-green-200 text-green-800'
-                            : 'bg-red-50 border-red-200 text-red-700'}`}>
+                            ? 'bg-[var(--ok-tint)] border-[var(--ok-border)] text-[var(--ok-ink)]'
+                            : 'bg-[var(--err-tint)] border-[var(--err-border)] text-[var(--err-ink)]'}`}>
                             <span className="material-symbols-outlined" style={{ fontSize: 17 }}>{toast.type === 'ok' ? 'check_circle' : 'error'}</span>
                             <span>{toast.msg}</span>
                         </div>
@@ -2281,11 +2552,14 @@ export const AdminPage = () => {
                 )}
             </AnimatePresence>
 
+            {/* Diálogo de confirmación (sustituye a window.confirm) */}
+            <ConfirmDialog request={confirmReq} />
+
             {/* Contenido */}
             <main className="max-w-7xl mx-auto p-4 sm:p-7">
                 <AnimatePresence mode="wait">
                     <motion.div key={tab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: .2 }}>
+                        transition={{ duration: .2 }} role="tabpanel" id="admin-tabpanel" aria-labelledby={`tab-${tab}`}>
                         {tab === 'panel' && renderPanel()}
                         {tab === 'alertas' && renderAlertas()}
                         {tab === 'notificaciones' && renderLogs()}
@@ -2308,14 +2582,15 @@ export const AdminPage = () => {
                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
                         onClick={e => { if (e.target === e.currentTarget) setPostalModal(null); }}>
-                        <motion.div initial={{ scale: .94, y: 14 }} animate={{ scale: 1, y: 0 }} exit={{ scale: .94, y: 14 }}
-                            className="w-full max-w-md bg-surface rounded-3xl shadow-2xl overflow-hidden">
+                        <motion.div ref={postalModalRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="postal-modal-title"
+                            initial={{ scale: .94, y: 14 }} animate={{ scale: 1, y: 0 }} exit={{ scale: .94, y: 14 }}
+                            className="w-full max-w-md bg-surface rounded-3xl shadow-2xl overflow-hidden outline-none">
                             <div className="px-6 py-5 bg-gradient-to-r from-brand to-brand-500 text-white flex items-center justify-between">
                                 <div className="flex items-center gap-2.5">
                                     <span className="material-symbols-outlined" style={{ fontSize: 22 }}>{postalModal.isNew ? 'add_circle' : 'edit'}</span>
-                                    <h3 className="font-extrabold">{postalModal.isNew ? 'Nuevo código postal' : `Editar ${postalModal.cp}`}</h3>
+                                    <h3 id="postal-modal-title" className="font-extrabold">{postalModal.isNew ? 'Nuevo código postal' : `Editar ${postalModal.cp}`}</h3>
                                 </div>
-                                <button onClick={() => setPostalModal(null)} className="hover:bg-white/20 rounded-lg p-1 transition-colors">
+                                <button onClick={() => setPostalModal(null)} aria-label="Cerrar" className="hover:bg-white/20 rounded-lg p-1 transition-colors">
                                     <span className="material-symbols-outlined" style={{ fontSize: 20 }}>close</span>
                                 </button>
                             </div>
@@ -2387,14 +2662,15 @@ export const AdminPage = () => {
                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
                         onClick={e => { if (e.target === e.currentTarget) setPreviewAlert(null); }}>
-                        <motion.div initial={{ scale: .94, y: 14 }} animate={{ scale: 1, y: 0 }} exit={{ scale: .94, y: 14 }}
-                            className="w-full max-w-2xl max-h-[85vh] overflow-y-auto bg-surface rounded-3xl shadow-2xl">
+                        <motion.div ref={previewRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="preview-modal-title"
+                            initial={{ scale: .94, y: 14 }} animate={{ scale: 1, y: 0 }} exit={{ scale: .94, y: 14 }}
+                            className="w-full max-w-2xl max-h-[85vh] overflow-y-auto bg-surface rounded-3xl shadow-2xl outline-none">
                             <div className="px-5 py-4 bg-gradient-to-r from-brand to-brand-500 text-white flex items-start justify-between gap-3 sticky top-0 z-10">
                                 <div className="min-w-0">
-                                    <h3 className="font-extrabold leading-tight truncate">Destinatarios de la alerta</h3>
+                                    <h3 id="preview-modal-title" className="font-extrabold leading-tight truncate">Destinatarios de la alerta</h3>
                                     <p className="text-xs text-white/75 truncate">{previewAlert.event} · {previewAlert.area_desc || 'España'}</p>
                                 </div>
-                                <button onClick={() => setPreviewAlert(null)} className="hover:bg-white/20 rounded-lg p-1 transition-colors flex-shrink-0">
+                                <button onClick={() => setPreviewAlert(null)} aria-label="Cerrar" className="hover:bg-white/20 rounded-lg p-1 transition-colors flex-shrink-0">
                                     <span className="material-symbols-outlined" style={{ fontSize: 20 }}>close</span>
                                 </button>
                             </div>

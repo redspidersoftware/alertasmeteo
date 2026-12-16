@@ -1,4 +1,5 @@
 import type { AuditEntry, PostalMapping, WeatherAlert } from './types';
+import { AEMET_SEV, AEMET_SEV_FALLBACK, ADMIN_HEX } from '../../theme/admin';
 
 /* ══════════════ HELPERS PUROS ══════════════ */
 
@@ -103,24 +104,26 @@ export const downloadCsv = (filename: string, rows: (string | number)[][]) => {
 
 /* ══════════════ MAPAS DE ESTILO ══════════════ */
 
-export const SEVERITY: Record<string, { bg: string; fg: string; label: string; icon: string }> = {
-    Extreme: { bg: 'rgba(179,38,30,.14)', fg: '#b3261e', label: 'Extrema', icon: 'crisis_alert' },
-    Severe: { bg: 'rgba(230,81,0,.14)', fg: '#e65100', label: 'Severa', icon: 'warning' },
-    Moderate: { bg: 'rgba(255,160,0,.16)', fg: '#a35d00', label: 'Moderada', icon: 'error_outline' },
-    Minor: { bg: 'rgba(2,119,189,.14)', fg: '#0277bd', label: 'Leve', icon: 'info_outline' },
-};
-export const sev = (s: string) => SEVERITY[s] || { bg: 'rgba(120,120,120,.14)', fg: '#5f6368', label: s || 'Info', icon: 'help' };
+// Severidades AEMET: fuente única en src/theme/admin.ts (hex para SVG/mapas).
+// Los pares bg/fg son tint sólido + tinta oscura: válidos en claro y oscuro.
+export const SEVERITY: Record<string, { bg: string; fg: string; label: string; icon: string }> = Object.fromEntries(
+    Object.entries(AEMET_SEV).map(([k, v]) => [k, { bg: v.bg, fg: v.fg, label: v.label, icon: v.icon }]),
+);
+export const sev = (s: string) => SEVERITY[s] || { bg: AEMET_SEV_FALLBACK.bg, fg: AEMET_SEV_FALLBACK.fg, label: s || 'Info', icon: AEMET_SEV_FALLBACK.icon };
 
 // Severidades de la app (yellow/orange/red) → severidad AEMET, para el preview de destinatarios
 const APP_TO_AEMET: Record<string, string> = { red: 'Extreme', orange: 'Severe', yellow: 'Moderate', green: 'Minor' };
 export const appSeverityToAemet = (s: string): string => APP_TO_AEMET[s] || s;
 
+// Canales: variables CSS --ch-* (con variante .dark) → se pintan en runtime.
 export const CHANNEL: Record<string, { bg: string; fg: string; label: string; icon: string }> = {
-    email: { bg: 'rgba(2,119,189,.13)', fg: '#0277bd', label: 'Email', icon: 'mail' },
-    telegram: { bg: 'rgba(0,136,204,.13)', fg: '#0088cc', label: 'Telegram', icon: 'send' },
-    push: { bg: 'rgba(94,53,177,.13)', fg: '#5e35b1', label: 'Push', icon: 'notifications_active' },
+    email: { bg: 'var(--ch-email-tint)', fg: 'var(--ch-email-ink)', label: 'Email', icon: 'mail' },
+    telegram: { bg: 'var(--ch-telegram-tint)', fg: 'var(--ch-telegram-ink)', label: 'Telegram', icon: 'send' },
+    push: { bg: 'var(--ch-push-tint)', fg: 'var(--ch-push-ink)', label: 'Push', icon: 'notifications_active' },
 };
-export const ch = (t: string) => CHANNEL[t] || { bg: 'rgba(120,120,120,.14)', fg: '#5f6368', label: t || '—', icon: 'apps' };
+export const ch = (t: string) => CHANNEL[t] || { bg: 'var(--neutral-tint)', fg: 'var(--neutral-ink)', label: t || '—', icon: 'apps' };
+
+export { ADMIN_HEX };
 
 /* ══════════════ ERRORES DE EDGE FUNCTIONS (UX) ══════════════ */
 

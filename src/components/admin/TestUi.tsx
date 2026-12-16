@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 export const TestSection = ({ icon, title, sub, children }: { icon: string; title: string; sub: string; children: ReactNode }) => (
     <div className="bg-surface rounded-2xl border border-line/30 shadow-sm overflow-hidden">
         <div className="px-5 py-4 bg-gradient-to-r from-surface-3 to-surface border-b border-line/30 flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#d7e2ff] flex items-center justify-center flex-shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-brand/15 flex items-center justify-center flex-shrink-0">
                 <span className="material-symbols-outlined text-brand-ink" style={{ fontSize: 20 }}>{icon}</span>
             </div>
             <div>
@@ -87,7 +87,7 @@ export const TestCard = ({ badge, badgeClass, title, desc, btnClass, label, onCl
                 </button>
 
                 {result && !result.loading && (
-                    <div className={`mt-3 p-2.5 rounded-xl text-xs border break-all transition-all ${result.ok ? 'bg-green-50 text-green-800 border-green-200' : 'bg-red-50 text-red-700 border-red-200'}`}>
+                    <div className={`mt-3 p-2.5 rounded-xl text-xs border break-all transition-all ${result.ok ? 'bg-[var(--ok-tint)] text-[var(--ok-ink)] border-[var(--ok-border)]' : 'bg-[var(--err-tint)] text-[var(--err-ink)] border-[var(--err-border)]'}`}>
                         <div className="flex items-center justify-between gap-1 mb-1 font-bold text-[11px]">
                             <span>{result.ok ? '✓ Resultado' : '✗ Fallo'}</span>
                             {result.msg && !isImage && (

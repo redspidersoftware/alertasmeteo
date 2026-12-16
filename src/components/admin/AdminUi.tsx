@@ -22,7 +22,7 @@ export const StatCard = ({ icon, color, label, value, hint, spark, sparkColor }:
         </div>
         {spark && spark.length > 1 && (
             <div className="mt-3 -mx-1">
-                <SparkLine data={spark} color={sparkColor || '#003f87'} />
+                <SparkLine data={spark} color={sparkColor} />
             </div>
         )}
     </div>
@@ -31,7 +31,7 @@ export const StatCard = ({ icon, color, label, value, hint, spark, sparkColor }:
 export const Card = ({ icon, title, sub, action, children, pad = true }: { icon: string; title: string; sub?: string; action?: ReactNode; children: ReactNode; pad?: boolean }) => (
     <section className="bg-surface rounded-2xl border border-line/30 shadow-sm overflow-hidden">
         <header className="px-5 py-4 border-b border-line/30 flex items-center gap-3 flex-wrap">
-            <div className="w-9 h-9 rounded-lg bg-[#d7e2ff] flex items-center justify-center flex-shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-brand/15 flex items-center justify-center flex-shrink-0">
                 <span className="material-symbols-outlined text-brand-ink" style={{ fontSize: 20 }}>{icon}</span>
             </div>
             <div className="flex-1 min-w-0">

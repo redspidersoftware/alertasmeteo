@@ -5,6 +5,7 @@ import type { LatLngExpression, LatLngTuple } from 'leaflet';
 import { geocodePostalCodes } from '../services/cpGeocode';
 import type { CpCoords } from '../services/cpGeocode';
 import { MapControls } from './MapControls';
+import { AEMET_SEV, AEMET_SEV_FALLBACK, AEMET_SEV_ORDER } from '../theme/admin';
 import 'leaflet/dist/leaflet.css';
 
 /* ══════════════ TIPOS ══════════════ */
@@ -36,17 +37,12 @@ interface AdminMapProps {
 
 /* ══════════════ ESTILOS ══════════════ */
 
-const SEV_META: Record<string, { color: string; label: string; icon: string }> = {
-    Extreme: { color: '#b3261e', label: 'Extrema', icon: 'crisis_alert' },
-    Severe: { color: '#e65100', label: 'Severa', icon: 'warning' },
-    Moderate: { color: '#f59e0b', label: 'Moderada', icon: 'error_outline' },
-    Minor: { color: '#0277bd', label: 'Leve', icon: 'info_outline' },
-};
-const SEV_ORDER = ['Extreme', 'Severe', 'Moderate', 'Minor'];
-const sevMeta = (s: string) => SEV_META[s] || { color: '#5f6368', label: s || 'Info', icon: 'help' };
+// Paleta AEMET: fuente única en src/theme/admin.ts (hex, necesarios para
+// los divIcon de Leaflet que se generan como cadena HTML).
+const sevMeta = (s: string) => AEMET_SEV[s] || AEMET_SEV_FALLBACK;
 
 const maxSeverity = (alerts: MapAlert[]): string =>
-    SEV_ORDER.find(s => alerts.some(a => a.severity === s)) || 'Minor';
+    AEMET_SEV_ORDER.find(s => alerts.some(a => a.severity === s)) || 'Minor';
 
 /* ══════════════ HELPERS ══════════════ */
 
@@ -113,8 +109,8 @@ export const AdminMap = ({ points, loading, onEditCp, onNewCp }: AdminMapProps) 
 
     const markerIcons = useMemo(() => {
         const map: Record<string, L.DivIcon> = {};
-        for (const s of SEV_ORDER) {
-            const c = sevMeta(s).color;
+        for (const s of AEMET_SEV_ORDER) {
+            const c = sevMeta(s).hex;
             map[`${c}-false`] = cpIcon(c, false);
             map[`${c}-true`] = cpIcon(c, true);
         }
@@ -176,7 +172,7 @@ export const AdminMap = ({ points, loading, onEditCp, onNewCp }: AdminMapProps) 
     return (
         <section className="bg-surface rounded-2xl border border-line/30 shadow-sm overflow-hidden">
             <header className="px-5 py-4 border-b border-line/30 flex items-center gap-3 flex-wrap">
-                <div className="w-9 h-9 rounded-lg bg-[#d7e2ff] flex items-center justify-center flex-shrink-0">
+                <div className="w-9 h-9 rounded-lg bg-brand/15 flex items-center justify-center flex-shrink-0">
                     <span className="material-symbols-outlined text-brand-ink" style={{ fontSize: 20 }}>map</span>
                 </div>
                 <div className="flex-1 min-w-0">
@@ -186,9 +182,9 @@ export const AdminMap = ({ points, loading, onEditCp, onNewCp }: AdminMapProps) 
                     </p>
                 </div>
                 <div className="flex items-center gap-3 flex-wrap">
-                    {SEV_ORDER.map(s => (
+                    {AEMET_SEV_ORDER.map(s => (
                         <span key={s} className="flex items-center gap-1.5 text-[11px] font-bold text-ink-700">
-                            <span className="w-2.5 h-2.5 rounded-full" style={{ background: sevMeta(s).color }} />
+                            <span className="w-2.5 h-2.5 rounded-full" style={{ background: sevMeta(s).hex }} />
                             {sevMeta(s).label}
                         </span>
                     ))}
@@ -219,7 +215,7 @@ export const AdminMap = ({ points, loading, onEditCp, onNewCp }: AdminMapProps) 
                         <FitBounds positions={positions} />
                         {withCoords.map(p => {
                             const c = coords[p.postalCode];
-                            const color = sevMeta(maxSeverity(p.alerts)).color;
+                            const color = sevMeta(maxSeverity(p.alerts)).hex;
                             const active = selectedCp === p.postalCode;
                             return (
                                 <Marker
@@ -264,7 +260,7 @@ export const AdminMap = ({ points, loading, onEditCp, onNewCp }: AdminMapProps) 
                                 <div className="min-w-0">
                                     <div className="flex items-center gap-2">
                                         <p className="text-base font-extrabold text-ink font-mono">{selected.postalCode}</p>
-                                        <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-[#d7e2ff] text-[#003f87]">
+                                        <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-brand/15 text-brand-ink">
                                             {selected.alerts.length} alerta{selected.alerts.length > 1 ? 's' : ''}
                                         </span>
                                     </div>
@@ -289,16 +285,16 @@ export const AdminMap = ({ points, loading, onEditCp, onNewCp }: AdminMapProps) 
                                     return (
                                         <div key={a.id} className="bg-surface rounded-xl border border-line/30 shadow-sm p-3.5">
                                             <div className="flex items-start gap-2.5">
-                                                <span className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: `${s.color}22` }}>
-                                                    <span className="material-symbols-outlined" style={{ fontSize: 17, color: s.color }}>{s.icon}</span>
+                                                <span className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: `${s.hex}22` }}>
+                                                    <span className="material-symbols-outlined" style={{ fontSize: 17, color: s.hex }}>{s.icon}</span>
                                                 </span>
                                                 <div className="min-w-0 flex-1">
                                                     <div className="flex items-center gap-1.5 flex-wrap">
                                                         <p className="text-xs font-bold text-ink leading-tight">{a.event}</p>
-                                                        <span className="text-xs font-extrabold px-1.5 py-0.5 rounded-full" style={{ background: `${s.color}22`, color: s.color }}>{s.label}</span>
+                                                        <span className="text-xs font-extrabold px-1.5 py-0.5 rounded-full" style={{ background: `${s.hex}22`, color: s.hex }}>{s.label}</span>
                                                     </div>
                                                     {a.headline && <p className="text-xs text-ink-700 mt-1 leading-snug line-clamp-2">{a.headline}</p>}
-                                                    <p className={`text-[11px] font-bold mt-1.5 ${expiresSoon(a.expires) ? 'text-[#e65100]' : 'text-ink-500'}`}>
+                                                    <p className={`text-[11px] font-bold mt-1.5 ${expiresSoon(a.expires) ? 'text-[var(--warn-ink)]' : 'text-ink-500'}`}>
                                                         {expiresSoon(a.expires) ? '⚡ ' : ''}Expira {fmtDT(a.expires)}
                                                     </p>
                                                 </div>

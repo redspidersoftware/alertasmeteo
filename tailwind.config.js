@@ -50,6 +50,15 @@ export default {
           700: '#334155',
           600: '#475569',
         },
+        // ── Canales de notificación (botones/acciones sólidas del admin) ──
+        // Colores de marca de cada canal: fijos a propósito (texto blanco
+        // encima), no responden al modo oscuro.
+        channel: {
+          email: '#0ea5e9',
+          telegram: '#0088cc',
+          push: '#5e35b1',
+          x: '#475569',
+        },
       },
       fontFamily: {
         sans: ['"Hanken Grotesk"', 'system-ui', 'sans-serif'],

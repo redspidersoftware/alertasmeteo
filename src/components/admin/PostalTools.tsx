@@ -35,7 +35,10 @@ const parseCsv = (text: string): PostalMapping[] => {
 export const PostalTools = ({ postal, onSave, onProgress }: Props) => {
     const fileRef = useRef<HTMLInputElement>(null);
     const [importing, setImporting] = useState(false);
-    const [result, setResult] = useState<{ ok: number; skipped: number; total: number } | null>(null);
+    const [result, setResult] = useState<{ ok: number; unchanged: number; failed: number; total: number } | null>(null);
+    // Importación masiva: primero parseamos y pedimos confirmación explícita
+    // (puede sobreescribir cientos de zonas) antes de tocar la base.
+    const [pending, setPending] = useState<PostalMapping[] | null>(null);
 
     const handleExport = () => {
         if (postal.length === 0) return;
@@ -47,36 +50,58 @@ export const PostalTools = ({ postal, onSave, onProgress }: Props) => {
     };
 
     const handleFile = async (file: File) => {
-        setImporting(true);
         setResult(null);
         try {
             const text = await file.text();
             const rows = parseCsv(text);
+            if (rows.length === 0) {
+                setResult({ ok: 0, unchanged: 0, failed: 0, total: 0 });
+                return;
+            }
+            // Solo pide confirmación con las filas que realmente van a escribirse
             const existing = new Set(postal.map(p => p.postal_code));
-            let done = 0; let skipped = 0;
+            const toWrite = rows.filter(r => !(
+                existing.has(r.postal_code) &&
+                normalizeZone(r.aemet_zone_name) === normalizeZone(
+                    postal.find(p => p.postal_code === r.postal_code)?.aemet_zone_name || '')
+            ));
+            if (toWrite.length === 0) {
+                setResult({ ok: 0, unchanged: rows.length, failed: 0, total: rows.length });
+                return;
+            }
+            setPending(rows);
+        } finally {
+            if (fileRef.current) fileRef.current.value = '';
+        }
+    };
+
+    const runImport = async (rows: PostalMapping[]) => {
+        setPending(null);
+        setImporting(true);
+        setResult(null);
+        try {
+            const existing = new Set(postal.map(p => p.postal_code));
+            let ok = 0; let unchanged = 0; let failed = 0;
             // Importa secuencialmente para no saturar el worker
             for (const r of rows) {
                 // Si el CP ya existe pero la zona normalizada difiere, lo re-guarda (corrige acentos)
                 if (existing.has(r.postal_code) && normalizeZone(r.aemet_zone_name) === normalizeZone(
                     postal.find(p => p.postal_code === r.postal_code)?.aemet_zone_name || '')) {
-                    skipped++;
-                    done++;
-                    onProgress?.(done, rows.length);
+                    unchanged++;
+                    onProgress?.(ok + unchanged + failed, rows.length);
                     continue;
                 }
                 try {
                     await onSave(r);
-                    done++;
+                    ok++;
                 } catch {
-                    skipped++;
-                    done++;
+                    failed++;
                 }
-                onProgress?.(done, rows.length);
+                onProgress?.(ok + unchanged + failed, rows.length);
             }
-            setResult({ ok: rows.length - skipped, skipped, total: rows.length });
+            setResult({ ok, unchanged, failed, total: rows.length });
         } finally {
             setImporting(false);
-            if (fileRef.current) fileRef.current.value = '';
         }
     };
 
@@ -106,12 +131,44 @@ export const PostalTools = ({ postal, onSave, onProgress }: Props) => {
             <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden"
                 onChange={e => { const f = e.target.files?.[0]; if (f) void handleFile(f); }} />
 
+            {pending && (
+                <div className="flex flex-col gap-2.5 p-3.5 rounded-xl bg-[var(--warn-tint)] border border-[var(--warn-border)]">
+                    <div className="flex items-start gap-2">
+                        <span className="material-symbols-outlined text-[var(--warn-ink)]" style={{ fontSize: 17 }}>warning</span>
+                        <div className="min-w-0">
+                            <p className="text-xs font-extrabold text-[var(--warn-ink)]">
+                                Se van a escribir {pending.length} código{pending.length === 1 ? '' : 's'} postal{pending.length === 1 ? '' : 'es'}
+                            </p>
+                            <p className="text-[11px] text-ink-500 mt-0.5">
+                                Los CP existentes con otra zona se sobreescribirán. Esta acción no se puede deshacer desde el panel.
+                            </p>
+                        </div>
+                    </div>
+                    <div className="flex gap-2 justify-end">
+                        <button onClick={() => setPending(null)} disabled={importing}
+                            className={`${BTN} px-3.5 py-2 bg-surface border border-line text-ink-700 hover:border-brand/60`}>
+                            Cancelar
+                        </button>
+                        <button onClick={() => void runImport(pending)} disabled={importing}
+                            className={`${BTN} px-3.5 py-2 bg-brand text-white shadow hover:brightness-110`}>
+                            <span className="material-symbols-outlined" style={{ fontSize: 15 }}>upload</span>Importar {pending.length}
+                        </button>
+                    </div>
+                </div>
+            )}
+
             {importing && onProgress && (
                 <p className="text-[11px] font-semibold text-brand-ink">Procesando registros…</p>
             )}
             {result && !importing && (
-                <p className={`text-[11px] font-semibold px-3 py-2 rounded-xl border ${result.ok > 0 ? 'bg-green-50 text-green-800 border-green-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
-                    {result.ok} guardado{result.ok === 1 ? '' : 's'} · {result.skipped} sin cambios/erróneos · {result.total} filas leídas
+                <p className={`text-[11px] font-semibold px-3 py-2 rounded-xl border ${result.failed > 0
+                    ? 'bg-[var(--err-tint)] text-[var(--err-ink)] border-[var(--err-border)]'
+                    : result.ok > 0
+                        ? 'bg-[var(--ok-tint)] text-[var(--ok-ink)] border-[var(--ok-border)]'
+                        : 'bg-[var(--warn-tint)] text-[var(--warn-ink)] border-[var(--warn-border)]'}`}>
+                    {result.total === 0
+                        ? 'El archivo no contiene filas válidas (formato: cp; zona; provincia).'
+                        : `${result.ok} guardado${result.ok === 1 ? '' : 's'} · ${result.unchanged} sin cambios · ${result.failed} fallido${result.failed === 1 ? '' : 's'} · ${result.total} filas leídas`}
                 </p>
             )}
         </div>

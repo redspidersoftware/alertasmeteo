@@ -1,23 +1,25 @@
 /* ══════════════ TIPOS ══════════════ */
 
+import { ADMIN_HEX } from '../theme/admin';
+
 export type HealthState = 'ok' | 'warn' | 'down' | 'unknown';
 
 export interface BarPoint { label: string; value: number }
 
 /* ══════════════ HEALTH BADGE ══════════════ */
 
-const HEALTH_META: Record<HealthState, { dot: string; fg: string; label: string }> = {
-    ok: { dot: '#16a34a', fg: '#15803d', label: 'OK' },
-    warn: { dot: '#f59e0b', fg: '#b45309', label: 'Atrasado' },
-    down: { dot: '#dc2626', fg: '#b91c1c', label: 'Caído' },
-    unknown: { dot: '#9ca3af', fg: '#6b7280', label: 'Sin dato' },
+const HEALTH_META: Record<HealthState, { dot: string; fg: string; bg: string; label: string }> = {
+    ok: { dot: '#16a34a', fg: 'var(--ok-ink)', bg: 'var(--ok-tint)', label: 'OK' },
+    warn: { dot: '#f59e0b', fg: 'var(--warn-ink)', bg: 'var(--warn-tint)', label: 'Atrasado' },
+    down: { dot: '#dc2626', fg: 'var(--err-ink)', bg: 'var(--err-tint)', label: 'Caído' },
+    unknown: { dot: '#9ca3af', fg: 'var(--neutral-ink)', bg: 'var(--neutral-tint)', label: 'Sin dato' },
 };
 
 export const HealthBadge = ({ state, text }: { state: HealthState; text?: string }) => {
     const m = HEALTH_META[state];
     return (
         <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wide"
-            style={{ background: `${m.dot}18`, color: m.fg }} role="status">
+            style={{ background: m.bg, color: m.fg }} role="status">
             <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: m.dot, boxShadow: state === 'down' ? `0 0 0 3px ${m.dot}30` : 'none' }} />
             {text || m.label}
         </span>
@@ -26,7 +28,7 @@ export const HealthBadge = ({ state, text }: { state: HealthState; text?: string
 
 /* ══════════════ SPARKLINE ══════════════ */
 
-export const SparkLine = ({ data, color = '#003f87', height = 34 }: { data: number[]; color?: string; height?: number }) => {
+export const SparkLine = ({ data, color = ADMIN_HEX.brand, height = 34 }: { data: number[]; color?: string; height?: number }) => {
     if (data.length < 2 || data.every(v => v === 0)) return null;
     const w = 100;
     const max = Math.max(...data, 1);
@@ -50,7 +52,7 @@ export const SparkLine = ({ data, color = '#003f87', height = 34 }: { data: numb
 
 /* ══════════════ BARRAS (divs, sin dependencias) ══════════════ */
 
-export const BarChart = ({ data, color = '#003f87', height = 110, empty = 'Sin datos en el periodo' }: {
+export const BarChart = ({ data, color = ADMIN_HEX.brand, height = 110, empty = 'Sin datos en el periodo' }: {
     data: BarPoint[]; color?: string; height?: number; empty?: string;
 }) => {
     if (data.length === 0 || data.every(d => d.value === 0)) {
