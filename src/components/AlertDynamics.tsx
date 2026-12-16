@@ -9,7 +9,7 @@ import type { AlertTiming } from '../hooks/useAlertDynamics';
 
 /** "Quedan 2 h 15 min · hasta 14:00" / "Expirada hace 10 min" */
 export const Countdown = ({ timing, className = '' }: { timing: AlertTiming; className?: string }) => (
-  <span className={className}>
+  <span className={`tabular-nums ${className}`}>
     {timing.expired ? (
       <span className="text-ink-500">
         Expirada hace <strong className="text-ink-500">{timing.label}</strong>
@@ -17,7 +17,7 @@ export const Countdown = ({ timing, className = '' }: { timing: AlertTiming; cla
     ) : (
       <>
         Quedan{' '}
-        <strong className={timing.urgent ? 'text-[#ba1a1a]' : 'text-ink'}>{timing.label}</strong>
+        <strong className={timing.urgent ? 'text-[var(--sev-red)]' : 'text-ink'}>{timing.label}</strong>
         {timing.expiresAt && <span className="text-ink-500"> · hasta {timing.expiresAt}</span>}
       </>
     )}
@@ -25,7 +25,7 @@ export const Countdown = ({ timing, className = '' }: { timing: AlertTiming; cla
 );
 
 /** Barra de vigencia consumida: azul → ámbar (75 %) → rojo (90 %) */
-const barTone = (pct: number) => (pct >= 90 ? 'bg-[#ba1a1a]' : pct >= 75 ? 'bg-[#eab308]' : 'bg-brand');
+const barTone = (pct: number) => (pct >= 90 ? 'bg-[var(--sev-red)]' : pct >= 75 ? 'bg-[var(--sev-yellow)]' : 'bg-brand');
 
 export const VigenciaBar = ({ progress, className = '' }: { progress: number; className?: string }) => {
   const pct = Math.min(100, Math.max(0, Math.round(progress * 100)));

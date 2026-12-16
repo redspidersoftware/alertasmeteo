@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { getAlertTiming, useNow } from '../hooks/useAlertDynamics';
 import { Countdown, VigenciaBar, NuevaBadge } from './AlertDynamics';
+import { SEVERITY_LABEL } from '../theme/severity';
 
 interface AlertCardProps {
     alert: WeatherAlert;
@@ -12,22 +13,17 @@ interface AlertCardProps {
 
 // Chips de severidad "autocontenidos": fondo sólido + texto con contraste,
 // legibles sobre cualquier superficie (mapa claro u oscuro, tarjeta clara u oscura).
-// Los hex de severidad son intencionales y no deben tokenizarse.
+// Los valores viven en las variables --sev-* de src/index.css (y su gemela
+// para JS en src/theme/severity.ts); no deben tokenizarse como marca.
 const severityStyles: Record<string, { chip: string; accent: string; icon: string }> = {
-    red: { chip: 'text-white bg-[#ba1a1a]', accent: 'bg-[#ba1a1a]', icon: 'text-[#ba1a1a]' },
-    orange: { chip: 'text-white bg-[#f97316]', accent: 'bg-[#f97316]', icon: 'text-[#f97316]' },
-    yellow: { chip: 'text-[#001a40] bg-[#ffea85]', accent: 'bg-[#eab308]', icon: 'text-[#eab308]' },
-    green: { chip: 'text-white bg-[#22c55e]', accent: 'bg-[#22c55e]', icon: 'text-[#22c55e]' },
+    red: { chip: 'text-white bg-[var(--sev-red)]', accent: 'bg-[var(--sev-red)]', icon: 'text-[var(--sev-red)]' },
+    orange: { chip: 'text-white bg-[var(--sev-orange)]', accent: 'bg-[var(--sev-orange)]', icon: 'text-[var(--sev-orange)]' },
+    yellow: { chip: 'text-[var(--sev-yellow-ink)] bg-[var(--sev-yellow-tint)]', accent: 'bg-[var(--sev-yellow)]', icon: 'text-[var(--sev-yellow)]' },
+    green: { chip: 'text-white bg-[var(--sev-green)]', accent: 'bg-[var(--sev-green)]', icon: 'text-[var(--sev-green)]' },
     unknown: { chip: 'text-ink-700 bg-surface-2', accent: 'bg-ink-300', icon: 'text-ink-500' },
 };
 
-const severityLabels: Record<string, string> = {
-    red: 'NIVEL ROJO',
-    orange: 'NIVEL NARANJA',
-    yellow: 'NIVEL AMARILLO',
-    green: 'NIVEL VERDE',
-    unknown: 'SIN NIVEL',
-};
+const severityLabels: Record<string, string> = SEVERITY_LABEL;
 
 const detectWeatherType = (eventName: string, headline: string = '') => {
     const text = (eventName + ' ' + headline).toLowerCase();
@@ -181,6 +177,15 @@ export const AlertCard = ({ alert, isTooltip = false }: AlertCardProps) => {
             {/* Barra de acento de severidad (pulsa si la alerta es urgente) */}
             <div className={`absolute left-0 top-0 h-full w-1.5 ${styles.accent} ${timing.urgent ? 'urgent-bar-pulse' : ''}`} aria-hidden="true" />
 
+            {/* Aro de severidad al pasar el ratón (solo tarjeta, no tooltip) */}
+            {!isTooltip && (
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-2xl border-2 opacity-0 group-hover:opacity-90 transition-opacity duration-200"
+                    style={{ borderColor: `var(--sev-${alert.severity in severityStyles ? alert.severity : 'unknown'})` }}
+                />
+            )}
+
             <div className="relative flex items-start gap-3 p-4">
                 <div className={`${styles.chip} ${isTooltip ? 'p-2' : 'p-2.5'} rounded-xl flex-shrink-0`}>
                     <span className="material-symbols-outlined" style={{ fontSize: isTooltip ? 20 : 24 }}>warning</span>
@@ -194,7 +199,7 @@ export const AlertCard = ({ alert, isTooltip = false }: AlertCardProps) => {
                             </span>
                             {timing.isNew && <NuevaBadge />}
                         </div>
-                        <span className="text-[11px] font-bold text-ink-500 whitespace-nowrap">
+                        <span className="text-[11px] font-bold text-ink-500 whitespace-nowrap tabular-nums">
                             {formatTime(alert.sent)}
                         </span>
                     </div>

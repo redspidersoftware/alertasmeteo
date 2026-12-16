@@ -1,10 +1,13 @@
-import { useState } from 'react';
-import { MapContainer, TileLayer, Polygon, Popup } from 'react-leaflet';
+import { useMemo, useState } from 'react';
+import { MapContainer, TileLayer, Polygon, Popup, Marker, useMap, useMapEvents } from 'react-leaflet';
 import type { LeafletMouseEvent } from 'leaflet';
 import type { LatLngTuple } from 'leaflet';
+import { divIcon } from 'leaflet';
 import type { WeatherAlert, CapArea } from '../types';
 import { AlertCard } from './AlertCard';
 import { MapControls } from './MapControls';
+import { severityHex, SEVERITY_RANK, SEVERITY_LABEL } from '../theme/severity';
+import { getAlertTiming } from '../hooks/useAlertDynamics';
 import 'leaflet/dist/leaflet.css';
 
 interface MapViewProps {
@@ -12,14 +15,6 @@ interface MapViewProps {
     darkMode?: boolean;
     onSelectAlert?: (alert: WeatherAlert) => void;
 }
-
-const severityColorsMap: Record<string, string> = {
-    red: '#ef4444',
-    orange: '#f97316',
-    yellow: '#eab308',
-    green: '#22c55e',
-    unknown: '#9ca3af'
-};
 
 const severityOrder = {
     'green': 1,
@@ -77,14 +72,187 @@ const parsePolygon = (polygonInput: string | string[]): LatLngTuple[] => {
     }
 };
 
+/* ── Marcadores: centroides de los polígonos, con clusters por zoom ── */
+
+interface AlertPoint {
+    lat: number;
+    lng: number;
+    alert: WeatherAlert;
+}
+
+const centroidOf = (positions: LatLngTuple[]): { lat: number; lng: number } => {
+    let lat = 0;
+    let lng = 0;
+    positions.forEach(([y, x]) => {
+        lat += y;
+        lng += x;
+    });
+    return { lat: lat / positions.length, lng: lng / positions.length };
+};
+
+const collectPoints = (alerts: WeatherAlert[]): AlertPoint[] => {
+    const points: AlertPoint[] = [];
+    alerts.forEach((alert) => {
+        try {
+            const rawInfo = alert.raw;
+            if (!rawInfo?.area) return;
+            const areas = Array.isArray(rawInfo.area) ? rawInfo.area : [rawInfo.area];
+            for (const area of areas as CapArea[]) {
+                if (!area.polygon) continue;
+                const positions = parsePolygon(area.polygon);
+                if (positions.length < 3) continue;
+                points.push({ ...centroidOf(positions), alert });
+                break; // un punto por alerta: basta con el primer polígono válido
+            }
+        } catch {
+            /* polígono inválido: sin marcador */
+        }
+    });
+    return points;
+};
+
+const severityVar = (severity?: string) => {
+    const key = severity && SEVERITY_RANK[severity] !== undefined ? severity : 'unknown';
+    return `var(--sev-${key})`;
+};
+
+/** Punto con halo del color de severidad; pulsa si alguna alerta es urgente. */
+const pinIcon = (severity: string, pulse: boolean) =>
+    divIcon({
+        className: '',
+        html: `<div class="meteo-pin" style="--pin:${severityVar(severity)}">${pulse ? '<span class="meteo-pin-pulse"></span>' : ''}</div>`,
+        iconSize: [18, 18],
+        iconAnchor: [9, 9],
+    });
+
+/** Cluster con el nº de alertas agrupadas y el color de la severidad máxima. */
+const clusterIcon = (severity: string, count: number) =>
+    divIcon({
+        className: '',
+        html: `<div class="meteo-cluster" style="--pin:${severityVar(severity)}">${count}</div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15],
+    });
+
+const topSeverityOf = (alerts: WeatherAlert[]): string =>
+    [...alerts]
+        .sort((a, b) => (SEVERITY_RANK[b.severity] ?? 0) - (SEVERITY_RANK[a.severity] ?? 0))[0]?.severity ??
+    'unknown';
+
+interface AlertMarkersProps {
+    points: AlertPoint[];
+    onSelectAlert?: (alert: WeatherAlert) => void;
+}
+
+/**
+ * Marcadores agrupados en celdas cuyo tamaño se reduce a la mitad por
+ * nivel de zoom: mucha densidad → clusters con recuento; al acercarse,
+ * pines individuales (con anillo pulsante en alertas urgentes).
+ */
+const AlertMarkers = ({ points, onSelectAlert }: AlertMarkersProps) => {
+    const map = useMap();
+    const [zoom, setZoom] = useState(() => map.getZoom());
+    useMapEvents({
+        zoomend: () => setZoom(map.getZoom()),
+    });
+
+    const cell = 0.6 * Math.pow(2, 5 - zoom);
+
+    const clusters = useMemo(() => {
+        const buckets = new Map<string, { lat: number; lng: number; items: AlertPoint[] }>();
+        points.forEach((p) => {
+            const key = `${Math.floor(p.lat / cell)}:${Math.floor(p.lng / cell)}`;
+            const bucket = buckets.get(key);
+            if (bucket) bucket.items.push(p);
+            else buckets.set(key, { lat: p.lat, lng: p.lng, items: [p] });
+        });
+        return [...buckets.values()].map((b) => {
+            const lat = b.items.reduce((sum, p) => sum + p.lat, 0) / b.items.length;
+            const lng = b.items.reduce((sum, p) => sum + p.lng, 0) / b.items.length;
+            return { lat, lng, items: b.items };
+        });
+    }, [points, cell]);
+
+    return clusters.map((cluster, i) => {
+        const isCluster = cluster.items.length > 1;
+        const groupAlerts = cluster.items.map((p) => p.alert);
+        const severity = topSeverityOf(groupAlerts);
+        const urgent =
+            !isCluster &&
+            getAlertTiming(groupAlerts[0].sent, groupAlerts[0].expires).urgent;
+
+        const icon = isCluster
+            ? clusterIcon(severity, cluster.items.length)
+            : pinIcon(severity, urgent);
+
+        return (
+            <Marker
+                key={`${cluster.lat.toFixed(3)}-${cluster.lng.toFixed(3)}-${i}`}
+                position={[cluster.lat, cluster.lng]}
+                icon={icon}
+                eventHandlers={{
+                    click: () => {
+                        if (isCluster) {
+                            map.flyTo([cluster.lat, cluster.lng], Math.min(zoom + 2, 12), {
+                                duration: 0.5,
+                            });
+                        } else {
+                            onSelectAlert?.(groupAlerts[0]);
+                        }
+                    },
+                }}
+            />
+        );
+    });
+};
+
+/** Popup coherente con el design system (chip de severidad + CTA de detalle). */
+const StyledPopup = ({ alert, onSelectAlert }: { alert: WeatherAlert; onSelectAlert?: (a: WeatherAlert) => void }) => {
+    const sev = SEVERITY_RANK[alert.severity] !== undefined ? alert.severity : 'unknown';
+    return (
+        <div className="min-w-[220px] max-w-[280px] space-y-2">
+            <span
+                className="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider"
+                style={{
+                    backgroundColor: `var(--sev-${sev})`,
+                    color: sev === 'yellow' || sev === 'unknown' ? `var(--sev-${sev}-ink)` : '#fff',
+                }}
+            >
+                {SEVERITY_LABEL[alert.severity] || SEVERITY_LABEL.unknown}
+            </span>
+            <p className="text-[13px] font-extrabold leading-snug" style={{ color: 'var(--text)' }}>
+                {alert.headline}
+            </p>
+            {alert.area && (
+                <p className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                    {alert.area}
+                </p>
+            )}
+            {alert.description && (
+                <p className="text-[11px] leading-relaxed line-clamp-3" style={{ color: 'var(--text-muted)' }}>
+                    {alert.description}
+                </p>
+            )}
+            <button
+                type="button"
+                onClick={() => onSelectAlert?.(alert)}
+                className="w-full py-1.5 rounded-lg text-[11px] font-bold text-white transition-colors"
+                style={{ backgroundColor: 'var(--brand)' }}
+                onMouseOver={(e) => (e.currentTarget.style.backgroundColor = 'var(--brand-soft)')}
+                onMouseOut={(e) => (e.currentTarget.style.backgroundColor = 'var(--brand)')}
+            >
+                Ver detalles de la alerta
+            </button>
+        </div>
+    );
+};
+
 export const MapView = ({ alerts, darkMode = false, onSelectAlert }: MapViewProps) => {
     const [hoveredAlert, setHoveredAlert] = useState<WeatherAlert | null>(null);
     const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
 
-    if (!alerts) return null;
-
     // Filter alerts that have polygon data and then sort them
-    const mapAlerts = alerts
+    const mapAlerts = (alerts ?? [])
         .filter(alert => {
             try {
                 const rawInfo = alert.raw;
@@ -100,6 +268,9 @@ export const MapView = ({ alerts, darkMode = false, onSelectAlert }: MapViewProp
             const orderB = severityOrder[b.severity] || 0;
             return orderA - orderB; // Draw low priority first, high priority last (on top)
         });
+
+    // Puntos (centroides) para los marcadores y sus clusters
+    const points = useMemo(() => collectPoints(mapAlerts), [mapAlerts]);
 
     const handleMouseOver = (e: LeafletMouseEvent, alert: WeatherAlert) => {
         setHoveredAlert(alert);
@@ -132,9 +303,12 @@ export const MapView = ({ alerts, darkMode = false, onSelectAlert }: MapViewProp
 
                 <MapControls />
 
+                <AlertMarkers points={points} onSelectAlert={onSelectAlert} />
+
                 {mapAlerts.map(alert => {
                     const rawInfo = alert.raw;
                     const areas = (Array.isArray(rawInfo.area) ? rawInfo.area : [rawInfo.area]) as CapArea[];
+                    const color = severityHex(alert.severity);
 
                     return areas.map((area, idx) => {
                         if (!area.polygon) return null;
@@ -146,8 +320,8 @@ export const MapView = ({ alerts, darkMode = false, onSelectAlert }: MapViewProp
                                 key={`${alert.id}-${idx}`}
                                 positions={positions}
                                 pathOptions={{
-                                    color: severityColorsMap[alert.severity] || severityColorsMap.unknown,
-                                    fillColor: severityColorsMap[alert.severity] || severityColorsMap.unknown,
+                                    color: color,
+                                    fillColor: color,
                                     fillOpacity: 0.6, // Increased opacity slightly for better visibility
                                     weight: 2
                                 }}
@@ -163,8 +337,7 @@ export const MapView = ({ alerts, darkMode = false, onSelectAlert }: MapViewProp
                                 }}
                             >
                                 <Popup>
-                                    <strong>{alert.headline}</strong><br />
-                                    {alert.description ? alert.description.substring(0, 100) : ''}...
+                                    <StyledPopup alert={alert} onSelectAlert={onSelectAlert} />
                                 </Popup>
                             </Polygon>
                         );

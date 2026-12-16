@@ -3,6 +3,7 @@ import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageProvider';
 import { NuevaPage } from './components/NuevaPage';
 import { DonationSection } from './components/DonationSection';
+import { AppShellSkeleton } from './components/Skeleton';
 import { MotionConfig } from 'framer-motion';
 
 const EulaPage = lazy(() =>
@@ -15,11 +16,7 @@ const AdminPage = lazy(() =>
   import('./components/AdminPage').then((m) => ({ default: m.AdminPage }))
 );
 
-const RouteFallback = () => (
-  <div className="min-h-screen w-full flex items-center justify-center bg-surface">
-    <span className="material-symbols-outlined text-brand-ink animate-spin text-4xl">progress_activity</span>
-  </div>
-);
+const RouteFallback = () => <AppShellSkeleton />;
 
 function App() {
   if (window.location.pathname === '/eula') {

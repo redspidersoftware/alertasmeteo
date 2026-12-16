@@ -108,15 +108,57 @@
   }
 
   .severity-bg-red {
-    background: linear-gradient(to right, rgba(220, 38, 38, 0.2), transparent);
+    background: linear-gradient(to right, rgb(var(--sev-red-rgb) / 0.2), transparent);
   }
 
   .severity-bg-orange {
-    background: linear-gradient(to right, rgba(234, 88, 12, 0.2), transparent);
+    background: linear-gradient(to right, rgb(var(--sev-orange-rgb) / 0.2), transparent);
   }
 
   .severity-bg-yellow {
-    background: linear-gradient(to right, rgba(234, 179, 8, 0.2), transparent);
+    background: linear-gradient(to right, rgb(var(--sev-yellow-rgb) / 0.2), transparent);
+  }
+
+  /* Skeleton con barrido: el color base garantiza que, con
+     prefers-reduced-motion (que anula la animación), el bloque sigue
+     siendo visible como superficie plana. */
+  .skeleton {
+    background-color: rgb(var(--surface-2-rgb) / 0.7);
+    background-image: linear-gradient(
+      90deg,
+      rgb(var(--surface-2-rgb) / 0) 0%,
+      rgb(var(--surface-3-rgb) / 1) 50%,
+      rgb(var(--surface-2-rgb) / 0) 100%
+    );
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    animation: skeleton-sweep 1.4s ease-in-out infinite;
+  }
+
+  @keyframes skeleton-sweep {
+    0% {
+      background-position: 200% 0;
+    }
+
+    100% {
+      background-position: -200% 0;
+    }
+  }
+
+  /* Nube decorativa de las pantallas de acceso */
+  .auth-cloud {
+    animation: auth-drift 32s ease-in-out infinite;
+  }
+
+  @keyframes auth-drift {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+
+    50% {
+      transform: translate3d(6vw, -14px, 0) scale(1.08);
+    }
   }
 }
 
@@ -373,8 +415,36 @@
   --focus: #003f87;
   --focus-rgb: 0 63 135;
   --danger: #ba1a1a;
+  --danger-ink: #93000a;
   --danger-tint: #ffdad6;
   --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06), 0 6px 16px -8px rgba(15, 23, 42, 0.10);
+
+  /* ── Severidad (rojo/naranja/amarillo/verde) ──
+     Pares fondo+texto autosuficientes que NO cambian con el modo oscuro:
+     son colores semánticos de la AEMET, iguales en claro y en oscuro.
+     Fuente para JS (Leaflet/SVG): src/theme/severity.ts — mantén ambos
+     sincronizados. */
+  --sev-red: #ba1a1a;
+  --sev-red-rgb: 186 26 26;
+  --sev-red-tint: #ffdad6;
+  --sev-red-ink: #93000a;
+  --sev-orange: #f97316;
+  --sev-orange-rgb: 249 115 22;
+  --sev-orange-tint: #ffdbcc;
+  --sev-orange-ink: #7b2f00;
+  --sev-yellow: #eab308;
+  --sev-yellow-rgb: 234 179 8;
+  --sev-yellow-tint: #ffea85;
+  --sev-yellow-ink: #001a40;
+  --sev-yellow-deep: #854d0e;
+  --sev-green: #22c55e;
+  --sev-green-rgb: 34 197 94;
+  --sev-green-tint: #dcfce7;
+  --sev-green-ink: #15803d;
+  --sev-unknown: #9ca3af;
+  --sev-unknown-rgb: 156 163 175;
+  --sev-unknown-tint: #ebeef3;
+  --sev-unknown-ink: #424752;
 }
 
 html,
@@ -387,6 +457,15 @@ body,
 body {
   margin: 0;
   overflow-x: hidden;
+}
+
+/* ── Foco visible global ──
+   Anillo consistente en todos los elementos interactivos. Las utilidades
+   Tailwind focus/focus-visible específicas de cada componente siguen
+   ganando por especificidad, así que este es el fallback, no un choque. */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 /* Material Symbols - iconografía global */
@@ -433,8 +512,11 @@ body {
   --surface-rgb: 30 41 59;
   --surface-2: #334155;
   --surface-2-rgb: 51 65 85;
-  --surface-3: #1e293b;
-  --surface-3-rgb: 30 41 59;
+  /* Entre --surface (#1e293b) y --surface-2 (#334155), como en claro:
+     da profundidad al sidebar y a las pistas de scroll (antes era idéntico
+     a --surface y todo plano en oscuro). */
+  --surface-3: #273247;
+  --surface-3-rgb: 39 50 71;
   --text: #f1f5f9;
   --text-rgb: 241 245 249;
   --text-muted: #94a3b8;
@@ -449,6 +531,7 @@ body {
   --focus: #60a5fa;
   --focus-rgb: 96 165 250;
   --danger: #ff8a80;
+  --danger-ink: #ffb4ab;
   --danger-tint: rgba(185, 28, 28, 0.28);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px -8px rgba(0, 0, 0, 0.5);
 }
@@ -607,6 +690,82 @@ body {
 
 .leaflet-control-attribution a {
   color: var(--brand-ink);
+}
+
+/* ── Marcadores de alerta (divIcon): punto con anillo pulsante y clusters ── */
+.meteo-pin {
+  position: relative;
+  width: 18px;
+  height: 18px;
+}
+
+.meteo-pin::before {
+  /* Halo del color de severidad */
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 999px;
+  background: var(--pin);
+  opacity: 0.25;
+}
+
+.meteo-pin::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 999px;
+  background: var(--pin);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.45);
+}
+
+/* Anillo que se expande (alertas urgentes) */
+.meteo-pin-pulse {
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+  border: 2px solid var(--pin);
+  animation: meteo-pin-pulse 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes meteo-pin-pulse {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.9;
+  }
+
+  70% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+.meteo-cluster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--pin);
+  color: #fff;
+  font-family: 'Hanken Grotesk', system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.4);
+  transition: transform 0.15s ease;
+}
+
+.meteo-cluster:hover {
+  transform: scale(1.08);
 }
 
 /* ── Tarjetas de alertas dinámicas ── */

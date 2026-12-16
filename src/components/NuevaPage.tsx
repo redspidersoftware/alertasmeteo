@@ -1,9 +1,8 @@
-import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { getAlerts, getNationalPrediction } from '../services/aemet';
 import { saveAlertsCache, loadAlertsCache } from '../services/alertsCache';
-import { formatRelativeTime } from '../utils/relativeTime';
 import { updateUser, saveUser, validatePostalCode } from '../services/userService';
 import { supabase } from '../lib/supabase';
 import type { WeatherAlert, NationalPrediction } from '../types';
@@ -14,6 +13,12 @@ import { useDarkMode } from '../hooks/useDarkMode';
 import { useModalFocus } from '../hooks/useModalFocus';
 import { getAlertTiming } from '../hooks/useAlertDynamics';
 import { Countdown, VigenciaBar, NuevaBadge } from './AlertDynamics';
+import { AppHeader } from './AppHeader';
+import { EmptyState } from './EmptyState';
+import { AnimatedCount } from './AnimatedCount';
+import { AlertCardSkeleton, MapSkeleton, Skeleton } from './Skeleton';
+import { AuthBackdrop } from './AuthBackdrop';
+import { SEVERITY_LABEL, SEVERITY_RANK } from '../theme/severity';
 
 // Leaflet pesa ~150 kB: se carga solo cuando toca pintar el mapa
 const MapView = lazy(() => import('./MapView').then((m) => ({ default: m.MapView })));
@@ -40,6 +45,16 @@ const SupportFeedback = ({ state }: { state: SupportState }) => (
     )}
   </>
 );
+
+// Clases de severidad para las tarjetas de la lista (literales completos:
+// Tailwind solo genera las clases que ve en el fuente, nada dinámico).
+const severityCardClass: Record<string, { bar: string; chip: string; icon: string }> = {
+    red: { bar: 'bg-[var(--sev-red)]', chip: 'text-white bg-[var(--sev-red)]', icon: 'text-[var(--sev-red)]' },
+    orange: { bar: 'bg-[var(--sev-orange)]', chip: 'text-white bg-[var(--sev-orange)]', icon: 'text-[var(--sev-orange)]' },
+    yellow: { bar: 'bg-[var(--sev-yellow)]', chip: 'text-[var(--sev-yellow-ink)] bg-[var(--sev-yellow-tint)]', icon: 'text-[var(--sev-yellow)]' },
+    green: { bar: 'bg-[var(--sev-green)]', chip: 'text-white bg-[var(--sev-green)]', icon: 'text-[var(--sev-green)]' },
+    unknown: { bar: 'bg-ink-300', chip: 'text-ink-700 bg-surface-2', icon: 'text-ink-500' },
+};
 
 export const NuevaPage = () => {
   const { user, login, loginWithGoogle, logout, refreshProfile } = useAuth();
@@ -393,12 +408,46 @@ export const NuevaPage = () => {
 
   // Badge de la nav inferior: nº de alertas activas y color según severidad máxima
   const activeAlertCount = alerts.length;
-  const topSeverity = (['red', 'orange', 'yellow', 'green'] as const).find((s) => alerts.some((a) => a.severity === s));
-  const alertBadgeBg =
-    topSeverity === 'red' ? 'bg-[#ba1a1a]' :
-    topSeverity === 'orange' ? 'bg-[#f97316]' :
-    topSeverity === 'yellow' ? 'bg-[#eab308]' :
-    topSeverity === 'green' ? 'bg-[#22c55e]' : 'bg-ink-500';
+  const topSeverity =
+    (['red', 'orange', 'yellow', 'green'] as const).find((s) => alerts.some((a) => a.severity === s)) ?? null;
+  // Literales completos: Tailwind solo genera las clases que ve en el fuente
+  const severityBadgeClass: Record<string, string> = {
+    red: 'bg-[var(--sev-red)]',
+    orange: 'bg-[var(--sev-orange)]',
+    yellow: 'bg-[var(--sev-yellow)]',
+    green: 'bg-[var(--sev-green)]',
+  };
+  const alertBadgeBg = (topSeverity && severityBadgeClass[topSeverity]) || 'bg-ink-500';
+
+  // Agrupación por zona (primer tramo de `area`), ordenada por severidad máxima
+  const groupedAlerts = useMemo(() => {
+    const groups = new Map<string, WeatherAlert[]>();
+    filteredAlerts.forEach((a) => {
+      const key = (a.area || 'Sin zona').split(/[;,/]/)[0].trim() || 'Sin zona';
+      const list = groups.get(key);
+      if (list) list.push(a);
+      else groups.set(key, [a]);
+    });
+    const maxRank = (list: WeatherAlert[]) =>
+      Math.max(...list.map((a) => SEVERITY_RANK[a.severity] ?? 0));
+    return [...groups.entries()].sort(
+      (a, b) => maxRank(b[1]) - maxRank(a[1]) || a[0].localeCompare(b[0], 'es')
+    );
+  }, [filteredAlerts]);
+
+  // Filas planas (cabecera de zona + tarjeta) con índice global para el stagger
+  type AlertRow =
+    | { kind: 'zone'; key: string; zone: string; count: number }
+    | { kind: 'alert'; key: string; alert: WeatherAlert; index: number };
+  const alertRows: AlertRow[] = useMemo(() => {
+    const rows: AlertRow[] = [];
+    let idx = 0;
+    groupedAlerts.forEach(([zone, list]) => {
+      rows.push({ kind: 'zone', key: `zone-${zone}`, zone, count: list.length });
+      list.forEach((a) => rows.push({ kind: 'alert', key: a.id, alert: a, index: idx++ }));
+    });
+    return rows;
+  }, [groupedAlerts]);
 
   // Timing de la alerta en detalle (cuenta atrás, urgencia, "nueva", vigencia)
   const detailTiming = selectedAlert
@@ -441,14 +490,6 @@ export const NuevaPage = () => {
   };
 
 
-
-  // Format date helper for "Hoy, 14 Mayo" style
-  const getFormattedDate = () => {
-    const date = new Date();
-    const day = date.getDate();
-    const month = date.toLocaleDateString('es-ES', { month: 'short' });
-    return `Hoy, ${day} ${month.charAt(0).toUpperCase() + month.slice(1)}`;
-  };
 
   return (
     <div className="font-['Hanken_Grotesk'] text-ink min-h-screen bg-canvas flex flex-col relative select-none">
@@ -528,9 +569,10 @@ export const NuevaPage = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -15 }}
               transition={{ duration: 0.4 }}
-              className="flex-grow flex flex-col items-center justify-center p-5 bg-canvas"
+              className="relative overflow-hidden flex-grow flex flex-col items-center justify-center p-5 bg-canvas"
             >
-              <main className="w-full max-w-[440px] flex flex-col gap-6">
+              <AuthBackdrop />
+              <main className="relative z-10 w-full max-w-[440px] flex flex-col gap-6">
                 {/* Header / Brand Section */}
                 <header className="flex flex-col items-center text-center gap-4">
                   <div className="w-20 h-20 rounded-xl bg-surface-2 flex items-center justify-center p-1 overflow-hidden shadow-sm">
@@ -613,7 +655,7 @@ export const NuevaPage = () => {
 
                     {/* Error Alert */}
                     {authError && (
-                      <div role="alert" className="bg-[#ffdad6] border border-[#ba1a1a]/20 p-3 rounded-lg flex items-start gap-2 text-[#93000a] text-xs font-semibold">
+                      <div role="alert" className="bg-[var(--danger-tint)] border border-[rgb(var(--sev-red-rgb)/0.25)] p-3 rounded-lg flex items-start gap-2 text-[var(--danger-ink)] text-xs font-semibold">
                         <span className="material-symbols-outlined text-sm flex-shrink-0 mt-0.5">error</span>
                         <p>{authError}</p>
                       </div>
@@ -716,9 +758,10 @@ export const NuevaPage = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -15 }}
               transition={{ duration: 0.4 }}
-              className="flex-grow flex flex-col items-center justify-center p-5 bg-canvas"
+              className="relative overflow-hidden flex-grow flex flex-col items-center justify-center p-5 bg-canvas"
             >
-              <main className="w-full max-w-[460px] flex flex-col gap-6">
+              <AuthBackdrop />
+              <main className="relative z-10 w-full max-w-[460px] flex flex-col gap-6">
                 <header className="flex flex-col items-center text-center gap-3">
                   <div className="w-16 h-16 bg-brand-500 rounded-xl flex items-center justify-center text-white shadow-lg">
                     <span className="material-symbols-outlined !text-[36px]" style={{ fontVariationSettings: "'FILL' 1" }}>
@@ -868,7 +911,7 @@ export const NuevaPage = () => {
 
                       {/* Error Alert */}
                       {authError && (
-                        <div role="alert" className="bg-[#ffdad6] border border-[#ba1a1a]/20 p-3 rounded-lg flex items-start gap-2 text-[#93000a] text-xs font-semibold">
+                        <div role="alert" className="bg-[var(--danger-tint)] border border-[rgb(var(--sev-red-rgb)/0.25)] p-3 rounded-lg flex items-start gap-2 text-[var(--danger-ink)] text-xs font-semibold">
                           <span className="material-symbols-outlined text-sm flex-shrink-0 mt-0.5">error</span>
                           <p>{authError}</p>
                         </div>
@@ -966,7 +1009,11 @@ export const NuevaPage = () => {
                   >
                     <span className="material-symbols-outlined" style={{ fontVariationSettings: `'FILL' ${currentTab === 'alertas' ? 1 : 0}` }}>notifications_active</span>
                     {filteredAlerts.length > 0 && (
-                      <span className="absolute top-2 right-2 w-2.5 h-2.5 bg-[#ba1a1a] rounded-full animate-pulse"></span>
+                      <span
+                        className={`absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold leading-none text-white flex items-center justify-center ring-2 ring-surface-3 ${alertBadgeBg}`}
+                      >
+                        {filteredAlerts.length > 9 ? '9+' : filteredAlerts.length}
+                      </span>
                     )}
                   </button>
 
@@ -1000,7 +1047,7 @@ export const NuevaPage = () => {
                         await logout();
                       }
                     }}
-                    className="w-11 h-11 rounded-xl hover:bg-[#ffdad6] text-[#ba1a1a] flex items-center justify-center transition-colors"
+                    className="w-11 h-11 rounded-xl hover:bg-[var(--danger-tint)] text-[var(--danger)] flex items-center justify-center transition-colors"
                     title="Cerrar sesión"
                     aria-label="Cerrar sesión"
                   >
@@ -1010,29 +1057,45 @@ export const NuevaPage = () => {
               </aside>
 
               {/* ── TAB VIEW CONTENTS ── */}
-              <main id="contenido" tabIndex={-1} className="flex-grow p-4 sm:p-6 lg:p-8 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-6 overflow-y-auto w-full max-w-[1600px] mx-auto focus:outline-none">
+              <main id="contenido" tabIndex={-1} className="flex-grow px-4 sm:px-6 lg:px-8 pt-0 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-6 overflow-y-auto w-full max-w-[1600px] mx-auto focus:outline-none">
+                <AppHeader
+                  eyebrow={
+                    currentTab === 'map' ? 'Monitorización en tiempo real' :
+                    currentTab === 'info' ? 'Centro de información' :
+                    currentTab === 'alertas' ? 'Detalle de alerta' : 'Tu cuenta'
+                  }
+                  title={
+                    currentTab === 'map' ? 'Mapa de Alertas' :
+                    currentTab === 'info' ? 'Información y Soporte' :
+                    currentTab === 'alertas' ? (selectedAlert?.event || 'Alertas Activas') : 'Ajustes'
+                  }
+                  alertCount={filteredAlerts.length}
+                  topSeverity={topSeverity}
+                  lastUpdatedAt={lastUpdatedAt}
+                  now={now}
+                  refreshing={refreshing}
+                  loading={alertsLoading}
+                  onRefresh={() => void handleRefreshAlerts()}
+                  darkMode={darkMode}
+                  onToggleDarkMode={toggleDarkMode}
+                />
+                <div className="pt-4 sm:pt-6 lg:pt-8">
                 <AnimatePresence mode="wait">
                   {currentTab === 'map' && (
                     /* ───────────────── TAB: MAP ───────────────── */
                     <motion.div
                       key="tab-map"
-                      initial={{ opacity: 0, x: 10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -10 }}
+                      initial={{ opacity: 0, y: 8, scale: 0.99 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.99, transition: { duration: 0.15 } }}
+                      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
                       className="flex flex-col lg:flex-row gap-6 h-full"
                     >
                       <div className="flex-grow w-full lg:w-2/3 flex flex-col gap-6">
                         {/* Map Container */}
                         <section className="w-full h-[400px] md:h-[500px] lg:h-[600px] relative rounded-xl overflow-hidden shadow-md bg-surface-2 border border-line/30">
                           <div className="absolute inset-0 z-0">
-                            <Suspense
-                              fallback={
-                                <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-surface-2">
-                                  <span className="material-symbols-outlined text-brand-ink animate-spin text-3xl">progress_activity</span>
-                                  <p className="text-xs font-bold text-ink-500">Cargando mapa…</p>
-                                </div>
-                              }
-                            >
+                            <Suspense fallback={<MapSkeleton />}>
                               <MapView
                                 alerts={filteredAlerts}
                                 darkMode={darkMode}
@@ -1050,16 +1113,16 @@ export const NuevaPage = () => {
                             </h4>
                             <div className="flex gap-4">
                               <div className="flex items-center gap-1.5">
-                                <div className="w-2.5 h-2.5 rounded-full bg-[#ba1a1a]"></div>
-                                <span className="text-[11px] font-extrabold uppercase text-[#ba1a1a]">EXTREMO</span>
+                                <div className="w-2.5 h-2.5 rounded-full bg-[var(--sev-red)]"></div>
+                                <span className="text-[11px] font-extrabold uppercase text-[var(--sev-red)]">EXTREMO</span>
                               </div>
                               <div className="flex items-center gap-1.5">
-                                <div className="w-2.5 h-2.5 rounded-full bg-[#f97316]"></div>
-                                <span className="text-[11px] font-extrabold uppercase text-[#f97316]">IMPORTANTE</span>
+                                <div className="w-2.5 h-2.5 rounded-full bg-[var(--sev-orange)]"></div>
+                                <span className="text-[11px] font-extrabold uppercase text-[var(--sev-orange)]">IMPORTANTE</span>
                               </div>
                               <div className="flex items-center gap-1.5">
-                                <div className="w-2.5 h-2.5 rounded-full bg-[#eab308]"></div>
-                                <span className="text-[11px] font-extrabold uppercase text-[#eab308]">RIESGO</span>
+                                <div className="w-2.5 h-2.5 rounded-full bg-[var(--sev-yellow)]"></div>
+                                <span className="text-[11px] font-extrabold uppercase text-[var(--sev-yellow-deep)]">RIESGO</span>
                               </div>
                             </div>
                           </div>
@@ -1072,9 +1135,12 @@ export const NuevaPage = () => {
                           </div>
                           <div className="relative rounded-lg overflow-hidden shadow-lg bg-surface-2 border border-line/30 aspect-video">
                             {!videoReady && (
-                              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2">
-                                <span className="material-symbols-outlined text-brand-ink animate-spin text-3xl">progress_activity</span>
-                                <p className="text-xs font-bold text-ink-500">Cargando radar…</p>
+                              <div className="absolute inset-0 z-10 bg-surface-2">
+                                <Skeleton className="absolute inset-0 rounded-none" />
+                                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
+                                  <span className="material-symbols-outlined text-brand-ink text-3xl">satellite_alt</span>
+                                  <p className="text-xs font-bold text-ink-500">Cargando radar…</p>
+                                </div>
                               </div>
                             )}
                             <video
@@ -1101,22 +1167,16 @@ export const NuevaPage = () => {
                           <div className="min-w-0">
                             <h2 className="text-sm font-extrabold text-brand-ink tracking-tight uppercase">Alertas Activas</h2>
                             <p className="text-xs font-bold text-ink-500 truncate">
-                              {alertsLoading
-                                ? 'Cargando alertas…'
-                                : lastUpdatedAt !== null
-                                  ? `Actualizado ${formatRelativeTime(lastUpdatedAt, now)} · ${getFormattedDate()}`
-                                  : getFormattedDate()}
+                              {alertsLoading ? (
+                                'Cargando alertas…'
+                              ) : (
+                                <>
+                                  <AnimatedCount value={filteredAlerts.length} />
+                                  {' '}{filteredAlerts.length === 1 ? 'aviso' : 'avisos'} en curso
+                                </>
+                              )}
                             </p>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => void handleRefreshAlerts()}
-                            disabled={refreshing || alertsLoading}
-                            aria-label="Actualizar alertas ahora"
-                            className="shrink-0 flex items-center justify-center w-9 h-9 rounded-xl border border-line/40 text-brand-ink hover:bg-surface-2 transition-all disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                          >
-                            <span className={`material-symbols-outlined text-lg ${refreshing ? 'animate-spin' : ''}`}>refresh</span>
-                          </button>
                         </div>
                         <p className="sr-only" role="status" aria-live="polite">
                           {alertsLoading
@@ -1128,7 +1188,7 @@ export const NuevaPage = () => {
 
                         <div className="flex flex-col gap-3 overflow-y-auto max-h-[350px] md:max-h-[450px] lg:max-h-[600px] pr-1.5 custom-scrollbar">
                           {alertsError && alerts.length > 0 && (
-                            <div role="status" className="bg-[#ffea85] border border-[#eab308]/40 text-[#001a40] rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-2">
+                            <div role="status" className="bg-[var(--sev-yellow-tint)] border border-[rgb(var(--sev-yellow-rgb)/0.4)] text-[var(--sev-yellow-ink)] rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-2">
                               <span className="material-symbols-outlined text-sm">cloud_off</span>
                               Sin conexión · mostrando datos guardados
                             </div>
@@ -1136,18 +1196,14 @@ export const NuevaPage = () => {
                           {alertsLoading ? (
                             <>
                               {[0, 1, 2].map((i) => (
-                                <div key={i} className="animate-pulse bg-surface-2/60 border border-line/30 rounded-xl p-4 space-y-2">
-                                  <div className="h-3 w-1/3 bg-ink-300/60 rounded" />
-                                  <div className="h-3 w-2/3 bg-ink-300/40 rounded" />
-                                  <div className="h-3 w-1/2 bg-ink-300/40 rounded" />
-                                </div>
+                                <AlertCardSkeleton key={i} />
                               ))}
                             </>
                           ) : alertsError && alerts.length === 0 ? (
-                            <div className="bg-[#ffdad6] border border-[#ba1a1a]/25 rounded-xl p-8 text-center text-[#93000a]">
-                              <span className="material-symbols-outlined text-3xl text-[#ba1a1a] mb-2">cloud_off</span>
+                            <div className="bg-[var(--danger-tint)] border border-[rgb(var(--sev-red-rgb)/0.25)] rounded-xl p-8 text-center text-[var(--danger-ink)]">
+                              <span className="material-symbols-outlined text-3xl text-[var(--sev-red)] mb-2">cloud_off</span>
                               <p className="text-sm font-semibold">No se pudo conectar</p>
-                              <p className="text-xs text-[#93000a]/80 mt-1">Comprueba tu conexión e inténtalo de nuevo.</p>
+                              <p className="text-xs opacity-80 mt-1">Comprueba tu conexión e inténtalo de nuevo.</p>
                               <button
                                 type="button"
                                 onClick={() => void handleRefreshAlerts()}
@@ -1158,30 +1214,41 @@ export const NuevaPage = () => {
                               </button>
                             </div>
                           ) : filteredAlerts.length === 0 ? (
-                            <div className="bg-surface-2/60 border border-line/40 rounded-xl p-8 text-center text-ink-700">
-                              <span className="material-symbols-outlined text-3xl text-ink-500 mb-2">check_circle</span>
-                              <p className="text-sm font-semibold">Sin alertas activas</p>
-                              <p className="text-xs text-ink-500 mt-1">No hay alertas meteorológicas vigentes para los filtros seleccionados.</p>
-                            </div>
+                            <EmptyState
+                              icon="check_circle"
+                              tone="success"
+                              title="Sin alertas activas"
+                              description="No hay avisos meteorológicos vigentes ahora mismo. Te avisaremos en cuanto AEMET publique uno nuevo."
+                              primaryAction={{ label: 'Actualizar alertas', onClick: () => void handleRefreshAlerts() }}
+                              secondaryAction={{ label: 'Ir a Ajustes', onClick: () => setCurrentTab('settings') }}
+                            />
                           ) : (
                             <AnimatePresence mode="popLayout">
-                            {filteredAlerts.map((alert, idx) => {
-                              let severityBg = 'bg-[#eab308]';
-                              let badgeText = 'NIVEL AMARILLO';
-                              let badgeTextColors = 'text-[#001a40] bg-[#ffea85]';
-                              let iconColor = 'text-[#eab308]';
-
-                              if (alert.severity === 'red') {
-                                severityBg = 'bg-[#ba1a1a]';
-                                badgeText = 'NIVEL ROJO';
-                                badgeTextColors = 'text-white bg-[#ba1a1a]';
-                                iconColor = 'text-[#ba1a1a]';
-                              } else if (alert.severity === 'orange') {
-                                severityBg = 'bg-[#f97316]';
-                                badgeText = 'NIVEL NARANJA';
-                                badgeTextColors = 'text-white bg-[#f97316]';
-                                iconColor = 'text-[#f97316]';
+                            {alertRows.map((row) => {
+                              if (row.kind === 'zone') {
+                                return (
+                                  <motion.div
+                                    key={row.key}
+                                    initial={{ opacity: 0, y: -4 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                                    className="sticky top-0 z-10 -mx-1 px-1 pt-1 pb-0.5 bg-canvas/95 backdrop-blur-sm flex items-center justify-between gap-2"
+                                  >
+                                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink-500 truncate">
+                                      {row.zone}
+                                    </span>
+                                    <span className="ui-chip shrink-0">
+                                      <AnimatedCount value={row.count} />
+                                    </span>
+                                  </motion.div>
+                                );
                               }
+
+                              const alert = row.alert;
+                              const idx = row.index;
+                              const sevKey = severityCardClass[alert.severity] ? alert.severity : 'unknown';
+                              const sevStyle = severityCardClass[sevKey];
+                              const badgeText = SEVERITY_LABEL[alert.severity] || SEVERITY_LABEL.unknown;
 
                               let iconName = 'warning';
                               const evt = alert.event?.toLowerCase() || '';
@@ -1222,17 +1289,23 @@ export const NuevaPage = () => {
                                   }}
                                   className="bg-surface rounded-xl shadow-sm border border-line/30 flex flex-shrink-0 min-h-[120px] overflow-hidden hover:shadow-md transition-shadow duration-200 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                                 >
-                                  <div className={`active-alert-indicator ${severityBg} ${timing.urgent ? 'urgent-bar-pulse' : ''}`}></div>
+                                  <div className={`active-alert-indicator ${sevStyle.bar} ${timing.urgent ? 'urgent-bar-pulse' : ''}`}></div>
+                                  {/* Aro de severidad al hacer hover */}
+                                  <div
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute inset-0 border-2 opacity-0 group-hover:opacity-90 transition-opacity"
+                                    style={{ borderColor: `var(--sev-${sevKey})` }}
+                                  />
                                   <div className="p-4 flex-grow flex flex-col justify-between">
                                     <div>
                                       <div className="flex justify-between items-start mb-2">
                                         <div className="flex flex-wrap items-center gap-1.5">
-                                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold tracking-wider ${badgeTextColors}`}>
+                                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold tracking-wider ${sevStyle.chip}`}>
                                             {badgeText}
                                           </span>
                                           {timing.isNew && <NuevaBadge />}
                                         </div>
-                                        <span className={`material-symbols-outlined ${iconColor} group-hover:scale-110 transition-transform`}>
+                                        <span className={`material-symbols-outlined ${sevStyle.icon} group-hover:scale-110 transition-transform`}>
                                           {iconName}
                                         </span>
                                       </div>
@@ -1306,15 +1379,13 @@ export const NuevaPage = () => {
                     /* ─────────────── TAB: INFO (INFORMACIÓN Y SOPORTE) ─────────────── */
                     <motion.div
                       key="tab-info"
-                      initial={{ opacity: 0, x: 10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -10 }}
+                      initial={{ opacity: 0, y: 8, scale: 0.99 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.99, transition: { duration: 0.15 } }}
+                      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
                       className="space-y-8 max-w-6xl mx-auto"
                     >
-                      <div className="flex justify-between items-center border-b border-line/20 pb-4">
-                        <h2 className="text-xl md:text-2xl font-extrabold text-brand-ink">Información y Soporte</h2>
-                        <span className="text-xs text-ink-500 font-semibold">MeteoAlerta España</span>
-                      </div>
+                      {/* La cabecera global (AppHeader) ya titula la sección */}
 
                       {/* Section 1: Predicción Nacional (Bento Layout) */}
                       <section className="space-y-4">
@@ -1360,7 +1431,7 @@ export const NuevaPage = () => {
                           </div>
 
                           {/* Active Warnings Metric */}
-                          <div className="bg-surface rounded-2xl p-6 border-l-4 border-[#f97316] shadow-sm flex flex-col justify-between">
+                          <div className="bg-surface rounded-2xl p-6 border-l-4 border-[var(--sev-orange)] shadow-sm flex flex-col justify-between">
                             <div>
                               <span className="text-[11px] font-bold text-ink-500 uppercase tracking-wider block">Avisos Activos</span>
                               <h4 className="text-2xl font-extrabold text-ink mt-2">
@@ -1565,9 +1636,10 @@ export const NuevaPage = () => {
                     /* ─────────────── TAB: ALERTAS (DETALLE DE ALERTA) ─────────────── */
                     <motion.div
                       key="tab-alertas"
-                      initial={{ opacity: 0, x: 10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -10 }}
+                      initial={{ opacity: 0, y: 8, scale: 0.99 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.99, transition: { duration: 0.15 } }}
+                      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
                       className="space-y-6 max-w-4xl mx-auto"
                     >
                       <div className="flex justify-between items-center mb-4">
@@ -1589,7 +1661,7 @@ export const NuevaPage = () => {
                             transition={{ duration: 0.35 }}
                             className={`relative bg-surface rounded-2xl border-2 border-l-[10px] shadow-sm overflow-hidden transition-colors ${selectedAlert.severity === 'orange' || selectedAlert.severity === 'red' ? 'urgent-pulse' : ''}`}
                             style={{
-                              borderColor: selectedAlert.severity === 'red' ? '#ba1a1a' : selectedAlert.severity === 'orange' ? '#f97316' : '#eab308'
+                              borderColor: `var(--sev-${selectedAlert.severity === 'red' || selectedAlert.severity === 'orange' ? selectedAlert.severity : 'yellow'})`
                             }}
                           >
                             {/* Effects Container */}
@@ -1636,12 +1708,16 @@ export const NuevaPage = () => {
                               <div className="flex items-center gap-2">
                                 <span className="w-3.5 h-3.5 rounded-full animate-ping"
                                   style={{
-                                    backgroundColor: selectedAlert.severity === 'red' ? '#ba1a1a' : selectedAlert.severity === 'orange' ? '#f97316' : '#eab308'
+                                    backgroundColor: `var(--sev-${selectedAlert.severity === 'red' || selectedAlert.severity === 'orange' ? selectedAlert.severity : 'yellow'})`
                                   }}
                                 />
                                 <span className="text-[11px] font-bold uppercase tracking-widest"
                                   style={{
-                                    color: selectedAlert.severity === 'red' ? '#ba1a1a' : selectedAlert.severity === 'orange' ? '#f97316' : '#854d0e'
+                                    color: selectedAlert.severity === 'red'
+                                      ? 'var(--sev-red)'
+                                      : selectedAlert.severity === 'orange'
+                                        ? 'var(--sev-orange)'
+                                        : 'var(--sev-yellow-deep)'
                                   }}
                                 >
                                   Aviso Nivel {selectedAlert.severity === 'red' ? 'Rojo' : selectedAlert.severity === 'orange' ? 'Naranja' : 'Amarillo'}
@@ -1651,8 +1727,8 @@ export const NuevaPage = () => {
                               <div className="flex items-center gap-2">
                                 <div className="flex items-center gap-1.5 bg-surface px-3 py-1 rounded-lg border border-line/20 text-[11px] font-semibold text-ink-700">
                                   <span className="material-symbols-outlined text-xs">schedule</span>
-                                  <span className="hidden sm:inline">Expira: {new Date(selectedAlert.expires).toLocaleDateString('es-ES')} • {new Date(selectedAlert.expires).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>
-                                  <span className="sm:hidden">{new Date(selectedAlert.expires).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>
+                                  <span className="hidden sm:inline tabular-nums">Expira: {new Date(selectedAlert.expires).toLocaleDateString('es-ES')} • {new Date(selectedAlert.expires).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>
+                                  <span className="sm:hidden tabular-nums">{new Date(selectedAlert.expires).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>
                                 </div>
                                 <button
                                   onClick={() => shareAlert(selectedAlert)}
@@ -1680,7 +1756,7 @@ export const NuevaPage = () => {
                                   transition={{ duration: 0.3, delay: 0.12 }}
                                   className="flex items-center gap-3 bg-canvas/80 border border-line/30 p-3 rounded-xl"
                                 >
-                                  <span className={`material-symbols-outlined text-lg ${detailTiming.urgent ? 'text-[#ba1a1a]' : 'text-brand-ink'}`}>
+                                  <span className={`material-symbols-outlined text-lg ${detailTiming.urgent ? 'text-[var(--sev-red)]' : 'text-brand-ink'}`}>
                                     hourglass_bottom
                                   </span>
                                   <div className="flex-1 min-w-0">
@@ -1788,7 +1864,7 @@ export const NuevaPage = () => {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                               <a href="tel:112" className="flex items-center justify-between p-4 bg-surface rounded-xl shadow-sm border border-line/10 active:bg-red-50 transition-all group">
                                 <div className="flex items-center gap-3">
-                                  <div className="w-10 h-10 rounded-full bg-red-100/50 flex items-center justify-center text-[#ba1a1a]">
+                                  <div className="w-10 h-10 rounded-full bg-[var(--danger-tint)] flex items-center justify-center text-[var(--danger)]">
                                     <span className="material-symbols-outlined">emergency</span>
                                   </div>
                                   <div>
@@ -1796,7 +1872,7 @@ export const NuevaPage = () => {
                                     <p className="text-[11px] text-ink-500">Atención nacional 24h</p>
                                   </div>
                                 </div>
-                                <span className="text-xl font-extrabold text-[#ba1a1a]">112</span>
+                                <span className="text-xl font-extrabold text-[var(--danger)]">112</span>
                               </a>
 
                               <a href="tel:061" className="flex items-center justify-between p-4 bg-surface rounded-xl shadow-sm border border-line/10 active:bg-blue-50 transition-all group">
@@ -1816,7 +1892,14 @@ export const NuevaPage = () => {
                         </div>
                       ) : (
                         <div className="bg-surface rounded-2xl border border-line/30 p-12 text-center text-ink-500 space-y-4">
-                          <span className="material-symbols-outlined text-4xl text-ink-500 animate-bounce">warning</span>
+                          <div className="mx-auto w-16 h-16 rounded-full bg-[var(--sev-yellow-tint)] flex items-center justify-center">
+                            <span
+                              className="material-symbols-outlined text-3xl text-[var(--sev-yellow-deep)]"
+                              style={{ fontVariationSettings: "'FILL' 1" }}
+                            >
+                              warning
+                            </span>
+                          </div>
                           <div>
                             <h3 className="font-bold text-base text-ink">Selecciona una alerta para ver sus detalles</h3>
                             <p className="text-xs text-ink-500 mt-1">
@@ -1838,7 +1921,7 @@ export const NuevaPage = () => {
                                     <span className="flex items-center gap-2 min-w-0">
                                       <span
                                         className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                                        style={{ backgroundColor: a.severity === 'red' ? '#ba1a1a' : a.severity === 'orange' ? '#f97316' : '#eab308' }}
+                                        style={{ backgroundColor: `var(--sev-${a.severity})` }}
                                       />
                                       <span className="font-semibold text-ink line-clamp-1">{a.event} ({a.area})</span>
                                       {userZoneAlerts.some(z => z.id === a.id) && (
@@ -1860,9 +1943,10 @@ export const NuevaPage = () => {
                     /* ─────────────── TAB: SETTINGS ─────────────── */
                     <motion.div
                       key="tab-settings"
-                      initial={{ opacity: 0, x: 10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -10 }}
+                      initial={{ opacity: 0, y: 8, scale: 0.99 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.99, transition: { duration: 0.15 } }}
+                      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
                       className="w-full max-w-7xl mx-auto space-y-6"
                     >
                       <section className="mb-6">
@@ -1971,8 +2055,8 @@ export const NuevaPage = () => {
                             <div className="p-6 space-y-3">
                               <p className="text-sm text-ink-700 mb-4">
                                 Recibe alertas meteorológicas directamente en tu dispositivo, incluso con la app cerrada.
-                                {pushStatus === 'unsupported' && <span className="ml-1 text-[#ba1a1a] font-semibold">Tu navegador no soporta notificaciones push.</span>}
-                                {pushStatus === 'denied' && <span className="ml-1 text-[#ba1a1a] font-semibold">Has bloqueado los permisos. Actívalos en los ajustes del navegador.</span>}
+                                {pushStatus === 'unsupported' && <span className="ml-1 text-[var(--danger)] font-semibold">Tu navegador no soporta notificaciones push.</span>}
+                                {pushStatus === 'denied' && <span className="ml-1 text-[var(--danger)] font-semibold">Has bloqueado los permisos. Actívalos en los ajustes del navegador.</span>}
                               </p>
                               <div className={`flex items-center justify-between p-4 rounded-lg border ${
                                 pushStatus === 'subscribed'
@@ -2022,7 +2106,7 @@ export const NuevaPage = () => {
                               </div>
                               {pushStatus === 'subscribed' && (
                                 <p className="text-[11px] text-ink-500 flex items-center gap-1">
-                                  <span className="material-symbols-outlined text-[14px] text-[#22c55e]">check_circle</span>
+                                  <span className="material-symbols-outlined text-[14px] text-[var(--sev-green)]">check_circle</span>
                                   Este dispositivo está registrado para recibir notificaciones push de MeteoAlerta.
                                 </p>
                               )}
@@ -2039,12 +2123,12 @@ export const NuevaPage = () => {
                             <div className="p-6 space-y-4">
                               <p className="text-base text-ink-700 mb-4">Selecciona el nivel mínimo de riesgo para recibir alertas en tu dispositivo.</p>
                               <div className="space-y-3">
-                                <div className="flex items-center justify-between p-4 bg-[#ffdad6] rounded-lg border border-[#ba1a1a]/20">
+                                <div className="flex items-center justify-between p-4 bg-[var(--sev-red-tint)] rounded-lg border border-[rgb(var(--sev-red-rgb)/0.25)]">
                                   <div className="flex items-center gap-3">
-                                    <span className="w-4 h-4 rounded-full bg-[#ba1a1a]"></span>
+                                    <span className="w-4 h-4 rounded-full bg-[var(--sev-red)]"></span>
                                     <div>
-                                      <span className="font-bold text-[#93000a] block">Nivel Rojo</span>
-                                      <span className="text-xs text-[#93000a]/70 italic">Riesgo Extremo</span>
+                                      <span className="font-bold text-[var(--sev-red-ink)] block">Nivel Rojo</span>
+                                      <span className="text-xs text-[var(--sev-red-ink)] opacity-75 italic">Riesgo Extremo</span>
                                     </div>
                                   </div>
                                   <div className="relative inline-block w-12 align-middle select-none transition duration-200 ease-in">
@@ -2058,12 +2142,12 @@ export const NuevaPage = () => {
                                     <label className={`block overflow-hidden h-6 rounded-full cursor-pointer ${prefSeverities.includes('red') ? 'bg-brand-500' : 'bg-surface-2'}`} htmlFor="toggle-red"></label>
                                   </div>
                                 </div>
-                                <div className="flex items-center justify-between p-4 bg-[#ffdbcc] rounded-lg border border-[#722b00]/20">
+                                <div className="flex items-center justify-between p-4 bg-[var(--sev-orange-tint)] rounded-lg border border-[rgb(var(--sev-orange-rgb)/0.25)]">
                                   <div className="flex items-center gap-3">
-                                    <span className="w-4 h-4 rounded-full bg-[#f97316]"></span>
+                                    <span className="w-4 h-4 rounded-full bg-[var(--sev-orange)]"></span>
                                     <div>
-                                      <span className="font-bold text-[#7b2f00] block">Nivel Naranja</span>
-                                      <span className="text-xs text-[#7b2f00]/70 italic">Riesgo Importante</span>
+                                      <span className="font-bold text-[var(--sev-orange-ink)] block">Nivel Naranja</span>
+                                      <span className="text-xs text-[var(--sev-orange-ink)] opacity-75 italic">Riesgo Importante</span>
                                     </div>
                                   </div>
                                   <div className="relative inline-block w-12 align-middle select-none transition duration-200 ease-in">
@@ -2077,12 +2161,12 @@ export const NuevaPage = () => {
                                     <label className={`block overflow-hidden h-6 rounded-full cursor-pointer ${prefSeverities.includes('orange') ? 'bg-brand-500' : 'bg-surface-2'}`} htmlFor="toggle-orange"></label>
                                   </div>
                                 </div>
-                                <div className="flex items-center justify-between p-4 bg-surface-2/30 rounded-lg border border-line/30">
+                                <div className="flex items-center justify-between p-4 bg-[var(--sev-yellow-tint)] rounded-lg border border-[rgb(var(--sev-yellow-rgb)/0.3)]">
                                   <div className="flex items-center gap-3">
-                                    <span className="w-4 h-4 rounded-full bg-[#eab308]"></span>
+                                    <span className="w-4 h-4 rounded-full bg-[var(--sev-yellow)]"></span>
                                     <div>
-                                      <span className="font-bold text-ink block">Nivel Amarillo</span>
-                                      <span className="text-xs text-ink-700 italic">Riesgo Moderado</span>
+                                      <span className="font-bold text-[var(--sev-yellow-ink)] block">Nivel Amarillo</span>
+                                      <span className="text-xs text-[var(--sev-yellow-ink)] opacity-75 italic">Riesgo Moderado</span>
                                     </div>
                                   </div>
                                   <div className="relative inline-block w-12 align-middle select-none transition duration-200 ease-in">
@@ -2208,7 +2292,7 @@ export const NuevaPage = () => {
                                 await logout();
                               }
                             }}
-                            className="w-full py-4 rounded-xl bg-[#ffdad6] text-[#93000a] font-bold flex items-center justify-center gap-2 hover:opacity-90 transition-all active:scale-95"
+                            className="w-full py-4 rounded-xl bg-[var(--danger-tint)] text-[var(--danger-ink)] font-bold flex items-center justify-center gap-2 hover:opacity-90 transition-all active:scale-95"
                           >
                             <span className="material-symbols-outlined">logout</span>
                             Cerrar Sesión
@@ -2218,6 +2302,7 @@ export const NuevaPage = () => {
                     </motion.div>
                   )}
                 </AnimatePresence>
+                </div>
               </main>
 
               {/* ── BOTTOM MOBILE NAVIGATION BAR ── */}
