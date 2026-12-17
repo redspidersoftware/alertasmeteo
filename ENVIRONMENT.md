@@ -33,7 +33,7 @@ VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 
 1. **Settings → Environment Variables**
 2. Añade cada variable marcando **Production, Preview y Development**
-3. Tras guardar, **redeploy** desde el banner que aparece (ver [VERCEL_ENV_FIX.md](VERCEL_ENV_FIX.md))
+3. Tras guardar, **redeploy** desde el banner que aparece (ver [TROUBLESHOOTING.md](TROUBLESHOOTING.md))
 
 ---
 

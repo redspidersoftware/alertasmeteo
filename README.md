@@ -107,7 +107,7 @@ alertasmeteo/
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Despliegue a Vercel/Netlify |
 | [ROADMAP.md](ROADMAP.md) | Hoja de ruta y deuda técnica |
 
-> Los archivos `SUPABASE_FIX.md`, `VERCEL_FIX.md` y `VERCEL_ENV_FIX.md` son guías puntuales de problemas concretos.
+> Las guías puntuales `SUPABASE_FIX.md`, `VERCEL_FIX.md` y `VERCEL_ENV_FIX.md` fueron consolidadas en [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 ## Licencia
 

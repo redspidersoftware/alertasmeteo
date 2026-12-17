@@ -32,8 +32,10 @@ create policy "Users can insert own data"
   on public.users for insert 
   with check (auth.uid() = id);
 
--- 6. (Optional) Admin Policy - allowing specific user to see all (for your Admin view)
--- For now, to keep it simple for your "Admin DB" view in the app:
--- We will allow ANY authenticated user to read all names/emails (Not secure for production, but fits your request)
--- UNCOMMENT THE NEXT LINE IF YOU WANT THE ADMIN VIEW TO WORK FOR NOW:
-create policy "Allow all auth users to read all profiles" on public.users for select using (auth.role() = 'authenticated');
+-- 6. (Removed) Admin Policy - "Allow all auth users to read all profiles"
+-- This policy allowed ANY authenticated user to read all names/emails and is NOT secure.
+-- The real admin panel (/admin) does not depend on it: it uses the Edge Function
+-- "admin-api" with the Service Role key (bypasses RLS) behind an HMAC token.
+--
+-- MIGRATION: if the policy already exists in your database, drop it with:
+--   drop policy if exists "Allow all auth users to read all profiles" on public.users;

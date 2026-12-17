@@ -1,29 +1,28 @@
 # Solución de Problemas — MeteoAlerta
 
 > Guía consolidada de errores frecuentes y cómo resolverlos.
-
-Los archivos `*_FIX.md` de la raíz contienen guías detalladas de problemas concretos:
-
-| Archivo | Problema |
-|---|---|
-| [VERCEL_FIX.md](VERCEL_FIX.md) | `"Failed to fetch"` / Supabase no conecta en Vercel |
-| [VERCEL_ENV_FIX.md](VERCEL_ENV_FIX.md) | Variables de entorno no inyectadas en el build de Vercel |
-| [SUPABASE_FIX.md](SUPABASE_FIX.md) | Registro de usuarios falla por confirmación de email |
+>
+> **Nota**: las guías puntuales `VERCEL_FIX.md`, `VERCEL_ENV_FIX.md` y `SUPABASE_FIX.md` fueron **consolidadas en este archivo** (2026-12). Los valores de las variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) están en [ENVIRONMENT.md](ENVIRONMENT.md) y en Supabase → Settings → API.
 
 ---
 
 ## Errores de entorno y despliegue
 
 ### "Failed to fetch" / la app no conecta con Supabase
-1. Verifica las variables en Vercel: **Settings → Environment Variables** (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_AEMET_API_KEY`).
-2. Marca las 3 entornos: Production, Preview, Development.
-3. **Redeploy obligatorio** tras cambiar variables (si no, no se inyectan en el build).
-4. Guía completa: [VERCEL_ENV_FIX.md](VERCEL_ENV_FIX.md).
+1. Ve a Vercel → proyecto `alertasmeteo` → **Settings → Environment Variables** y verifica las 3 variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_AEMET_API_KEY` (opcional).
+2. Marca las 3 entornos: Production, Preview, Development. **NO pulses "Add" hasta completar todos los campos.**
+3. **Redeploy obligatorio** tras cambiar variables (si no, no se inyectan en el build): usa el botón **"Redeploy"** del banner amarillo *"To apply these changes, redeploy your project"* que aparece en Environment Variables (más fiable que el de Deployments).
+4. Verifica en **Build Logs** del deployment que aparezcan líneas `VITE_SUPABASE_URL=https://...`. Si no aparecen, las variables no se están inyectando.
+5. Valores de las variables: [ENVIRONMENT.md](ENVIRONMENT.md) o Supabase → Settings → API.
 
 ### Las variables aparecen `undefined` en producción
-- Vercel no las inyectó: sigue los pasos de [VERCEL_ENV_FIX.md](VERCEL_ENV_FIX.md).
+- Vercel no las inyectó: sigue los pasos anteriores.
 - Comprueba en consola: `console.log(import.meta.env.VITE_SUPABASE_URL)` debe mostrar la URL (no `undefined`).
 - Verificación rápida: visita `https://alertasmeteo.vercel.app/debug.html`.
+- **Último recurso**: en Settings → General → *Build & Development Settings*, añade las variables como prefijo en la *Build Command*:
+  ```bash
+  VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... npm run build
+  ```
 
 ### Build falla (`npm run build`)
 1. Ejecuta el build en local para ver el error real.
@@ -35,10 +34,11 @@ Los archivos `*_FIX.md` de la raíz contienen guías detalladas de problemas con
 ## Registro y autenticación
 
 ### El registro no funciona en producción
-- Supabase exige confirmación de email por defecto. Soluciones en [SUPABASE_FIX.md](SUPABASE_FIX.md):
-  - **Opción 1**: desactivar "Confirm email" en Authentication → Providers → Email (desarrollo/demo).
-  - **Opción 2**: configurar Email Templates + proveedor SMTP (producción).
+Supabase exige confirmación de email por defecto. Soluciones:
+- **Opción 1 (desarrollo/demo)**: desactivar "Confirm email" en Supabase → **Authentication → Providers → Email** → desactivar → Guardar.
+- **Opción 2 (producción)**: mantener la confirmación y configurar **Authentication → Email Templates** ("Confirm signup") + un proveedor SMTP (SendGrid, Resend, etc.).
 - Si hay usuarios atascados en "Waiting for verification": bórralos en Supabase → Authentication → Users y reintenta.
+- Verificación: tras aplicar la Opción 1, registra un usuario nuevo en producción y debe funcionar al instante.
 
 ### Los usuarios no se guardan en la tabla `users`
 - Comprueba que ejecutaste `supabase_schema.sql` (tabla + RLS + trigger).

@@ -48,29 +48,10 @@ export const saveUser = async (userData: UserData, password: string): Promise<vo
     }
 };
 
-export const getUsers = async (): Promise<UserData[]> => {
-    const { data, error } = await supabase
-        .from('users')
-        .select('*');
-
-    if (error) {
-        console.error("Error fetching users:", error);
-        return [];
-    }
-
-    return data.map(u => ({
-        id: u.id,
-        name: u.name,
-        email: u.email,
-        phone: u.phone,
-        postalCode: u.postal_code, // Map snake_case to camelCase
-        language: u.language,
-        isVerified: u.is_verified,
-        preferredSeverities: u.preferred_severities || ['yellow', 'orange', 'red', 'green'],
-        preferredEventTypes: u.preferred_event_types || [],
-        dailyForecast: u.daily_forecast ?? true
-    }));
-};
+// NOTE: getUsers() was removed together with the RLS policy
+// "Allow all auth users to read all profiles". Listing all users from the
+// client is not allowed anymore; the admin panel uses the Edge Function
+// "admin-api" (Service Role) instead.
 
 export const getUserProfile = async (uid: string): Promise<UserData | null> => {
     const { data, error } = await supabase
@@ -150,29 +131,7 @@ export const updateUser = async (uid: string, userData: Partial<UserData>): Prom
     }
 };
 
-export const verifyUser = async (email: string): Promise<boolean> => {
-    // Determine UID from email (requires Admin rights usually)
-    // OR we change this function to just accept the verification call if we know the user
-    // Since this is client-side, we can't easily verify BY EMAIL without exposing a text search.
-    // However, for this demo "Simulation", we will try to find the user in the public list 
-    // (if RLS allows) or fail.
-
-    // Better Approach for Demo:
-    // We fetch the user by email (if policy allows) and then update.
-
-    const { data } = await supabase
-        .from('users')
-        .select('id')
-        .eq('email', email)
-        .single();
-
-    if (data && data.id) {
-        const { error: updateError } = await supabase
-            .from('users')
-            .update({ is_verified: true })
-            .eq('id', data.id);
-
-        return !updateError;
-    }
-    return false;
-};
+// NOTE: verifyUser() was removed together with the RLS policy
+// "Allow all auth users to read all profiles". It looked up arbitrary users
+// by email from the client (and could mark them verified), which is unsafe.
+// Email verification is handled by the Supabase Auth confirm flow.

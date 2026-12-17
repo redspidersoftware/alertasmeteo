@@ -16,9 +16,9 @@
 ## Próximos pasos (corto plazo)
 
 - ⬜ Revisar y **limpiar los archivos `*_FIX.md`** → consolidarlos en [TROUBLESHOOTING.md](TROUBLESHOOTING.md) si ya no son necesarios.
-- ⬜ **README en español** (o bilingüe) + enlaces a toda la documentación nueva.
-- ⬜ Revisar la **política RLS abierta** (`Allow all auth users to read all profiles`) — decidir si se elimina o se reemplaza por una vista admin segura vía Edge Function.
-- ⬜ Añadir **CI en GitHub Actions** (lint + test + build en cada PR). Ya existe `.github/` preparado.
+- ✅ **README en español** (o bilingüe) + enlaces a toda la documentación nueva. (ver commit `11349fa`)
+- ✅ Revisar la **política RLS abierta** (`Allow all auth users to read all profiles`) — eliminada del esquema; el admin usa `admin-api` con Service Role. *(migración: `drop policy if exists ...` en Supabase)*
+- ✅ Añadir **CI en GitHub Actions** (lint + test + build en cada PR). Activo en `.github/workflows/ci.yml`.
 - ⬜ Completar **cobertura de tests** (componentes y hooks principales).
 
 ## Medio plazo
@@ -47,7 +47,7 @@
 | Útem | Detalle |
 |---|---|
 | Enrutado manual | `App.tsx` usa `window.location.pathname`; con más rutas valorar react-router. |
-| Política RLS abierta | Cualquier usuario autenticado lee todos los perfiles (ver SECURITY.md). |
+| Política RLS abierta | ~~Cualquier usuario autenticado lee todos los perfiles~~ → **resuelto**: política eliminada del esquema (pendiente ejecutar el `drop policy` en Supabase). |
 | Claves con fallback | `src/lib/supabase.ts` tiene URL/keys por defecto hardcodeadas; revisar para producción. |
 | Archios `*_FIX.md` | Son notas históricas; migrar lo vigente a TROUBLESHOOTING.md. |
 | Worker fuera del repo | El Cloudflare Worker no está en este repositorio; documentar o versionarlo aparte. |

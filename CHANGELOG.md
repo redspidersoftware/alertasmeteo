@@ -7,8 +7,16 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
 ## [Sin publicar]
 
 ### Añadido
+- **CI en GitHub Actions** (`.github/workflows/ci.yml`): lint + test + build en cada push/PR.
+- Entradas de documentación: README en español con índice completo.
+
 ### Corregido
+- **Política RLS insegura eliminada**: se retira `Allow all auth users to read all profiles` (cualquier usuario autenticado leía todos los perfiles) de `supabase_schema.sql`. El admin nunca dependió de ella (usa `admin-api` con Service Role). *Migración pendiente en Supabase: `drop policy if exists "Allow all auth users to read all profiles" on public.users;`*
+- Código muerto relacionado: eliminadas `getUsers()` y `verifyUser()` de `userService.ts` (listaban/buscaban usuarios arbitrarios desde el cliente).
+
 ### Cambiado
+- **Documentación consolidada**: `VERCEL_FIX.md`, `VERCEL_ENV_FIX.md` y `SUPABASE_FIX.md` unificados en `TROUBLESHOOTING.md`; actualizados los enlaces de README y ENVIRONMENT.
+- `ROADMAP.md`: marcados como hechos README en español, CI y la revisión de RLS.
 
 ---
 

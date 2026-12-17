@@ -27,9 +27,13 @@ Esquema en [`supabase_schema.sql`](supabase_schema.sql), tabla `public.users`:
 | `Users can view own data` | `SELECT` solo de la propia fila (`auth.uid() = id`) |
 | `Users can update own data` | `UPDATE` solo de la propia fila |
 | `Users can insert own data` | `INSERT` solo de la propia fila (`WITH CHECK`) |
-| `Allow all auth users to read all profiles` | `SELECT` de todos los perfiles a usuarios autenticados |
 
-> ⚠️ **Nota**: la última política existe para la vista "Admin DB" del frontend y **no es segura para producción** (cualquier usuario autenticado lee todos los nombres/emails). Está comentada como opcional en el esquema. El panel admin real (`/admin`) **no** depende de ella: usa la Edge Function `admin-api` con Service Role.
+> ✅ **Resuelto**: la política insegura `Allow all auth users to read all profiles` (cualquier usuario autenticado leía todos los nombres/emails) fue **eliminada** del esquema. El panel admin real (`/admin`) nunca dependió de ella: usa la Edge Function `admin-api` con Service Role.
+> **Migración**: si la política aún existe en tu base de datos, ejecuta en el SQL Editor de Supabase:
+> ```sql
+> drop policy if exists "Allow all auth users to read all profiles" on public.users;
+> ```
+> En el cliente solo quedan las funciones que acceden a la **propia** fila (`getUserProfile`, `updateUser`); `getUsers()` y `verifyUser()` (que listaban/buscan todos los usuarios) fueron eliminadas del código.
 
 **Revisar**: al añadir tablas nuevas, activa RLS (`enable row level security`) y define políticas explícitas. Sin política, la tabla es inaccesible para el cliente (fail-safe).
 
