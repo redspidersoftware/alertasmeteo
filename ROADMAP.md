@@ -17,13 +17,13 @@
 
 > Hallazgos que impiden completar un flujo. Revisión completa con `archivo:línea` en el informe de la sesión.
 
-- 🔄 **Recuperar contraseña**: "¿Olvidaste tu contraseña?" es `<a href="#">` (`NuevaPage.tsx:627`); `resetPassword()` existe en `AuthContext.tsx:141` pero nadie lo llama. Conectar el flujo (email de reset vía Supabase o Worker).
-- ⬜ **Baja de cuenta desde la app**: 0 enlaces a `/unsubscribe` en `src`; la Política de Privacidad promete la baja "en Ajustes" (`NuevaPage.tsx:2639`) pero no existe el control. Añadir entrada en Ajustes (+ avisar que es irreversible).
-- ⬜ **Error real en login (usuario y admin)**: `AuthContext.tsx:116` devuelve `false` para cualquier error → "Credenciales incorrectas" también con `Email not confirmed`; el login del admin (`AdminPage.tsx:835`) no usa `extractFnError` y muestra "non-2xx status code" (contradice `ADMIN.md:112`). Mostrar el mensaje real + aviso "revisa tu correo".
-- ⬜ **EULA unificado y accesible**: ruta `/eula` huérfana (nadie enlaza) y 2 documentos divergentes (EULA 24-feb vs ToS 23-jun). Unificar contenido y enlazar desde registro/footer.
-- ⬜ **Spinner infinito en pestaña Info**: `getNationalPrediction()` → `null` deja "Cargando…" para siempre sin reintento (`NuevaPage.tsx:1422`). Añadir estado de error + botón Reintentar.
-- ⬜ **Preferencias que filtran de verdad**: `filteredAlerts = alerts` (`NuevaPage.tsx:407`) — los toggles de severidad/fenómenos se guardan pero no filtran nada; el correo de bienvenida promete "avisos filtrados". Activar el filtrado (o `AlertFilter.tsx`, hoy sin usar) o retirar la promesa.
-- ⬜ **`window.alert()` nativo en Ajustes** (`NuevaPage.tsx:399,402`) → sustituir por el toast/notify del resto de la app.
+- ✅ **Recuperar contraseña**: enlace "¿Olvidaste tu contraseña?" ahora abre un formulario inline que llama a `resetPassword()` (Supabase nativo con fallback al Worker). Incluye pantalla de **nueva contraseña** al abrir el enlace (`PASSWORD_RECOVERY` en `AuthContext`).
+- ✅ **Baja de cuenta desde la app**: nueva entrada "Darse de baja / Eliminar cuenta" en Ajustes → `/unsubscribe`, con aviso de que la acción es irreversible.
+- ✅ **Error real en login (usuario y admin)**: `AuthContext.login()` devuelve el mensaje real (distingue `Email not confirmed`, credenciales y rate-limit); el login del admin usa `extractFnError` para mostrar el motivo del body JSON.
+- 🔄 **EULA accesible**: enlazado desde el footer de login y desde el modal de ToS (antes ruta huérfana). *Pendiente: unificar el contenido/fechas divergentes (EULA 24-feb vs ToS 23-jun).*
+- ✅ **Spinner infinito en pestaña Info**: estados de carga/error con botón **Reintentar** en la tarjeta de Predicción Nacional.
+- ✅ **Preferencias que filtran de verdad**: nuevo `src/services/alertFilter.ts` aplica severidad y fenómeno (con reglas seguras: severidad `unknown` y eventos no clasificables nunca se ocultan). 10 tests.
+- ✅ **`window.alert()` nativo**: sustituido por feedback inline en Ajustes (guardar) y "¡Copiado!" en el botón de copiar enlace.
 
 ## Revisión del user flow — Altos
 
@@ -56,7 +56,7 @@
 - ✅ **README en español** (o bilingüe) + enlaces a toda la documentación nueva. (ver commit `11349fa`)
 - ✅ Revisar la **política RLS abierta** (`Allow all auth users to read all profiles`) — eliminada del esquema; el admin usa `admin-api` con Service Role. *(migración: `drop policy if exists ...` en Supabase)*
 - ✅ Añadir **CI en GitHub Actions** (lint + test + build en cada PR). Activo en `.github/workflows/ci.yml`.
-- ✅ Completar **cobertura de tests** (componentes y hooks principales): 13 archivos / 97 tests.
+- ✅ Completar **cobertura de tests** (componentes y hooks principales): 14 archivos / 107 tests.
 - ✅ **Arreglar el enrutado** → migrado a `react-router-dom` (rutas declarativas, 404, `<Link>`, `useSearchParams`).
 
 ## Medio plazo

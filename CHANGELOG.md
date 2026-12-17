@@ -7,12 +7,19 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
 ## [Sin publicar]
 
 ### Añadido
+- **Recuperación de contraseña**: "¿Olvidaste tu contraseña?" abre un formulario inline que envía el enlace de restablecimiento (Supabase `resetPasswordForEmail` con fallback al Worker) y, al abrir el enlace, se muestra una pantalla para fijar la nueva contraseña (`PASSWORD_RECOVERY` en `AuthContext`).
+- **Baja de cuenta desde Ajustes**: entrada "Darse de baja / Eliminar cuenta" que enlaza a `/unsubscribe` con aviso de irreversibilidad.
+- **Filtrado real de alertas por preferencias**: `src/services/alertFilter.ts` aplica los toggles de severidad y fenómeno de Ajustes a la lista de alertas (antes se guardaban en BD pero no filtraban nada). Reglas seguras: severidad `unknown` y eventos no clasificables nunca se ocultan; listas vacías = sin filtro. 10 tests.
 - **Estado del CI en el panel admin**: nueva tarjeta "Integración Continua" en la pestaña Tests que muestra el último resultado de GitHub Actions (lint, test, build) con sus pasos, historial de ejecuciones y enlace a GitHub. Usa la API pública sin token (caché de 5 min en sessionStorage) — la suite de Vitest en sí solo puede ejecutarse en local/CI (`npm test`).
 - **CI en GitHub Actions** (`.github/workflows/ci.yml`): lint + test + build en cada push/PR.
 - Entradas de documentación: README en español con índice completo.
-- **Suite de tests ampliada** de 16 a 86 tests (11 archivos): helpers del panel admin (`parseV`, `fmtDT`, `rel`, `extractFnError`, zonas AEMET…), tema de severidad, hooks (`useDarkMode`, `useModalFocus`) y componentes (`EmptyState`, `Skeleton`, `AnimatedCount`, `ErrorBoundary`). `src/test/setup.ts` limpia el DOM y localStorage entre tests.
+- **Suite de tests ampliada** de 16 a 107 tests (14 archivos): helpers del panel admin (`parseV`, `fmtDT`, `rel`, `extractFnError`, zonas AEMET…), tema de severidad, hooks (`useDarkMode`, `useModalFocus`), componentes (`EmptyState`, `Skeleton`, `AnimatedCount`, `ErrorBoundary`), enrutado (`App.test.tsx`) y filtrado de alertas (`alertFilter.test.ts`). `src/test/setup.ts` limpia el DOM y localStorage entre tests.
 
 ### Corregido
+- **Mensajes de error de login engañosos**: `AuthContext.login()` devolvía `false` para cualquier error → "Credenciales incorrectas" también con `Email not confirmed`. Ahora devuelve el mensaje real (confirmación de correo, credenciales, rate-limit). El login del admin usa `extractFnError` y muestra el motivo real de la Edge Function en vez de "Edge Function returned a non-2xx status code".
+- **Spinner infinito en la pestaña Info**: si la Predicción Nacional no cargaba (`getNationalPrediction()` → `null`) el mensaje "Cargando datos oficiales AEMET…" no desaparecía nunca. Ahora hay estado de error con botón **Reintentar**.
+- **`window.alert()` nativo**: guardado de ajustes y "enlace copiado" usan ahora feedback inline en la UI.
+- **Links rotos de la EULA**: la ruta `/eula` no tenía ningún enlace; ahora se accede desde el footer de login y desde el modal de Términos.
 - **`severityHex('constructor')` devolvía `Object` en vez del color `unknown`**: se usaba el operador `in` (que también mira el prototipo) → sustituido por `Object.hasOwn`.
 - **Política RLS insegura eliminada**: se retira `Allow all auth users to read all profiles` (cualquier usuario autenticado leía todos los perfiles) de `supabase_schema.sql`. El admin nunca dependió de ella (usa `admin-api` con Service Role). *Migración pendiente en Supabase: `drop policy if exists "Allow all auth users to read all profiles" on public.users;`*
 - Código muerto relacionado: eliminadas `getUsers()` y `verifyUser()` de `userService.ts` (listaban/buscaban usuarios arbitrarios desde el cliente).

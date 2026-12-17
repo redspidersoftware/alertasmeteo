@@ -833,8 +833,13 @@ export const AdminPage = () => {
         e.preventDefault();
         setLoginLoading(true); setLoginError(null);
         try {
-            const { data, error } = await supabase.functions.invoke('admin-auth', { body: { username, password } });
-            if (error) throw error;
+            const { data, error, response } = await supabase.functions.invoke('admin-auth', { body: { username, password } });
+            if (error) {
+                // Extrae el motivo real del body JSON (p.ej. "Credenciales incorrectas")
+                // en vez del genérico "Edge Function returned a non-2xx status code".
+                const real = await extractFnError(response, error);
+                throw new Error(real.message);
+            }
             if (!data?.success) throw new Error(data?.error || 'Error de autenticación');
             sessionStorage.setItem(TOKEN_KEY, data.token);
             sessionStorage.setItem(ADMIN_USER_KEY, username);

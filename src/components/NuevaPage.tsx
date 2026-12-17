@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useLanguage } from '../context/LanguageContext';
 import { getAlerts, getNationalPrediction } from '../services/aemet';
 import { saveAlertsCache, loadAlertsCache } from '../services/alertsCache';
+import { filterAlertsByPreferences } from '../services/alertFilter';
 import { updateUser, saveUser, validatePostalCode } from '../services/userService';
 import { supabase } from '../lib/supabase';
 import type { WeatherAlert, NationalPrediction } from '../types';
@@ -58,11 +58,10 @@ const severityCardClass: Record<string, { bar: string; chip: string; icon: strin
 };
 
 export const NuevaPage = () => {
-  const { user, login, loginWithGoogle, logout, refreshProfile } = useAuth();
+  const { user, login, loginWithGoogle, logout, refreshProfile, resetPassword, updatePassword, recoveryMode, clearRecoveryMode } = useAuth();
   const { status: pushStatus, subscribe: pushSubscribe, unsubscribe: pushUnsubscribe } = usePushNotifications(user?.id ?? null);
   const { installState, install: installApp, isIOS } = useInstallPrompt();
   const { dark: darkMode, toggle: toggleDarkMode } = useDarkMode();
-  const { t } = useLanguage();
 
   // Modales de servicio
   const [showToSModal, setShowToSModal] = useState(false);
@@ -126,6 +125,16 @@ export const NuevaPage = () => {
   const [authError, setAuthError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // "¿Olvidaste tu contraseña?" → envío de email de recuperación
+  const [showForgot, setShowForgot] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotState, setForgotState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [forgotError, setForgotError] = useState<string | null>(null);
+
+  // Contraseña nueva tras abrir un enlace de recuperación (PASSWORD_RECOVERY)
+  const [newPassword, setNewPassword] = useState('');
+  const [newPasswordConfirm, setNewPasswordConfirm] = useState('');
+
   // Register Form State
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
@@ -147,12 +156,35 @@ export const NuevaPage = () => {
 
   // National Prediction State
   const [prediction, setPrediction] = useState<NationalPrediction | null>(null);
+  const [predictionError, setPredictionError] = useState(false);
+  const [predictionLoading, setPredictionLoading] = useState(false);
+
+  const loadPrediction = useCallback(async () => {
+    setPredictionLoading(true);
+    setPredictionError(false);
+    try {
+      const data = await getNationalPrediction();
+      if (data) {
+        setPrediction(data);
+      } else {
+        setPredictionError(true);
+      }
+    } catch {
+      setPredictionError(true);
+    } finally {
+      setPredictionLoading(false);
+    }
+  }, []);
 
   // Settings view local states (bound to Supabase profile)
   const [prefSeverities, setPrefSeverities] = useState<string[]>(['yellow', 'orange', 'red']);
   const [prefPhenomena, setPrefPhenomena] = useState<string[]>(['viento', 'lluvia', 'nieve']);
   const [postalCodeInput, setPostalCodeInput] = useState('');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  // Feedback inline del guardado de ajustes (sustituye a window.alert)
+  const [saveStatus, setSaveStatus] = useState<{ ok: boolean; msg: string } | null>(null);
+  // Id de la alerta cuyo enlace se acaba de copiar (feedback "✓ copiado")
+  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
 
   // Fonts & Material Symbols are loaded globally from index.html
 
@@ -250,10 +282,10 @@ export const NuevaPage = () => {
 
   // Fetch National Prediction when info tab is active
   useEffect(() => {
-    if (user && currentTab === 'info') {
-      getNationalPrediction().then(setPrediction);
+    if (user && currentTab === 'info' && !prediction && !predictionLoading && !predictionError) {
+      void loadPrediction();
     }
-  }, [user, currentTab]);
+  }, [user, currentTab, prediction, predictionLoading, predictionError, loadPrediction]);
 
   // Load user settings preferences
   useEffect(() => {
@@ -296,13 +328,53 @@ export const NuevaPage = () => {
     setAuthError(null);
     setLoading(true);
     try {
-      const ok = await login(email, password);
-      if (!ok) {
-        setAuthError(t('login.error.creds') || 'Credenciales incorrectas');
-      }
+      const errMsg = await login(email, password);
+      if (errMsg) setAuthError(errMsg);
     } catch (err) {
       setAuthError('Error de autenticación. Intente de nuevo.');
       console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // "¿Olvidaste tu contraseña?" → enviar email de recuperación
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotError(null);
+    setForgotState('sending');
+    try {
+      await resetPassword(forgotEmail.trim());
+      setForgotState('sent');
+    } catch (err) {
+      setForgotState('error');
+      setForgotError(err instanceof Error && err.message ? err.message : 'No se pudo enviar el enlace. Inténtalo de nuevo.');
+    }
+  };
+
+  // Tras abrir el enlace de recuperación: fijar la contraseña nueva
+  const handleRecoverySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    if (newPassword.length < 6) {
+      setAuthError('La contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
+    if (newPassword !== newPasswordConfirm) {
+      setAuthError('Las contraseñas no coinciden.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await updatePassword(newPassword);
+      clearRecoveryMode();
+      setNewPassword('');
+      setNewPasswordConfirm('');
+      setPassword('');
+      setAuthState('login');
+      setAuthError('Contraseña actualizada. Ya puedes iniciar sesión con ella.');
+    } catch (err) {
+      setAuthError(err instanceof Error && err.message ? err.message : 'No se pudo actualizar la contraseña.');
     } finally {
       setLoading(false);
     }
@@ -390,6 +462,7 @@ export const NuevaPage = () => {
   // Save all settings to backend
   const handleSaveChanges = async () => {
     if (!user?.id) return;
+    setSaveStatus(null);
     try {
       await updateUser(user.id, {
         preferredSeverities: prefSeverities,
@@ -397,20 +470,23 @@ export const NuevaPage = () => {
         postalCode: postalCodeInput
       });
       await refreshProfile();
-      alert("Tus cambios se han guardado correctamente.");
+      setSaveStatus({ ok: true, msg: 'Tus cambios se han guardado correctamente.' });
     } catch (err) {
       console.error("Error saving settings:", err);
-      alert("Error al guardar los ajustes.");
+      setSaveStatus({ ok: false, msg: 'Error al guardar los ajustes. Inténtalo de nuevo.' });
     }
   };
 
-  // Filter alerts by search query (e.g. municipality or province)
-  const filteredAlerts = alerts;
+  // Filtros reales de alertas según preferencias del usuario (ver src/services/alertFilter.ts)
+  const filteredAlerts = useMemo(
+    () => filterAlertsByPreferences(alerts, prefSeverities, prefPhenomena),
+    [alerts, prefSeverities, prefPhenomena],
+  );
 
-  // Badge de la nav inferior: nº de alertas activas y color según severidad máxima
-  const activeAlertCount = alerts.length;
+  // Badge de la nav inferior: nº de alertas activas (ya con filtros) y color según severidad máxima
+  const activeAlertCount = filteredAlerts.length;
   const topSeverity =
-    (['red', 'orange', 'yellow', 'green'] as const).find((s) => alerts.some((a) => a.severity === s)) ?? null;
+    (['red', 'orange', 'yellow', 'green'] as const).find((s) => filteredAlerts.some((a) => a.severity === s)) ?? null;
   // Literales completos: Tailwind solo genera las clases que ve en el fuente
   const severityBadgeClass: Record<string, string> = {
     red: 'bg-[var(--sev-red)]',
@@ -487,7 +563,8 @@ export const NuevaPage = () => {
 
   const copyAlertLink = (alert: WeatherAlert) => {
     navigator.clipboard.writeText(`https://alertasmeteo.vercel.app/?alert=${encodeURIComponent(alert.id)}`);
-    window.alert('Enlace copiado al portapapeles.');
+    setCopiedLinkId(alert.id);
+    window.setTimeout(() => setCopiedLinkId(null), 2000);
   };
 
 
@@ -559,7 +636,89 @@ export const NuevaPage = () => {
       )}
 
       <AnimatePresence mode="wait">
-        {!user ? (
+        {recoveryMode ? (
+          /* ======================================================== */
+          /* ─────────── SET NEW PASSWORD (recovery link) ─────────── */
+          /* ======================================================== */
+          <motion.div
+            key="recovery"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            transition={{ duration: 0.4 }}
+            className="relative overflow-hidden flex-grow flex flex-col items-center justify-center p-5 bg-canvas"
+          >
+            <AuthBackdrop />
+            <main className="relative z-10 w-full max-w-[440px] flex flex-col gap-6">
+              <header className="flex flex-col items-center text-center gap-3">
+                <div className="w-20 h-20 rounded-xl bg-surface-2 flex items-center justify-center p-1 overflow-hidden shadow-sm">
+                  <img alt="MeteoAlerta España Logo" width={1024} height={1024} className="w-full h-full object-contain" src="/logo.webp" />
+                </div>
+                <h1 className="text-2xl font-extrabold text-brand-ink tracking-tight">Establece tu nueva contraseña</h1>
+                <p className="text-sm text-ink-700 max-w-[320px] mx-auto font-medium">
+                  Has abierto un enlace de recuperación. Elige una contraseña nueva para tu cuenta.
+                </p>
+              </header>
+
+              <section className="bg-surface login-card rounded-xl p-6">
+                <form onSubmit={handleRecoverySubmit} className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-ink ml-1" htmlFor="new-password">Nueva contraseña</label>
+                    <input
+                      className="w-full px-4 py-3 bg-canvas border border-line rounded-lg text-sm text-ink focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-all"
+                      id="new-password"
+                      type="password"
+                      placeholder="••••••••"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      required
+                      minLength={6}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-ink ml-1" htmlFor="new-password-confirm">Repetir contraseña</label>
+                    <input
+                      className="w-full px-4 py-3 bg-canvas border border-line rounded-lg text-sm text-ink focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-all"
+                      id="new-password-confirm"
+                      type="password"
+                      placeholder="••••••••"
+                      value={newPasswordConfirm}
+                      onChange={(e) => setNewPasswordConfirm(e.target.value)}
+                      required
+                      minLength={6}
+                    />
+                  </div>
+
+                  {authError && (
+                    <div role="alert" className="bg-[var(--danger-tint)] border border-[rgb(var(--sev-red-rgb)/0.25)] p-3 rounded-lg flex items-start gap-2 text-[var(--danger-ink)] text-xs font-semibold">
+                      <span className="material-symbols-outlined text-sm flex-shrink-0 mt-0.5">error</span>
+                      <p>{authError}</p>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full py-3 bg-brand text-white font-bold text-sm rounded-lg shadow-sm hover:bg-brand-500 transition-all active:scale-[0.98] flex justify-center items-center gap-2 disabled:opacity-60"
+                  >
+                    {loading ? (
+                      <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    ) : (
+                      'Guardar contraseña'
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { clearRecoveryMode(); setAuthError(null); }}
+                    className="text-xs text-ink-500 hover:text-ink-700 font-semibold transition-colors bg-transparent border-none p-0 font-inherit cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                </form>
+              </section>
+            </main>
+          </motion.div>
+        ) : !user ? (
           authState === 'login' ? (
             /* ======================================================== */
             /* ─────────────── LOGIN SCREEN (STITCH STYLE) ───────────── */
@@ -625,9 +784,19 @@ export const NuevaPage = () => {
                         <label className="text-xs font-semibold text-ink" htmlFor="password">
                           Contraseña
                         </label>
-                        <a href="#" className="text-xs text-brand-ink hover:underline font-semibold transition-all">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowForgot((v) => !v);
+                            setAuthError(null);
+                            setForgotState('idle');
+                            setForgotError(null);
+                            if (!forgotEmail && email) setForgotEmail(email);
+                          }}
+                          className="text-xs text-brand-ink hover:underline font-semibold transition-all bg-transparent border-none p-0 font-inherit cursor-pointer"
+                        >
                           ¿Olvidaste tu contraseña?
-                        </a>
+                        </button>
                       </div>
                       <div className="relative group">
                         <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-ink-500 group-focus-within:text-brand-ink transition-colors">
@@ -653,6 +822,56 @@ export const NuevaPage = () => {
                         </button>
                       </div>
                     </div>
+
+                    {/* Forgot password panel */}
+                    {showForgot && (
+                      forgotState === 'sent' ? (
+                        <div role="status" className="bg-surface-2 border border-line p-3 rounded-lg flex items-start gap-2 text-ink-700 text-xs font-semibold">
+                          <span className="material-symbols-outlined text-sm flex-shrink-0 mt-0.5">mark_email_read</span>
+                          <p>
+                            Si el correo existe, recibirás un enlace para restablecer tu contraseña. Revisa también la carpeta de spam.
+                          </p>
+                        </div>
+                      ) : (
+                        <form onSubmit={handleForgotSubmit} className="flex flex-col gap-2 bg-surface-2 border border-line p-3 rounded-lg">
+                          <label className="text-xs font-semibold text-ink" htmlFor="forgot-email">
+                            Te enviaremos un enlace de recuperación a tu correo
+                          </label>
+                          <input
+                            className="w-full px-3 py-2.5 bg-canvas border border-line rounded-lg text-sm text-ink focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-all"
+                            id="forgot-email"
+                            type="email"
+                            placeholder="ejemplo@correo.es"
+                            value={forgotEmail}
+                            onChange={(e) => setForgotEmail(e.target.value)}
+                            required
+                          />
+                          {forgotError && (
+                            <p role="alert" className="text-[var(--danger-ink)] text-xs font-semibold">{forgotError}</p>
+                          )}
+                          <div className="flex gap-2">
+                            <button
+                              type="submit"
+                              disabled={forgotState === 'sending'}
+                              className="flex-1 py-2.5 bg-brand text-white text-xs font-bold rounded-lg hover:bg-brand-500 transition-all active:scale-[0.98] disabled:opacity-60 flex justify-center items-center gap-2"
+                            >
+                              {forgotState === 'sending' ? (
+                                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                              ) : (
+                                'Enviar enlace'
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { setShowForgot(false); setForgotState('idle'); setForgotError(null); }}
+                              className="py-2.5 px-3 text-xs font-bold text-ink-500 hover:text-ink-700 transition-colors"
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        </form>
+                      )
+                    )}
 
                     {/* Error Alert */}
                     {authError && (
@@ -742,6 +961,9 @@ export const NuevaPage = () => {
                     <button onClick={() => setShowSupportModal(true)} className="text-ink-500 hover:text-ink-700 transition-colors cursor-pointer bg-transparent border-none p-0 font-inherit text-xs">
                       Soporte técnico
                     </button>
+                    <Link to="/eula" className="text-ink-500 hover:text-ink-700 transition-colors text-xs">
+                      EULA
+                    </Link>
                   </div>
                   <p className="text-xs text-ink-500 font-medium">
                     © 2026 MeteoAlerta España. Todos los derechos reservados.
@@ -1428,6 +1650,18 @@ export const NuevaPage = () => {
                                   </span>
                                 </div>
                               </div>
+                            ) : predictionError ? (
+                              <div className="flex flex-col items-center justify-center h-full text-ink-500 gap-2">
+                                <span className="material-symbols-outlined text-3xl text-[var(--danger-ink)]">cloud_off</span>
+                                <p className="text-xs font-semibold text-center">No se pudo cargar la predicción de AEMET.</p>
+                                <button
+                                  onClick={() => void loadPrediction()}
+                                  className="text-xs font-bold text-brand-ink hover:underline flex items-center gap-1 bg-transparent border-none p-0 font-inherit cursor-pointer"
+                                >
+                                  <span className="material-symbols-outlined text-sm">refresh</span>
+                                  Reintentar
+                                </button>
+                              </div>
                             ) : (
                               <div className="flex flex-col items-center justify-center h-full text-ink-500">
                                 <div className="w-6 h-6 border-2 border-brand/30 border-t-brand rounded-full animate-spin mb-2" />
@@ -1822,8 +2056,10 @@ export const NuevaPage = () => {
                                   onClick={() => copyAlertLink(selectedAlert)}
                                   className="flex items-center gap-1.5 bg-canvas border border-line/40 px-3 py-2 rounded-lg text-xs font-bold text-ink-700 hover:bg-surface-2 hover:border-brand/40 transition-all"
                                 >
-                                  <span className="material-symbols-outlined text-sm text-brand-ink">link</span>
-                                  Copiar enlace
+                                  <span className="material-symbols-outlined text-sm text-brand-ink">
+                                    {copiedLinkId === selectedAlert.id ? 'check' : 'link'}
+                                  </span>
+                                  {copiedLinkId === selectedAlert.id ? '¡Copiado!' : 'Copiar enlace'}
                                 </button>
                               </div>
                             </div>
@@ -2212,7 +2448,12 @@ export const NuevaPage = () => {
                               ))}
                             </div>
                           </div>
-                          <div className="flex justify-end">
+                          <div className="flex justify-end items-center gap-3">
+                            {saveStatus && (
+                              <p role="status" className={`text-xs font-semibold ${saveStatus.ok ? 'text-emerald-600' : 'text-[var(--danger-ink)]'}`}>
+                                {saveStatus.msg}
+                              </p>
+                            )}
                             <button onClick={handleSaveChanges} className="bg-brand text-white px-6 py-2 rounded-full font-bold text-xs hover:opacity-90 transition-all active:scale-95 shadow-md flex items-center gap-2">
                               <span className="material-symbols-outlined text-[18px]">save</span>
                               Guardar Cambios
@@ -2275,6 +2516,17 @@ export const NuevaPage = () => {
                                   <span className="text-base text-ink">Privacidad</span>
                                 </div>
                                 <span className="material-symbols-outlined text-icon group-hover:text-brand-ink">chevron_right</span>
+                              </li>
+                              <li>
+                                <Link
+                                  to="/unsubscribe"
+                                  className="flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sev-red)] focus-visible:ring-inset"
+                                >
+                                  <span className="material-symbols-outlined text-[var(--danger-ink)]">person_remove</span>
+                                  <span className="text-base text-[var(--danger-ink)] font-semibold">Darse de baja / Eliminar cuenta</span>
+                                  <span className="material-symbols-outlined text-[var(--danger-ink)] ml-auto">chevron_right</span>
+                                </Link>
+                                <p className="text-[11px] text-ink-500 mt-1 pl-8">Acción irreversible: eliminarás tu cuenta y todos tus datos.</p>
                               </li>
                               <li onClick={() => setCurrentTab('info')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCurrentTab('info'); } }} role="button" tabIndex={0} className="flex items-center justify-between group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-inset rounded-lg">
                                 <div className="flex items-center gap-3">
@@ -2449,6 +2701,13 @@ export const NuevaPage = () => {
               {/* Scrollable Content */}
               <div className="overflow-y-auto flex-1 px-5 py-4 text-ink-700 text-[13px] leading-relaxed space-y-4">
                 <p className="text-[11px] text-ink-500 font-semibold uppercase tracking-wider">Última actualización: 23 de junio de 2026</p>
+                <p className="text-[12px] bg-surface-2 border border-line rounded-lg px-3 py-2">
+                  Estos Términos forman parte junto con la{' '}
+                  <Link to="/eula" onClick={() => setShowToSModal(false)} className="text-brand-ink font-bold hover:underline">
+                    Licencia de Usuario Final (EULA)
+                  </Link>
+                  , disponible también desde el pie de la pantalla de acceso.
+                </p>
 
                 <p>
                   Por favor, lea atentamente estos Términos de Servicio (&ldquo;Términos&rdquo;) antes de utilizar el sitio web{' '}
