@@ -7,6 +7,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
 ## [Sin publicar]
 
 ### Añadido
+- **Estado del CI en el panel admin**: nueva tarjeta "Integración Continua" en la pestaña Tests que muestra el último resultado de GitHub Actions (lint, test, build) con sus pasos, historial de ejecuciones y enlace a GitHub. Usa la API pública sin token (caché de 5 min en sessionStorage) — la suite de Vitest en sí solo puede ejecutarse en local/CI (`npm test`).
 - **CI en GitHub Actions** (`.github/workflows/ci.yml`): lint + test + build en cada push/PR.
 - Entradas de documentación: README en español con índice completo.
 - **Suite de tests ampliada** de 16 a 86 tests (11 archivos): helpers del panel admin (`parseV`, `fmtDT`, `rel`, `extractFnError`, zonas AEMET…), tema de severidad, hooks (`useDarkMode`, `useModalFocus`) y componentes (`EmptyState`, `Skeleton`, `AnimatedCount`, `ErrorBoundary`). `src/test/setup.ts` limpia el DOM y localStorage entre tests.

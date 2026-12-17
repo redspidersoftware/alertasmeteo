@@ -14,6 +14,7 @@ Se configuran en el archivo local `.env` (desarrollo) y en el dashboard de Verce
 | `VITE_USE_MOCK` | Sí | `true` (dev) / `false` (prod) | Si es `true`, la app usa datos de ejemplo (`getMockAlerts`) en lugar de llamadas reales. |
 | `VITE_SUPABASE_URL` | Sí | `https://xxxx.supabase.co` | URL del proyecto Supabase. |
 | `VITE_SUPABASE_ANON_KEY` | Sí | `eyJhbGciOi...` | Clave anónima pública de Supabase. |
+| `VITE_GITHUB_REPO` | No | `redspidersoftware/alertasmeteo` | Repo cuyo CI se muestra en el admin (pestaña Tests). Debe ser público para leer la API de GitHub sin token. |
 
 ### Archivo `.env.example`
 

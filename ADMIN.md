@@ -45,6 +45,7 @@ La lógica está partida en módulos (`src/components/admin/`):
 | `admin/RecipientPreview.tsx` | Preview de destinatarios de una notificación |
 | `admin/PostalTools.tsx` | Import/export CSV de códigos postales |
 | `admin/TestUi.tsx` | Tarjetas de tests del Worker |
+| `admin/CiStatus.tsx` | Estado del CI de GitHub Actions en la pestaña Tests |
 | `admin/useTestSelects.ts` | Selects para lanzar tests |
 | `AdminMap.tsx` / `MapControls.tsx` | Mapa del admin (zoom/localizar compartidos) |
 | `AdminWidgets.tsx` | `HealthBadge`, `BarChart`, `DonutChart` |
@@ -60,7 +61,7 @@ Hay 8 pestañas (definidas en el tipo `Tab` de `admin/types.ts`):
 5. **Códigos Postales** — cobertura CP→zona AEMET, import/export CSV, edición desde el mapa.
 6. **Mapa Alertas** — mapa interactivo de alertas activas por código postal.
 7. **Configuración** — ajustes del sistema (email de contacto configurable, etc.).
-8. **Tests** — ejecución de tests del Worker: AEMET, email, Telegram, X (Twitter), push, predicción nacional, cron, mapa, resumen.
+8. **Tests** — estado del CI de GitHub Actions (lint/test/build, sin token, caché 5 min) + ejecución de tests del Worker: AEMET, email, Telegram, X (Twitter), push, predicción nacional, cron, mapa, resumen.
 
 > El tablero de control (`loadPanel`) precarga además usuarios y configuración; cada pestaña carga sus datos bajo demanda con caché (`loaded.current`) y auto-refresh.
 

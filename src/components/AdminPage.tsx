@@ -26,6 +26,7 @@ import {
     BTN, inputCls, StatCard, Card, Loading, Empty, SearchBox, Field, StatChip, ConfigBlock,
 } from './admin/AdminUi';
 import { TestSection, TestCard } from './admin/TestUi';
+import { CiStatus } from './admin/CiStatus';
 import { useTestSelects } from './admin/useTestSelects';
 import { DataTable } from './admin/DataTable';
 import { RecipientPreview } from './admin/RecipientPreview';
@@ -2112,6 +2113,8 @@ export const AdminPage = () => {
                     <strong>Atención:</strong> algunos tests envían correos, mensajes de Telegram o notificaciones push reales a los usuarios. Úsalos solo cuando necesites verificar el sistema.
                 </p>
             </div>
+
+            <CiStatus />
 
             <TestSection icon="hub" title="Conectividad y Salud del Sistema" sub="Verificación directa del estado de conexión con cada servicio esencial">
                 <TestCard badge="WORKER" badgeClass="bg-emerald-100 text-emerald-800" title="Cloudflare Worker"
