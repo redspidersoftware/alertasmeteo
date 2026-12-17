@@ -18,6 +18,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
 - Código muerto relacionado: eliminadas `getUsers()` y `verifyUser()` de `userService.ts` (listaban/buscaban usuarios arbitrarios desde el cliente).
 
 ### Cambiado
+- **Enrutado migrado a `react-router-dom`**: rutas declarativas (`/`, `/nueva` OAuth, `/eula`, `/unsubscribe`, `/admin`), 404 → redirect a `/` (antes cualquier URL mostraba la home), `<Link>` sin recarga en "Volver a la app", scroll-to-top al cambiar de ruta y `useSearchParams` para los deep-links `?alert=`/`?tab=` de las notificaciones push. Arreglados los links rotos `href="#"` de términos/política en el registro (ahora abren los modales).
 - **Documentación consolidada**: `VERCEL_FIX.md`, `VERCEL_ENV_FIX.md` y `SUPABASE_FIX.md` unificados en `TROUBLESHOOTING.md`; actualizados los enlaces de README y ENVIRONMENT.
 - `ROADMAP.md`: marcados como hechos README en español, CI y la revisión de RLS.
 

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import type { ReactNode, FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { AdminMap } from './AdminMap';
 import type { MapPoint } from './AdminMap';
 import { HealthBadge, BarChart, DonutChart } from './AdminWidgets';
@@ -1102,7 +1103,7 @@ export const AdminPage = () => {
                             </button>
                         </form>
                     </section>
-                    <div className="text-center"><a href="/" className="text-sm text-brand-ink font-bold hover:underline">← Volver a la app</a></div>
+                    <div className="text-center"><Link to="/" className="text-sm text-brand-ink font-bold hover:underline">← Volver a la app</Link></div>
                 </motion.div>
             </div>
         );
@@ -2575,7 +2576,7 @@ export const AdminPage = () => {
                 </AnimatePresence>
 
                 <div className="text-center mt-8">
-                    <a href="/" className="text-sm text-brand-ink font-bold hover:underline">← Volver a la app</a>
+                    <Link to="/" className="text-sm text-brand-ink font-bold hover:underline">← Volver a la app</Link>
                 </div>
             </main>
 

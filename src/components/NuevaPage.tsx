@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { getAlerts, getNationalPrediction } from '../services/aemet';
@@ -223,12 +224,12 @@ export const NuevaPage = () => {
   }, [alerts, user?.postalCode]);
 
   // Deep-link from push notification: read ?alert=ID or ?tab=alertas
+  const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
     if (!alerts || alerts.length === 0) return;
 
-    const params = new URLSearchParams(window.location.search);
-    const alertId = params.get('alert');
-    const tab = params.get('tab');
+    const alertId = searchParams.get('alert');
+    const tab = searchParams.get('tab');
 
     if (alertId) {
       const found = alerts.find(a => a.id === alertId);
@@ -240,12 +241,12 @@ export const NuevaPage = () => {
         setCurrentTab('alertas');
       }
       // Clean URL params so it doesn't re-trigger on refresh
-      window.history.replaceState({}, '', window.location.pathname);
+      setSearchParams({}, { replace: true });
     } else if (tab === 'alertas') {
       setCurrentTab('alertas');
-      window.history.replaceState({}, '', window.location.pathname);
+      setSearchParams({}, { replace: true });
     }
-  }, [alerts]);
+  }, [alerts, searchParams, setSearchParams]);
 
   // Fetch National Prediction when info tab is active
   useEffect(() => {
@@ -905,7 +906,15 @@ export const NuevaPage = () => {
                           required
                         />
                         <label htmlFor="terms" className="text-[11px] text-ink-700 leading-snug">
-                          Acepto los <a href="#" className="text-brand-ink hover:underline font-bold">términos de servicio</a> y la <a href="#" className="text-brand-ink hover:underline font-bold">política de privacidad</a> para recibir avisos de Protección Civil.
+                          Acepto los{' '}
+                          <button type="button" onClick={() => setShowToSModal(true)} className="text-brand-ink hover:underline font-bold bg-transparent border-none p-0 font-inherit text-[11px] cursor-pointer">
+                            términos de servicio
+                          </button>{' '}
+                          y la{' '}
+                          <button type="button" onClick={() => setShowPrivacyModal(true)} className="text-brand-ink hover:underline font-bold bg-transparent border-none p-0 font-inherit text-[11px] cursor-pointer">
+                            política de privacidad
+                          </button>{' '}
+                          para recibir avisos de Protección Civil.
                         </label>
                       </div>
 

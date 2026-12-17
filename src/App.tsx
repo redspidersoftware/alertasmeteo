@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageProvider';
 import { NuevaPage } from './components/NuevaPage';
@@ -18,46 +19,65 @@ const AdminPage = lazy(() =>
 
 const RouteFallback = () => <AppShellSkeleton />;
 
+/** Al cambiar de ruta, vuelve al inicio (antes se perdía el scroll). */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
+/** Pantalla principal (login/registro + app con pestañas) y su deep-link /nueva (OAuth). */
+const Home = () => (
+  <MotionConfig reducedMotion="user">
+    <LanguageProvider>
+      <AuthProvider>
+        <NuevaPage />
+        <DonationSection isFixed={true} />
+      </AuthProvider>
+    </LanguageProvider>
+  </MotionConfig>
+);
+
 function App() {
-  if (window.location.pathname === '/eula') {
-    return (
-      <LanguageProvider>
-        <Suspense fallback={<RouteFallback />}>
-          <EulaPage />
-        </Suspense>
-      </LanguageProvider>
-    );
-  }
-
-  if (window.location.pathname === '/unsubscribe') {
-    return (
-      <LanguageProvider>
-        <Suspense fallback={<RouteFallback />}>
-          <UnsubscribePage />
-        </Suspense>
-      </LanguageProvider>
-    );
-  }
-
-  if (window.location.pathname === '/admin') {
-    return (
-      <MotionConfig reducedMotion="user">
-        <Suspense fallback={<RouteFallback />}>
-          <AdminPage />
-        </Suspense>
-      </MotionConfig>
-    );
-  }
-
   return (
-    <MotionConfig reducedMotion="user">
-      <LanguageProvider>
-        <AuthProvider>
-          <NuevaPage />
-          <DonationSection isFixed={true} />
-        </AuthProvider>
-      </LanguageProvider>
-    </MotionConfig>
+    <BrowserRouter>
+      <ScrollToTop />
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route
+            path="/eula"
+            element={
+              <LanguageProvider>
+                <EulaPage />
+              </LanguageProvider>
+            }
+          />
+          <Route
+            path="/unsubscribe"
+            element={
+              <LanguageProvider>
+                <UnsubscribePage />
+              </LanguageProvider>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <MotionConfig reducedMotion="user">
+                <AdminPage />
+              </MotionConfig>
+            }
+          />
+          <Route path="/" element={<Home />} />
+          {/* Deep-link del OAuth de Google (AuthContext usa /nueva como redirectTo) */}
+          <Route path="/nueva" element={<Home />} />
+          {/* Cualquier otra URL → home (antes mostraba la home sin redirigir) */}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
   );
 }
 export default App;

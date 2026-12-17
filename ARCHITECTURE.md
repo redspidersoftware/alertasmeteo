@@ -35,7 +35,7 @@ MeteoAlerta es una SPA (Single Page Application) que muestra avisos meteorológi
 ```
 alertasmeteo/
 ├── src/
-│   ├── App.tsx                 # Enrutado manual por pathname (/, /eula, /unsubscribe, /admin)
+│   ├── App.tsx                 # Enrutado con react-router (/, /nueva, /eula, /unsubscribe, /admin, 404→/)
 │   ├── main.tsx                # Punto de entrada
 │   ├── sw.ts                   # Service Worker propio (Workbox + push)
 │   ├── index.css               # Estilos globales / tokens de diseño
@@ -102,7 +102,7 @@ alertasmeteo/
 
 | Decisión | Motivo |
 |---|---|
-| **Enrutado manual con `window.location.pathname`** | Sin react-router: solo 4 rutas, reduces bundle y complejidad. `/eula` y `/unsubscribe` se sirven con `lazy()`. |
+| **Enrutado con `react-router-dom`** | Rutas declarativas (`/`, `/nueva` OAuth, `/eula`, `/unsubscribe`, `/admin`), 404 → redirect a `/`, `<Link>` sin reload, scroll-to-top y `useSearchParams` para los deep-links de push. `/eula` y `/unsubscribe` se sirven con `lazy()`. |
 | **Service Worker propio (`src/sw.ts`) con `injectManifest`** | Necesitamos listeners de `push` y `notificationclick`; Workbox solo precachea. |
 | **Alertas vía Cloudflare Worker, no directamente a AEMET** | Evita exponer la API key en el cliente y problemas de RLS/CORS. |
 | **Admin autenticado con token HMAC (`admin-auth`)** | Login simple sin depender de Supabase Auth para el rol admin. Token con expiración verificada en cada Edge Function. |

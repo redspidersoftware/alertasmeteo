@@ -48,7 +48,7 @@
 
 | Útem | Detalle |
 |---|---|
-| Enrutado manual | `App.tsx` usa `window.location.pathname`; con más rutas valorar react-router. |
+| Enrutado | ~~`App.tsx` usa `window.location.pathname`~~ → **resuelto**: migrado a `react-router-dom` (rutas declarativas, 404, `<Link>`, `useSearchParams`). |
 | Política RLS abierta | ~~Cualquier usuario autenticado lee todos los perfiles~~ → **resuelto**: política eliminada del esquema (pendiente ejecutar el `drop policy` en Supabase). |
 | Claves con fallback | `src/lib/supabase.ts` tiene URL/keys por defecto hardcodeadas; revisar para producción. |
 | Archios `*_FIX.md` | Son notas históricas; migrar lo vigente a TROUBLESHOOTING.md. |

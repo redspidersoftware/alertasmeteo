@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -138,9 +139,9 @@ export const UnsubscribePage = () => {
                                 )}
                             </button>
 
-                            <a href="/" className="text-center text-sm text-[#003f87] font-bold hover:underline">
+                            <Link to="/" className="text-center text-sm text-[#003f87] font-bold hover:underline">
                                 Cancelar, volver a la app
-                            </a>
+                            </Link>
                         </section>
                     </motion.div>
                 ) : !success ? (
@@ -249,13 +250,13 @@ export const UnsubscribePage = () => {
                         </section>
 
                         <div className="text-center">
-                            <a
-                                href="/"
+                            <Link
+                                to="/"
                                 className="text-sm text-[#003f87] font-bold hover:underline flex items-center gap-1 mx-auto w-fit"
                             >
                                 <span className="material-symbols-outlined" style={{ fontSize: 16 }}>arrow_back</span>
                                 {t('unsub.back')}
-                            </a>
+                            </Link>
                         </div>
                     </motion.div>
                 ) : (
@@ -280,12 +281,12 @@ export const UnsubscribePage = () => {
                         </header>
 
                         <section className="bg-white rounded-2xl shadow-lg border border-[#ebeef3] p-6 text-center">
-                            <a
-                                href="/"
+                            <Link
+                                to="/"
                                 className="h-12 w-full rounded-xl bg-gradient-to-r from-[#003f87] to-[#0056b3] text-white font-bold text-sm shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
                             >
                                 {t('unsub.back')}
-                            </a>
+                            </Link>
                         </section>
                     </motion.div>
                 )}
