@@ -23,6 +23,8 @@
 
 ## Medio plazo
 
+- ⬜ **Manual de usuario del panel de administrador**: guía completa de la pestaña de admin (login, cada una de las 8 pestañas, tests del Worker y del CI, troubleshooting paso a paso). Incluir capturas y flujos tipo "cómo enviar un email de prueba", "cómo importar CP", "qué hacer si el token caduca". Enlazar desde ADMIN.md y README.
+
 - ⬜ **Gestión de incidencias meteorológicas**: historial y evolución de alertas por zona.
 - ⬜ **Suscripción por zona/código postal**: avisos de zonas distintas a la del usuario.
 - ⬜ **Emails transaccionales**: bienvenida, resumen diario, alertas relevantes (ya hay base con `send-confirmation`).
