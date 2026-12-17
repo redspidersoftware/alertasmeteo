@@ -19,7 +19,7 @@ export type SeverityKey = keyof typeof SEVERITY_HEX;
 
 /** Severidad → hex seguro (cualquier valor desconocido cae en `unknown`). */
 export const severityHex = (severity?: string): string =>
-    severity && severity in SEVERITY_HEX
+    severity && Object.hasOwn(SEVERITY_HEX, severity)
         ? SEVERITY_HEX[severity as SeverityKey]
         : SEVERITY_HEX.unknown;
 

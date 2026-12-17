@@ -9,8 +9,10 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
 ### Añadido
 - **CI en GitHub Actions** (`.github/workflows/ci.yml`): lint + test + build en cada push/PR.
 - Entradas de documentación: README en español con índice completo.
+- **Suite de tests ampliada** de 16 a 86 tests (11 archivos): helpers del panel admin (`parseV`, `fmtDT`, `rel`, `extractFnError`, zonas AEMET…), tema de severidad, hooks (`useDarkMode`, `useModalFocus`) y componentes (`EmptyState`, `Skeleton`, `AnimatedCount`, `ErrorBoundary`). `src/test/setup.ts` limpia el DOM y localStorage entre tests.
 
 ### Corregido
+- **`severityHex('constructor')` devolvía `Object` en vez del color `unknown`**: se usaba el operador `in` (que también mira el prototipo) → sustituido por `Object.hasOwn`.
 - **Política RLS insegura eliminada**: se retira `Allow all auth users to read all profiles` (cualquier usuario autenticado leía todos los perfiles) de `supabase_schema.sql`. El admin nunca dependió de ella (usa `admin-api` con Service Role). *Migración pendiente en Supabase: `drop policy if exists "Allow all auth users to read all profiles" on public.users;`*
 - Código muerto relacionado: eliminadas `getUsers()` y `verifyUser()` de `userService.ts` (listaban/buscaban usuarios arbitrarios desde el cliente).
 

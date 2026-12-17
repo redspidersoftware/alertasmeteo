@@ -19,7 +19,7 @@
 - ✅ **README en español** (o bilingüe) + enlaces a toda la documentación nueva. (ver commit `11349fa`)
 - ✅ Revisar la **política RLS abierta** (`Allow all auth users to read all profiles`) — eliminada del esquema; el admin usa `admin-api` con Service Role. *(migración: `drop policy if exists ...` en Supabase)*
 - ✅ Añadir **CI en GitHub Actions** (lint + test + build en cada PR). Activo en `.github/workflows/ci.yml`.
-- ⬜ Completar **cobertura de tests** (componentes y hooks principales).
+- ✅ Completar **cobertura de tests** (componentes y hooks principales): 11 archivos / 86 tests — helpers del admin, tema de severidad, hooks (`useDarkMode`, `useModalFocus`) y componentes (`EmptyState`, `Skeleton`, `AnimatedCount`, `ErrorBoundary`).
 
 ## Medio plazo
 
