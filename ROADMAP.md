@@ -20,7 +20,7 @@
 - ✅ **Recuperar contraseña**: enlace "¿Olvidaste tu contraseña?" ahora abre un formulario inline que llama a `resetPassword()` (Supabase nativo con fallback al Worker). Incluye pantalla de **nueva contraseña** al abrir el enlace (`PASSWORD_RECOVERY` en `AuthContext`).
 - ✅ **Baja de cuenta desde la app**: nueva entrada "Darse de baja / Eliminar cuenta" en Ajustes → `/unsubscribe`, con aviso de que la acción es irreversible.
 - ✅ **Error real en login (usuario y admin)**: `AuthContext.login()` devuelve el mensaje real (distingue `Email not confirmed`, credenciales y rate-limit); el login del admin usa `extractFnError` para mostrar el motivo del body JSON.
-- 🔄 **EULA accesible**: enlazado desde el footer de login y desde el modal de ToS (antes ruta huérfana). *Pendiente: unificar el contenido/fechas divergentes (EULA 24-feb vs ToS 23-jun).*
+- ✅ **EULA accesible**: enlazado desde el footer de login y desde el modal de ToS (antes ruta huérfana). Unificado el contenido con los Términos de Servicio: fecha común (18-dic-2026), título "Licencia de Usuario Final (EULA)", canales reales (email/push/Telegram, sin WhatsApp), campos reales de registro (sin teléfono obligatorio) y aviso de cambios con 15 días de antelación (alineado con ToS §6).
 - ✅ **Spinner infinito en pestaña Info**: estados de carga/error con botón **Reintentar** en la tarjeta de Predicción Nacional.
 - ✅ **Preferencias que filtran de verdad**: nuevo `src/services/alertFilter.ts` aplica severidad y fenómeno (con reglas seguras: severidad `unknown` y eventos no clasificables nunca se ocultan). 10 tests.
 - ✅ **`window.alert()` nativo**: sustituido por feedback inline en Ajustes (guardar) y "¡Copiado!" en el botón de copiar enlace.

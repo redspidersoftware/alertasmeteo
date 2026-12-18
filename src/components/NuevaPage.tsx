@@ -2700,7 +2700,7 @@ export const NuevaPage = () => {
 
               {/* Scrollable Content */}
               <div className="overflow-y-auto flex-1 px-5 py-4 text-ink-700 text-[13px] leading-relaxed space-y-4">
-                <p className="text-[11px] text-ink-500 font-semibold uppercase tracking-wider">Última actualización: 23 de junio de 2026</p>
+                <p className="text-[11px] text-ink-500 font-semibold uppercase tracking-wider">Última actualización: 18 de diciembre de 2026</p>
                 <p className="text-[12px] bg-surface-2 border border-line rounded-lg px-3 py-2">
                   Estos Términos forman parte junto con la{' '}
                   <Link to="/eula" onClick={() => setShowToSModal(false)} className="text-brand-ink font-bold hover:underline">

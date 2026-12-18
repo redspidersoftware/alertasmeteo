@@ -63,18 +63,18 @@ const EulaEs = () => (
     <div>
         <div className="mb-10 text-center">
             <h1 className="text-4xl font-black text-white tracking-tight mb-2">
-                Términos y Condiciones de Uso
+                Licencia de Usuario Final (EULA)
             </h1>
             <p className="text-slate-400 text-sm">
-                Última actualización: 24 de febrero de 2026
+                Última actualización: 18 de diciembre de 2026
             </p>
         </div>
 
         <div className="glass rounded-2xl p-6 sm:p-8 border border-white/5 space-y-2">
             <Section title="1. Aceptación de los Términos">
                 <p>
-                    Al registrarse en <strong className="text-white">Alertas Meteo</strong>, el usuario acepta en su totalidad los presentes
-                    Términos y Condiciones de Uso (EULA). Si no está de acuerdo con alguna de las condiciones, deberá
+                    Al registrarse en <strong className="text-white">Alertas Meteo</strong>, el usuario acepta en su totalidad la presente
+                    Licencia de Usuario Final (EULA). Si no está de acuerdo con alguna de las condiciones, deberá
                     abstenerse de utilizar el servicio.
                 </p>
             </Section>
@@ -85,19 +85,21 @@ const EulaEs = () => (
                     adversos en España, basándose en datos oficiales de la Agencia Estatal de Meteorología (AEMET).
                 </p>
                 <p>
-                    El servicio incluye notificaciones por correo electrónico, Telegram y WhatsApp sobre alertas activas
-                    según las preferencias configuradas por el usuario.
+                    El servicio incluye notificaciones por correo electrónico, notificaciones push en el navegador y
+                    mensajes a través del bot oficial de Telegram (<strong className="text-white">@alertasMeteoBot</strong>)
+                    sobre alertas activas, según las preferencias configuradas por el usuario.
                 </p>
             </Section>
 
             <Section title="3. Registro y Datos Personales">
                 <p>
                     Para utilizar el servicio de notificaciones, el usuario debe registrarse proporcionando: nombre
-                    completo, correo electrónico, número de teléfono móvil y código postal.
+                    completo, correo electrónico, código postal y contraseña.
                 </p>
                 <p>
                     Estos datos se almacenan de forma segura y únicamente se utilizarán para el envío de alertas
-                    meteorológicas y la gestión de la cuenta del usuario.
+                    meteorológicas y la gestión de la cuenta del usuario. De forma opcional, el usuario puede vincular
+                    su cuenta con el bot de Telegram para recibir las alertas a través de ese canal.
                 </p>
             </Section>
 
@@ -143,8 +145,9 @@ const EulaEs = () => (
 
             <Section title="8. Modificaciones">
                 <p>
-                    Nos reservamos el derecho de modificar estos Términos en cualquier momento. Los cambios significativos
-                    serán comunicados a los usuarios registrados por correo electrónico.
+                    Nos reservamos el derecho de modificar estos Términos en cualquier momento. Si una revisión es
+                    importante, se comunicará a los usuarios registrados por correo electrónico con al menos 15 días de
+                    antelación a su entrada en vigor.
                 </p>
             </Section>
 
@@ -172,7 +175,7 @@ const EulaEn = () => (
                 End User License Agreement
             </h1>
             <p className="text-slate-400 text-sm">
-                Last updated: February 24, 2026
+                Last updated: December 18, 2026
             </p>
         </div>
 
@@ -180,7 +183,7 @@ const EulaEn = () => (
             <Section title="1. Acceptance of Terms">
                 <p>
                     By registering with <strong className="text-white">Alertas Meteo</strong>, the user fully accepts
-                    these Terms and Conditions of Use (EULA). If you do not agree with any of the conditions, you must
+                    this End User License Agreement (EULA). If you do not agree with any of the conditions, you must
                     refrain from using the service.
                 </p>
             </Section>
@@ -191,18 +194,21 @@ const EulaEn = () => (
                     weather events in Spain, based on official data from the Spanish Meteorological Agency (AEMET).
                 </p>
                 <p>
-                    The service includes notifications via email, Telegram, and WhatsApp about active alerts according
-                    to user-configured preferences.
+                    The service includes notifications via email, browser push notifications, and messages through
+                    the official Telegram bot (<strong className="text-white">@alertasMeteoBot</strong>) about active
+                    alerts according to user-configured preferences.
                 </p>
             </Section>
 
             <Section title="3. Registration and Personal Data">
                 <p>
-                    To use the notification service, users must register by providing: full name, email address, mobile
-                    phone number, and postal code.
+                    To use the notification service, users must register by providing: full name, email address,
+                    postal code, and a password.
                 </p>
                 <p>
-                    This data is stored securely and will only be used to send weather alerts and manage the user account.
+                    This data is stored securely and will only be used to send weather alerts and manage the user
+                    account. Optionally, users can link their account with the Telegram bot to receive alerts through
+                    that channel.
                 </p>
             </Section>
 
@@ -248,8 +254,8 @@ const EulaEn = () => (
 
             <Section title="8. Modifications">
                 <p>
-                    We reserve the right to modify these Terms at any time. Significant changes will be communicated to
-                    registered users via email.
+                    We reserve the right to modify these Terms at any time. If a revision is significant, it will be
+                    communicated to registered users via email at least 15 days before it enters into force.
                 </p>
             </Section>
 
