@@ -17,6 +17,16 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
 
 ### Corregido
 - **EULA unificada con los Términos de Servicio** (último hallazgo crítico de la revisión del user flow): fecha común 18-dic-2026 en ambos documentos (antes 24-feb vs 23-jun), título del EULA alineado a "Licencia de Usuario Final (EULA)", §2 describe los canales reales (email, push y bot `@alertasMeteoBot` — se eliminó WhatsApp, que no existe), §3 refleja el registro real (nombre, email, código postal y contraseña; el teléfono ya no es obligatorio y la vinculación con Telegram es opcional) y §8 alineado con ToS §6 (aviso de cambios con 15 días de antelación).
+- **Los 9 hallazgos Altos de la revisión del user flow**:
+  - *Parpadeo del login*: `AuthContext` expone `initializing` (espera a `getSession` + perfil) y la app muestra un splash mientras se restaura la sesión.
+  - *Deep-links con 0 alertas*: `?alert=`/`?tab=` se procesan y limpian aunque la lista esté vacía o la carga haya fallado.
+  - *"Tu zona" filtra de verdad*: botón **"Mi zona"** en la lista con estado vacío propio; la query de `postal_code_mapping` maneja carga y error.
+  - *Offline global*: hook `useOnlineStatus`, banner "Sin conexión a internet" y guardas en login, registro, recuperación de contraseña, guardar ajustes y push.
+  - *Push*: `usePushNotifications` expone `error` visible en Ajustes, comprueba la red y reasocia la suscripción al usuario actual al cambiar de cuenta.
+  - *Admin: tests*: `invoke()` conserva `data.text` del Worker (máx. 2000 car.) en vez del genérico "Error en la API".
+  - *Admin: peticiones duplicadas*: guardas de carga en curso en los 8 loaders; el buscador global lanza una sola `loadWeather`; el mapa no re-descarga las 38 páginas de CP si ya están en memoria.
+  - *Admin: logout*: limpia además `meteoalerta-ci-status`, los selects de tests (`reset()`), filtros, búsquedas y paginación.
+  - *Admin: caducidad*: `loaded` pasó de `Set` a `Map` con TTL (5 min; CP 10 min) y el auto-refresco se salta si hay una carga en curso.
 - **Mensajes de error de login engañosos**: `AuthContext.login()` devolvía `false` para cualquier error → "Credenciales incorrectas" también con `Email not confirmed`. Ahora devuelve el mensaje real (confirmación de correo, credenciales, rate-limit). El login del admin usa `extractFnError` y muestra el motivo real de la Edge Function en vez de "Edge Function returned a non-2xx status code".
 - **Spinner infinito en la pestaña Info**: si la Predicción Nacional no cargaba (`getNationalPrediction()` → `null`) el mensaje "Cargando datos oficiales AEMET…" no desaparecía nunca. Ahora hay estado de error con botón **Reintentar**.
 - **`window.alert()` nativo**: guardado de ajustes y "enlace copiado" usan ahora feedback inline en la UI.

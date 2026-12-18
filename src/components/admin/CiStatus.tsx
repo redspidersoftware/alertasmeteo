@@ -12,7 +12,8 @@ import { rel } from './helpers';
 
 const REPO = import.meta.env.VITE_GITHUB_REPO || 'redspidersoftware/alertasmeteo';
 const API = `https://api.github.com/repos/${REPO}/actions/runs`;
-const CACHE_KEY = 'meteoalerta-ci-status';
+/** Clave de sessionStorage del caché de estado del CI (la limpia el logout del panel). */
+export const CI_CACHE_KEY = 'meteoalerta-ci-status';
 const CACHE_TTL = 5 * 60 * 1000;
 
 interface CiRun {
@@ -95,7 +96,7 @@ export const CiStatus = () => {
     const refresh = useCallback(async (force = false) => {
         if (!force) {
             try {
-                const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null') as CiState | null;
+                const cached = JSON.parse(sessionStorage.getItem(CI_CACHE_KEY) || 'null') as CiState | null;
                 if (cached && Date.now() - cached.fetchedAt < CACHE_TTL) {
                     setState(cached);
                     setLoading(false);
@@ -108,7 +109,7 @@ export const CiStatus = () => {
         try {
             const next = await loadCi();
             setState(next);
-            sessionStorage.setItem(CACHE_KEY, JSON.stringify(next));
+            sessionStorage.setItem(CI_CACHE_KEY, JSON.stringify(next));
         } catch (e) {
             const msg = (e as Error).message || '';
             setError(

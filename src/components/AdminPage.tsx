@@ -27,7 +27,7 @@ import {
     BTN, inputCls, StatCard, Card, Loading, Empty, SearchBox, Field, StatChip, ConfigBlock,
 } from './admin/AdminUi';
 import { TestSection, TestCard } from './admin/TestUi';
-import { CiStatus } from './admin/CiStatus';
+import { CiStatus, CI_CACHE_KEY } from './admin/CiStatus';
 import { useTestSelects } from './admin/useTestSelects';
 import { DataTable } from './admin/DataTable';
 import { RecipientPreview } from './admin/RecipientPreview';
@@ -61,7 +61,26 @@ export const AdminPage = () => {
     const { dark: darkMode, toggle: toggleDarkMode } = useDarkMode();
 
     const [tab, setTab] = useState<Tab>('panel');
-    const loaded = useRef<Set<string>>(new Set());
+    // Pestañas ya cargadas con marca de tiempo: el TTL evita servir datos
+    // caducos al re-entrar en una pestaña (antes era un Set que nunca expiraba).
+    const loaded = useRef<Map<string, number>>(new Map());
+    // Cargas en curso: evita peticiones duplicadas (auto-refresco solapado,
+    // doble lanzamiento desde el buscador global, CP descargándose 2 veces…)
+    const inFlight = useRef<Set<string>>(new Set());
+    const LOADED_TTL = 5 * 60 * 1000;
+    const LOADED_TTL_POSTAL = 10 * 60 * 1000; // la base de CP son 38 páginas
+    const isFresh = (key: string) => {
+        const t = loaded.current.get(key);
+        if (t === undefined) return false;
+        return Date.now() - t < (key === 'postal' ? LOADED_TTL_POSTAL : LOADED_TTL);
+    };
+    const markLoaded = (key: string) => { loaded.current.set(key, Date.now()); };
+    const beginLoad = (key: string) => {
+        if (inFlight.current.has(key)) return false;
+        inFlight.current.add(key);
+        return true;
+    };
+    const endLoad = (key: string) => { inFlight.current.delete(key); };
     const [toast, setToast] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
 
     // Panel
@@ -224,6 +243,9 @@ export const AdminPage = () => {
             if (postalModal || previewAlert || selUser || confirmReq) return;
             if (tab === 'codigos') return;
             if (tab === 'config' && dirtyRef.current) return;
+            // Si la carga anterior sigue corriendo, nos saltamos este tick:
+            // refrescar en paralelo duplicaba peticiones (p. ej. las 38 páginas de CP)
+            if (inFlight.current.size > 0) return;
             goto(tab, true);
             setLastRefresh(new Date());
         };
@@ -246,7 +268,12 @@ export const AdminPage = () => {
         }
         if (data && data.success === false) {
             if (String(data.error || '').includes('Sesión')) logout();
-            throw new Error(data.error || 'Error en la API');
+            // El Worker devuelve el detalle del fallo en `text` (p. ej. la
+            // respuesta completa de una TestCard); antes se descartaba y quedaba
+            // un genérico "Error en la API" que hacía inanalizables los tests.
+            const detail = typeof data.text === 'string' ? data.text.trim() : '';
+            const msg = data.error || (detail ? (detail.length > 2000 ? `${detail.slice(0, 2000)}…` : detail) : 'Error en la API');
+            throw new Error(msg);
         }
         return data;
     };
@@ -267,7 +294,8 @@ export const AdminPage = () => {
 
     /* ── PANEL ── */
     const loadPanel = async (force = false) => {
-        if (loaded.current.has('panel') && !force) return;
+        if (isFresh('panel') && !force) return;
+        if (!beginLoad('panel')) return; // ya hay una carga en curso
         setPanelLoading(true);
         setPanelError(null);
         try {
@@ -291,15 +319,16 @@ export const AdminPage = () => {
                 const reason = failed[0].reason;
                 setPanelError(`${failed.length} sección${failed.length > 1 ? 'es' : ''} no pudo${failed.length > 1 ? 'n' : ''} cargarse: ${reason instanceof Error ? reason.message : 'error de conexión'}`);
             }
-            loaded.current.add('panel');
-            loaded.current.add('usuarios');
-            loaded.current.add('config');
-        } finally { setPanelLoading(false); }
+            markLoaded('panel');
+            markLoaded('usuarios');
+            markLoaded('config');
+        } finally { setPanelLoading(false); endLoad('panel'); }
     };
 
     /* ── USUARIOS ── */
     const loadUsers = async (force = false) => {
-        if (loaded.current.has('usuarios') && !force) return;
+        if (isFresh('usuarios') && !force) return;
+        if (!beginLoad('usuarios')) return;
         setUsersLoading(true); setUsersError(null);
         try {
             const [list, al, lg] = await Promise.allSettled([
@@ -314,9 +343,9 @@ export const AdminPage = () => {
             }
             if (al.status === 'fulfilled') setAlerts(al.value.alerts || []);
             if (lg.status === 'fulfilled') setLogs(lg.value.logs || []);
-            loaded.current.add('usuarios');
+            markLoaded('usuarios');
         } catch (err) { setUsersError(err instanceof Error ? err.message : 'Error cargando usuarios'); }
-        finally { setUsersLoading(false); }
+        finally { setUsersLoading(false); endLoad('usuarios'); }
     };
 
     const handleDeleteUser = async (u: AdminUser) => {
@@ -338,7 +367,8 @@ export const AdminPage = () => {
 
     /* ── ALERTAS ── */
     const loadWeather = async (force = false, form = wForm) => {
-        if (loaded.current.has('alertas') && !force) return;
+        if (isFresh('alertas') && !force) return;
+        if (!beginLoad('alertas')) return;
         setAlertsLoading(true);
         try {
             const params: Record<string, string> = { limit: form.limit || '100' };
@@ -348,14 +378,15 @@ export const AdminPage = () => {
             const data = await callWorker({ action: 'get-weather-alerts', params });
             setAlerts(data.alerts || []);
             setWStats(data.stats || { extreme: 0, severe: 0, moderate: 0, minor: 0, total: 0 });
-            loaded.current.add('alertas');
+            markLoaded('alertas');
         } catch (err) { notify('err', err instanceof Error ? err.message : 'Error cargando alertas'); }
-        finally { setAlertsLoading(false); }
+        finally { setAlertsLoading(false); endLoad('alertas'); }
     };
 
     /* ── LOGS ── */
     const loadLogs = async (force = false, form = lForm) => {
-        if (loaded.current.has('logs') && !force) return;
+        if (isFresh('logs') && !force) return;
+        if (!beginLoad('logs')) return;
         setLogsLoading(true);
         try {
             const params: Record<string, string> = { limit: form.limit || '100' };
@@ -365,43 +396,46 @@ export const AdminPage = () => {
             const data = await callWorker({ action: 'get-logs', params });
             setLogs(data.logs || []);
             setLStats(data.stats || { email: 0, telegram: 0, push: 0, total: 0 });
-            loaded.current.add('logs');
+            markLoaded('logs');
         } catch (err) { notify('err', err instanceof Error ? err.message : 'Error cargando notificaciones'); }
-        finally { setLogsLoading(false); }
+        finally { setLogsLoading(false); endLoad('logs'); }
     };
 
     /* ── CÓDIGOS POSTALES ── */
     const loadPostalCodes = async (force = false) => {
-        if (loaded.current.has('postal') && !force) return;
-        setPostalProgress({ done: 0, loading: true });
-        setPostalFailed(0);
-        // Las alertas activas son necesarias para calcular la cobertura CP↔zona
-        void fetchActiveAlerts(force)
-            .then(data => setAlerts(data.alerts || []))
-            .catch(() => { /* la cobertura se recalculará cuando haya datos */ });
-        const all: PostalMapping[] = [];
-        let next = 0; let done = 0; let failed = 0;
-        const run = async () => {
-            while (next < TOTAL_POSTAL_PAGES) {
-                const page = next++;
-                try {
-                    const data = await callWorker({ action: 'get-postal-codes', params: { page: String(page) } });
-                    all.push(...(data.mappings || []));
-                } catch { failed++; }
-                done++;
-                setPostalProgress({ done, loading: done < TOTAL_POSTAL_PAGES });
+        if (isFresh('postal') && !force) return;
+        if (!beginLoad('postal')) return; // ya se está descargando (evita 2×38 páginas)
+        try {
+            setPostalProgress({ done: 0, loading: true });
+            setPostalFailed(0);
+            // Las alertas activas son necesarias para calcular la cobertura CP↔zona
+            void fetchActiveAlerts(force)
+                .then(data => setAlerts(data.alerts || []))
+                .catch(() => { /* la cobertura se recalculará cuando haya datos */ });
+            const all: PostalMapping[] = [];
+            let next = 0; let done = 0; let failed = 0;
+            const run = async () => {
+                while (next < TOTAL_POSTAL_PAGES) {
+                    const page = next++;
+                    try {
+                        const data = await callWorker({ action: 'get-postal-codes', params: { page: String(page) } });
+                        all.push(...(data.mappings || []));
+                    } catch { failed++; }
+                    done++;
+                    setPostalProgress({ done, loading: done < TOTAL_POSTAL_PAGES });
+                }
+            };
+            await Promise.all(Array.from({ length: 6 }, run));
+            all.sort((a, b) => (a.postal_code || '').localeCompare(b.postal_code || ''));
+            setPostal(all);
+            markLoaded('postal');
+            setPostalProgress({ done: TOTAL_POSTAL_PAGES, loading: false });
+            // Antes las páginas fallidas se ignoraban en silencio → base incompleta
+            if (failed > 0) {
+                setPostalFailed(failed);
+                notify('err', `${failed} de ${TOTAL_POSTAL_PAGES} páginas fallaron: la base puede estar incompleta`);
             }
-        };
-        await Promise.all(Array.from({ length: 6 }, run));
-        all.sort((a, b) => (a.postal_code || '').localeCompare(b.postal_code || ''));
-        setPostal(all);
-        loaded.current.add('postal');
-        setPostalProgress({ done: TOTAL_POSTAL_PAGES, loading: false });
-        // Antes las páginas fallidas se ignoraban en silencio ? base incompleta
-        if (failed > 0) {
-            setPostalFailed(failed);
-            notify('err', `${failed} de ${TOTAL_POSTAL_PAGES} páginas fallaron: la base puede estar incompleta`);
-        }
+        } finally { endLoad('postal'); }
     };
 
     const savePostal = async () => {
@@ -442,15 +476,18 @@ export const AdminPage = () => {
 
     /* ── MAPA ── */
     const loadMapData = async (force = false) => {
-        if (loaded.current.has('mapa') && !force) return;
+        if (isFresh('mapa') && !force) return;
+        if (!beginLoad('mapa')) return;
         setMapLoading(true);
         try {
             const data = await fetchActiveAlerts(force);
             setMapAlerts(data.alerts || []);
-            loaded.current.add('mapa');
+            markLoaded('mapa');
+            // La base de CP es estática: solo se pide si falta (presencia, sin
+            // TTL) → el auto-refresco del mapa no vuelve a bajar las 38 páginas
             if (!loaded.current.has('postal')) await loadPostalCodes();
         } catch (err) { notify('err', err instanceof Error ? err.message : 'Error cargando el mapa'); }
-        finally { setMapLoading(false); }
+        finally { setMapLoading(false); endLoad('mapa'); }
     };
 
     const mapPoints = useMemo<MapPoint[]>(() => {
@@ -484,16 +521,17 @@ export const AdminPage = () => {
 
     /* ── CONFIG ── */
     const loadConfig = async (force = false) => {
-        if (loaded.current.has('config') && !force) return;
+        if (isFresh('config') && !force) return;
+        if (!beginLoad('config')) return;
         setCfgLoading(true);
         try {
             const data = await callWorker({ action: 'get-config' });
             setCfg(data.config || {});
             // No pisamos el borrador si hay cambios sin guardar (p. ej. por auto-refresco)
             if (!dirtyRef.current) syncCfgDraft(data.config || {});
-            loaded.current.add('config');
+            markLoaded('config');
         } catch (err) { notify('err', err instanceof Error ? err.message : 'Error cargando configuración'); }
-        finally { setCfgLoading(false); }
+        finally { setCfgLoading(false); endLoad('config'); }
     };
 
     /** Guarda una clave; devuelve true/false y avisa del error en pantalla. */
@@ -557,57 +595,60 @@ export const AdminPage = () => {
 
     /* ── TESTS ── */
     const loadWorkerData = async (force = false) => {
-        if (loaded.current.has('tests') && !force) return;
-        const [alertsRes, usersRes, predRes] = await Promise.allSettled([
-            fetchActiveAlerts(force),
-            callWorker({ action: 'get-users' }),
-            callWorker({ action: 'run-test', path: '/test-national-prediction' }),
-        ]);
+        if (isFresh('tests') && !force) return;
+        if (!beginLoad('tests')) return;
+        try {
+            const [alertsRes, usersRes, predRes] = await Promise.allSettled([
+                fetchActiveAlerts(force),
+                callWorker({ action: 'get-users' }),
+                callWorker({ action: 'run-test', path: '/test-national-prediction' }),
+            ]);
 
-        let fAlerts: WeatherAlert[] = [];
-        if (alertsRes.status === 'fulfilled' && Array.isArray(alertsRes.value.alerts) && alertsRes.value.alerts.length > 0) {
-            fAlerts = alertsRes.value.alerts;
-        } else if (alerts.length > 0) {
-            fAlerts = alerts;
-        } else {
-            try {
-                const recent = await callWorker({ action: 'get-weather-alerts', params: { limit: '50' } });
-                if (recent.alerts?.length) fAlerts = recent.alerts;
-            } catch { /* ignore */ }
-        }
-        setWorkerAlerts(fAlerts);
-
-        let fUsers: WorkerUser[] = [];
-        if (usersRes.status === 'fulfilled' && Array.isArray(usersRes.value.users) && usersRes.value.users.length > 0) {
-            fUsers = usersRes.value.users;
-        } else if (users.length > 0) {
-            fUsers = users.map(u => ({ id: u.id, email: u.email }));
-        }
-        setWorkerUsers(fUsers);
-
-        // Preseleccionar valores por defecto para que los selects nunca queden vacíos
-        if (fAlerts.length > 0) {
-            const firstAlertId = fAlerts[0].aemet_id || fAlerts[0].id;
-            testSel.ensure('info-id', firstAlertId);
-            testSel.ensure('email-id', firstAlertId);
-            testSel.ensure('push-id', firstAlertId);
-        }
-        if (fUsers.length > 0) {
-            const firstUserWithEmail = fUsers.find(u => u.email)?.email || '';
-            const firstUserId = fUsers[0].id;
-            if (firstUserWithEmail) {
-                testSel.ensure('email-to', firstUserWithEmail);
-                testSel.ensure('map-to', firstUserWithEmail);
+            let fAlerts: WeatherAlert[] = [];
+            if (alertsRes.status === 'fulfilled' && Array.isArray(alertsRes.value.alerts) && alertsRes.value.alerts.length > 0) {
+                fAlerts = alertsRes.value.alerts;
+            } else if (alerts.length > 0) {
+                fAlerts = alerts;
+            } else {
+                try {
+                    const recent = await callWorker({ action: 'get-weather-alerts', params: { limit: '50' } });
+                    if (recent.alerts?.length) fAlerts = recent.alerts;
+                } catch { /* ignore */ }
             }
-            if (firstUserId) {
-                testSel.ensure('push-user', firstUserId);
-            }
-        }
+            setWorkerAlerts(fAlerts);
 
-        setNationalPrediction(predRes.status === 'fulfilled'
-            ? (predRes.value.data?.text || predRes.value.text || 'Sin datos')
-            : 'Error cargando la predicción nacional');
-        loaded.current.add('tests');
+            let fUsers: WorkerUser[] = [];
+            if (usersRes.status === 'fulfilled' && Array.isArray(usersRes.value.users) && usersRes.value.users.length > 0) {
+                fUsers = usersRes.value.users;
+            } else if (users.length > 0) {
+                fUsers = users.map(u => ({ id: u.id, email: u.email }));
+            }
+            setWorkerUsers(fUsers);
+
+            // Preseleccionar valores por defecto para que los selects nunca queden vacíos
+            if (fAlerts.length > 0) {
+                const firstAlertId = fAlerts[0].aemet_id || fAlerts[0].id;
+                testSel.ensure('info-id', firstAlertId);
+                testSel.ensure('email-id', firstAlertId);
+                testSel.ensure('push-id', firstAlertId);
+            }
+            if (fUsers.length > 0) {
+                const firstUserWithEmail = fUsers.find(u => u.email)?.email || '';
+                const firstUserId = fUsers[0].id;
+                if (firstUserWithEmail) {
+                    testSel.ensure('email-to', firstUserWithEmail);
+                    testSel.ensure('map-to', firstUserWithEmail);
+                }
+                if (firstUserId) {
+                    testSel.ensure('push-user', firstUserId);
+                }
+            }
+
+            setNationalPrediction(predRes.status === 'fulfilled'
+                ? (predRes.value.data?.text || predRes.value.text || 'Sin datos')
+                : 'Error cargando la predicción nacional');
+            markLoaded('tests');
+        } finally { endLoad('tests'); }
     };
 
     const runTest = async (id: string, path: string, params?: Record<string, string>, showImage = false) => {
@@ -749,6 +790,7 @@ export const AdminPage = () => {
         sessionStorage.removeItem(ADMIN_USER_KEY);
         sessionStorage.removeItem(ADMIN_TS_KEY);
         sessionStorage.removeItem(ADMIN_WARNED_KEY);
+        sessionStorage.removeItem(CI_CACHE_KEY);
         setToken(null);
         // Limpia todo el estado de la sesión anterior (evita parpadeos al reentrar)
         loaded.current.clear();
@@ -761,6 +803,14 @@ export const AdminPage = () => {
         setDirtyFields(new Set()); setSavingBlock(null); setPanelError(null);
         setTestResult({}); setWorkerAlerts([]); setWorkerUsers([]); setNationalPrediction('Cargando...');
         setSelUser(null); setGSearch(''); setGOpen(false); setPreviewAlert(null); setPostalModal(null);
+        // Filtros, búsquedas y selects de la pestaña anterior
+        setWForm({ severity: '', area: '', active: 'true', limit: '100' });
+        setLForm({ type: '', from: '', to: '', limit: '100' });
+        setPostalProgress({ done: 0, loading: false });
+        setSearch(''); setAlertQuery(''); setAlertLimit(20);
+        setUserFilter('all'); setUserProv(''); setOpenAlert(null);
+        testSel.reset();
+        setLastRefresh(null);
         setUsername(''); setPassword('');
         setTab('panel');
         if (reason) setLoginError(reason);
@@ -1044,7 +1094,16 @@ export const AdminPage = () => {
             (a.event || '').toLowerCase().includes(q) || (a.area_desc || '').toLowerCase().includes(q),
         ).slice(0, 4).map(a => ({
             id: a.id, label: a.event, sub: a.area_desc || 'España', icon: 'warning',
-            go: () => { goto('alertas'); setOpenAlert(null); setWForm(f => ({ ...f, area: a.area_desc ? a.area_desc.split(';')[0].trim() : '', active: 'true' })); void loadWeather(true, { ...wForm, area: a.area_desc ? a.area_desc.split(';')[0].trim() : '', active: 'true' }); setGOpen(false); setGSearch(''); },
+            // Un solo lanzamiento: antes goto('alertas') + loadWeather(true, …)
+            // disparaban DOS peticiones simultáneas con resultados pisándose
+            go: () => {
+                const form = { ...wForm, area: a.area_desc ? a.area_desc.split(';')[0].trim() : '', active: 'true' };
+                setWForm(f => ({ ...f, area: form.area, active: 'true' }));
+                setTab('alertas');
+                setOpenAlert(null);
+                void loadWeather(true, form);
+                setGOpen(false); setGSearch('');
+            },
         }));
         if (als.length) res.push({ group: 'Alertas', items: als });
 

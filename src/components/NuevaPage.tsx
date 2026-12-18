@@ -9,6 +9,7 @@ import { supabase } from '../lib/supabase';
 import type { WeatherAlert, NationalPrediction } from '../types';
 import { motion, AnimatePresence } from 'framer-motion';
 import { usePushNotifications } from '../hooks/usePushNotifications';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { useModalFocus } from '../hooks/useModalFocus';
@@ -58,8 +59,9 @@ const severityCardClass: Record<string, { bar: string; chip: string; icon: strin
 };
 
 export const NuevaPage = () => {
-  const { user, login, loginWithGoogle, logout, refreshProfile, resetPassword, updatePassword, recoveryMode, clearRecoveryMode } = useAuth();
-  const { status: pushStatus, subscribe: pushSubscribe, unsubscribe: pushUnsubscribe } = usePushNotifications(user?.id ?? null);
+  const { user, login, loginWithGoogle, logout, refreshProfile, resetPassword, updatePassword, recoveryMode, clearRecoveryMode, initializing } = useAuth();
+  const { status: pushStatus, error: pushError, subscribe: pushSubscribe, unsubscribe: pushUnsubscribe } = usePushNotifications(user?.id ?? null);
+  const online = useOnlineStatus();
   const { installState, install: installApp, isIOS } = useInstallPrompt();
   const { dark: darkMode, toggle: toggleDarkMode } = useDarkMode();
 
@@ -236,49 +238,66 @@ export const NuevaPage = () => {
   }, [loadAlerts]);
 
   // When alerts or user postal code change, compute user zone alerts
+  // (con estados de carga/error: antes la query fallaba en silencio)
+  const [zoneOnly, setZoneOnly] = useState(false);
+  const [zoneStatus, setZoneStatus] = useState<'idle' | 'loading' | 'error'>('idle');
   useEffect(() => {
     if (!user?.postalCode || alerts.length === 0) {
       setUserZoneAlerts([]);
+      setZoneStatus('idle');
       return;
     }
+    let cancelled = false;
+    setZoneStatus('loading');
     (async () => {
-      const { data: mappingData } = await supabase
-        .from('postal_code_mapping')
-        .select('aemet_zone_name')
-        .eq('postal_code', user.postalCode);
-      if (!mappingData || mappingData.length === 0) {
-        setUserZoneAlerts([]);
-        return;
+      try {
+        const { data: mappingData, error } = await supabase
+          .from('postal_code_mapping')
+          .select('aemet_zone_name')
+          .eq('postal_code', user.postalCode);
+        if (cancelled) return;
+        if (error) throw error;
+        if (!mappingData || mappingData.length === 0) {
+          setUserZoneAlerts([]);
+          setZoneStatus('idle');
+          return;
+        }
+        const userZones = new Set(mappingData.map((m: { aemet_zone_name: string }) => m.aemet_zone_name.toLowerCase()));
+        setUserZoneAlerts(alerts.filter(a => userZones.has((a.area || '').toLowerCase())));
+        setZoneStatus('idle');
+      } catch (err) {
+        console.error('[Zona] No se pudo cargar la zona del usuario:', err);
+        if (!cancelled) {
+          setUserZoneAlerts([]);
+          setZoneStatus('error');
+        }
       }
-      const userZones = new Set(mappingData.map((m: { aemet_zone_name: string }) => m.aemet_zone_name.toLowerCase()));
-      setUserZoneAlerts(alerts.filter(a => userZones.has((a.area || '').toLowerCase())));
     })();
+    return () => { cancelled = true; };
   }, [alerts, user?.postalCode]);
 
   // Deep-link from push notification: read ?alert=ID or ?tab=alertas
   const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
-    if (!alerts || alerts.length === 0) return;
+    // Sin sesión todavía no hay nada que abrir: se procesará al entrar el usuario
+    if (!user) return;
+    // Hay que esperar a que terminen de cargar las alertas para buscar ?alert=ID.
+    // Antes el efecto salía con alerts vacío y los parámetros nunca se procesaban
+    // (ni se limpiaba la URL) cuando había 0 alertas o la carga había fallado.
+    if (alertsLoading) return;
 
     const alertId = searchParams.get('alert');
     const tab = searchParams.get('tab');
+    if (!alertId && tab !== 'alertas') return;
 
     if (alertId) {
       const found = alerts.find(a => a.id === alertId);
-      if (found) {
-        setSelectedAlert(found);
-        setCurrentTab('alertas');
-      } else {
-        // Alert ID not found in filtered list, just go to alertas tab
-        setCurrentTab('alertas');
-      }
-      // Clean URL params so it doesn't re-trigger on refresh
-      setSearchParams({}, { replace: true });
-    } else if (tab === 'alertas') {
-      setCurrentTab('alertas');
-      setSearchParams({}, { replace: true });
+      setSelectedAlert(found || null);
     }
-  }, [alerts, searchParams, setSearchParams]);
+    setCurrentTab('alertas');
+    // Clean URL params so it doesn't re-trigger on refresh
+    setSearchParams({}, { replace: true });
+  }, [user, alerts, alertsLoading, searchParams, setSearchParams]);
 
   // Fetch National Prediction when info tab is active
   useEffect(() => {
@@ -326,6 +345,10 @@ export const NuevaPage = () => {
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    if (!navigator.onLine) {
+      setAuthError('Sin conexión a internet. Revisa tu conexión e inténtalo de nuevo.');
+      return;
+    }
     setLoading(true);
     try {
       const errMsg = await login(email, password);
@@ -342,6 +365,11 @@ export const NuevaPage = () => {
   const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setForgotError(null);
+    if (!navigator.onLine) {
+      setForgotState('error');
+      setForgotError('Sin conexión a internet. Revisa tu conexión e inténtalo de nuevo.');
+      return;
+    }
     setForgotState('sending');
     try {
       await resetPassword(forgotEmail.trim());
@@ -395,6 +423,10 @@ export const NuevaPage = () => {
     }
     if (!validatePostalCode(regPostalCode)) {
       setAuthError('Introduce un código postal español válido (5 dígitos).');
+      return;
+    }
+    if (!navigator.onLine) {
+      setAuthError('Sin conexión a internet. Revisa tu conexión e inténtalo de nuevo.');
       return;
     }
 
@@ -463,6 +495,10 @@ export const NuevaPage = () => {
   const handleSaveChanges = async () => {
     if (!user?.id) return;
     setSaveStatus(null);
+    if (!navigator.onLine) {
+      setSaveStatus({ ok: false, msg: 'Sin conexión a internet. Tus cambios NO se han guardado.' });
+      return;
+    }
     try {
       await updateUser(user.id, {
         preferredSeverities: prefSeverities,
@@ -483,6 +519,17 @@ export const NuevaPage = () => {
     [alerts, prefSeverities, prefPhenomena],
   );
 
+  // "Tu zona": ahora filtra la lista de verdad (antes era solo un badge).
+  // Sin zona resuelta (CP sin mapear o error de consulta) se desactiva y se
+  // siguen mostrando todas las alertas, como hasta ahora.
+  const hasZone = userZoneAlerts.length > 0;
+  const effectiveZoneOnly = zoneOnly && hasZone;
+  const zoneIds = useMemo(() => new Set(userZoneAlerts.map(a => a.id)), [userZoneAlerts]);
+  const visibleAlerts = useMemo(
+    () => (effectiveZoneOnly ? filteredAlerts.filter(a => zoneIds.has(a.id)) : filteredAlerts),
+    [filteredAlerts, effectiveZoneOnly, zoneIds],
+  );
+
   // Badge de la nav inferior: nº de alertas activas (ya con filtros) y color según severidad máxima
   const activeAlertCount = filteredAlerts.length;
   const topSeverity =
@@ -499,7 +546,7 @@ export const NuevaPage = () => {
   // Agrupación por zona (primer tramo de `area`), ordenada por severidad máxima
   const groupedAlerts = useMemo(() => {
     const groups = new Map<string, WeatherAlert[]>();
-    filteredAlerts.forEach((a) => {
+    visibleAlerts.forEach((a) => {
       const key = (a.area || 'Sin zona').split(/[;,/]/)[0].trim() || 'Sin zona';
       const list = groups.get(key);
       if (list) list.push(a);
@@ -510,7 +557,7 @@ export const NuevaPage = () => {
     return [...groups.entries()].sort(
       (a, b) => maxRank(b[1]) - maxRank(a[1]) || a[0].localeCompare(b[0], 'es')
     );
-  }, [filteredAlerts]);
+  }, [visibleAlerts]);
 
   // Filas planas (cabecera de zona + tarjeta) con índice global para el stagger
   type AlertRow =
@@ -635,6 +682,17 @@ export const NuevaPage = () => {
         <div style={{ display: 'none' }}></div>
       )}
 
+      {/* Aviso global de sin conexión (login, registro, ajustes, push…) */}
+      {!online && (
+        <div
+          role="status"
+          className="w-full flex items-center justify-center gap-2 bg-[var(--sev-orange)] text-white text-xs font-extrabold px-4 py-2 text-center"
+        >
+          <span className="material-symbols-outlined" style={{ fontSize: 16 }}>wifi_off</span>
+          Sin conexión a internet · los datos pueden no estar actualizados
+        </div>
+      )}
+
       <AnimatePresence mode="wait">
         {recoveryMode ? (
           /* ======================================================== */
@@ -717,6 +775,23 @@ export const NuevaPage = () => {
                 </form>
               </section>
             </main>
+          </motion.div>
+        ) : initializing ? (
+          /* ─────────── SESIÓN RESTAURÁNDOSE (sin parpadeo del login) ─────────── */
+          <motion.div
+            key="auth-loading"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex-grow flex flex-col items-center justify-center gap-4 bg-canvas p-5"
+            role="status"
+            aria-live="polite"
+            aria-label="Cargando tu sesión"
+          >
+            <img alt="" width={64} height={64} className="w-16 h-16 rounded-xl object-contain opacity-80" src="/logo.webp" />
+            <span className="w-6 h-6 border-2 border-line border-t-brand rounded-full animate-spin" />
+            <p className="text-xs font-bold text-ink-500">Cargando tu sesión…</p>
           </motion.div>
         ) : !user ? (
           authState === 'login' ? (
@@ -1402,19 +1477,49 @@ export const NuevaPage = () => {
                                 'Cargando alertas…'
                               ) : (
                                 <>
-                                  <AnimatedCount value={filteredAlerts.length} />
-                                  {' '}{filteredAlerts.length === 1 ? 'aviso' : 'avisos'} en curso
+                                  <AnimatedCount value={visibleAlerts.length} />
+                                  {' '}{visibleAlerts.length === 1 ? 'aviso' : 'avisos'} en curso
+                                  {effectiveZoneOnly && ' · tu zona'}
                                 </>
                               )}
                             </p>
                           </div>
+                          <button
+                            type="button"
+                            onClick={() => setZoneOnly(v => !v)}
+                            disabled={!hasZone || zoneStatus === 'loading'}
+                            aria-pressed={effectiveZoneOnly}
+                            title={
+                              zoneStatus === 'error'
+                                ? 'No se pudo cargar tu zona: se muestran todas las alertas'
+                                : hasZone
+                                  ? 'Filtrar la lista por tu código postal'
+                                  : 'Sin zona asociada a tu código postal'
+                            }
+                            className={`flex-shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-wide border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:opacity-50 disabled:cursor-not-allowed ${
+                              effectiveZoneOnly
+                                ? 'bg-[#d7e2ff] border-[#d7e2ff] text-[#003f87]'
+                                : 'bg-surface border-line/40 text-ink-700 hover:border-brand/40'
+                            }`}
+                          >
+                            <span className="material-symbols-outlined" style={{ fontSize: 14 }}>
+                              {zoneStatus === 'loading' ? 'hourglass_empty' : 'location_on'}
+                            </span>
+                            {zoneStatus === 'loading' ? 'Cargando…' : 'Mi zona'}
+                          </button>
                         </div>
+                        {zoneStatus === 'error' && (
+                          <p role="status" className="text-[11px] font-semibold text-[var(--danger-ink)] flex items-center gap-1">
+                            <span className="material-symbols-outlined text-sm">error</span>
+                            No se pudo cargar tu zona (CP {user?.postalCode || '—'}): se muestran todas las alertas.
+                          </p>
+                        )}
                         <p className="sr-only" role="status" aria-live="polite">
                           {alertsLoading
                             ? 'Cargando alertas'
                             : alertsError && alerts.length === 0
                               ? 'No se pudieron cargar las alertas'
-                              : `${filteredAlerts.length} alertas activas`}
+                              : `${visibleAlerts.length} alertas activas`}
                         </p>
 
                         <div className="flex flex-col gap-3 overflow-y-auto max-h-[350px] md:max-h-[450px] lg:max-h-[600px] pr-1.5 custom-scrollbar">
@@ -1444,15 +1549,24 @@ export const NuevaPage = () => {
                                 {refreshing ? 'Reintentando…' : 'Reintentar'}
                               </button>
                             </div>
-                          ) : filteredAlerts.length === 0 ? (
-                            <EmptyState
-                              icon="check_circle"
-                              tone="success"
-                              title="Sin alertas activas"
-                              description="No hay avisos meteorológicos vigentes ahora mismo. Te avisaremos en cuanto AEMET publique uno nuevo."
-                              primaryAction={{ label: 'Actualizar alertas', onClick: () => void handleRefreshAlerts() }}
-                              secondaryAction={{ label: 'Ir a Ajustes', onClick: () => setCurrentTab('settings') }}
-                            />
+                          ) : visibleAlerts.length === 0 ? (
+                            effectiveZoneOnly ? (
+                              <EmptyState
+                                icon="location_on"
+                                title="Sin alertas en tu zona"
+                                description={`No hay avisos vigentes para tu código postal (${user?.postalCode || '—'}) ahora mismo. Puedes ver el resto de alertas del país.`}
+                                primaryAction={{ label: 'Ver todas las alertas', onClick: () => setZoneOnly(false) }}
+                              />
+                            ) : (
+                              <EmptyState
+                                icon="check_circle"
+                                tone="success"
+                                title="Sin alertas activas"
+                                description="No hay avisos meteorológicos vigentes ahora mismo. Te avisaremos en cuanto AEMET publique uno nuevo."
+                                primaryAction={{ label: 'Actualizar alertas', onClick: () => void handleRefreshAlerts() }}
+                                secondaryAction={{ label: 'Ir a Ajustes', onClick: () => setCurrentTab('settings') }}
+                              />
+                            )
                           ) : (
                             <AnimatePresence mode="popLayout">
                             {alertRows.map((row) => {
@@ -2148,16 +2262,16 @@ export const NuevaPage = () => {
                           <div>
                             <h3 className="font-bold text-base text-ink">Selecciona una alerta para ver sus detalles</h3>
                             <p className="text-xs text-ink-500 mt-1">
-                              {filteredAlerts.length > 0
+                              {visibleAlerts.length > 0
                                 ? 'Pulsa cualquiera de las alertas activas listadas abajo, o bien cualquier alerta en el mapa.'
                                 : 'Puedes pulsar sobre cualquier alerta en el mapa o en la lista de avisos del mapa para ver sus detalles específicos.'}
                             </p>
                           </div>
-                          {filteredAlerts.length > 0 && (
+                          {visibleAlerts.length > 0 && (
                             <div className="max-w-md mx-auto space-y-3">
-                              <p className="text-[11px] font-bold uppercase text-ink-500 tracking-wider text-left border-b pb-1.5">Alertas activas ({filteredAlerts.length})</p>
+                              <p className="text-[11px] font-bold uppercase text-ink-500 tracking-wider text-left border-b pb-1.5">Alertas activas ({visibleAlerts.length})</p>
                               <div className="flex flex-col gap-2 max-h-[280px] overflow-y-auto pr-1">
-                                {filteredAlerts.map((a) => (
+                                {visibleAlerts.map((a) => (
                                   <button
                                     key={a.id}
                                     onClick={() => setSelectedAlert(a)}
@@ -2303,6 +2417,15 @@ export const NuevaPage = () => {
                                 {pushStatus === 'unsupported' && <span className="ml-1 text-[var(--danger)] font-semibold">Tu navegador no soporta notificaciones push.</span>}
                                 {pushStatus === 'denied' && <span className="ml-1 text-[var(--danger)] font-semibold">Has bloqueado los permisos. Actívalos en los ajustes del navegador.</span>}
                               </p>
+                              {pushError && (
+                                <p
+                                  role="alert"
+                                  className="text-xs font-semibold text-[var(--danger-ink)] bg-[var(--danger-tint)] border border-[rgb(var(--sev-red-rgb)/0.25)] rounded-lg px-3 py-2 flex items-start gap-1.5"
+                                >
+                                  <span className="material-symbols-outlined text-sm mt-0.5">error</span>
+                                  {pushError}
+                                </p>
+                              )}
                               <div className={`flex items-center justify-between p-4 rounded-lg border ${
                                 pushStatus === 'subscribed'
                                   ? 'bg-brand-100/40 border-brand/20'

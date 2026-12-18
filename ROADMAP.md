@@ -9,7 +9,7 @@
 ## Versión actual
 
 - **Versión**: 3.0.6 (`package.json`)
-- **Último foco**: enrutado a react-router, estado del CI en el admin, cobertura de tests (97), consolidación de docs y revisión completa del user flow (24 hallazgos catalogados abajo).
+- **Último foco**: enrutado a react-router, estado del CI en el admin, cobertura de tests (107), consolidación de docs y revisión completa del user flow (24 hallazgos: **críticos ✅ y altos ✅ resueltos**; quedan los Medios).
 
 ---
 
@@ -27,15 +27,15 @@
 
 ## Revisión del user flow — Altos
 
-- ⬜ **Estado de carga de sesión**: `AuthContext` arranca con `user=null` sin flag → parpadeo de la pantalla de login en cada carga.
-- ⬜ **Deep-links de push con 0 alertas**: el efecto sale temprano (`NuevaPage.tsx:227`) → `?alert=`/`?tab=` nunca se procesan ni se limpia la URL.
-- ⬜ **"Tu zona" solo es un badge**: no filtra la lista (muestra todas las alertas nacionales); la query a `postal_code_mapping` no maneja error/loading (`NuevaPage.tsx:211-223`).
-- ⬜ **Offline global**: sin `navigator.onLine` ni listeners; registro/login/guardar ajustes/push sin manejo de red (solo hay banner de datos cacheados).
-- ⬜ **Push**: errores de suscripción silenciosos (`usePushNotifications.ts:92-95`) y **no se re-liga al cambiar de cuenta** (la suscripción queda asociada al usuario anterior en el Worker).
-- ⬜ **Admin: test fallido pierde el detalle** — `AdminPage.tsx:246` lanza "Error en la API" descartando `data.text` del Worker; el análisis de las 14 TestCards es inalcanzable.
-- ⬜ **Admin: peticiones duplicadas** — auto-refresh sin guardia "en curso" descarga las 38 páginas de CP otra vez (`AdminPage.tsx:450`); buscador global lanza `loadWeather` dos veces (`AdminPage.tsx:1041`).
-- ⬜ **Admin: `logout()` incompleto** — deja `meteoalerta-ci-status`, `testSel` y filtros (`wForm`, `lForm`, `postalProgress`…) de la sesión anterior.
-- ⬜ **Admin: refrescos solapados y datos caducos** — `refresh()` no comprueba si la anterior carga sigue corriendo; `loaded` nunca caduca al re-entrar en una pestaña.
+- ✅ **Estado de carga de sesión**: `AuthContext` expone `initializing` (espera a `getSession` + carga del perfil) y `NuevaPage` muestra un splash mientras dura → sin parpadeo de la pantalla de login en cada carga.
+- ✅ **Deep-links de push con 0 alertas**: el efecto espera a la sesión y a `!alertsLoading`, procesa `?alert=`/`?tab=` aunque la lista esté vacía o la carga haya fallado, y limpia la URL.
+- ✅ **"Tu zona" filtra de verdad**: nuevo botón **"Mi zona"** en la cabecera de la lista que filtra por el CP del usuario (con estado vacío propio "Sin alertas en tu zona" y opción de ver todas); la query a `postal_code_mapping` maneja ahora carga y error (aviso + filtro desactivado).
+- ✅ **Offline global**: hook `src/hooks/useOnlineStatus.ts` con banner "Sin conexión a internet" y guardas en login, registro, recuperación de contraseña, guardar ajustes y push.
+- ✅ **Push**: `usePushNotifications` expone `error` visible en Ajustes (antes solo `console.error`), comprueba `navigator.onLine` y **re-liga la suscripción existente al usuario actual** al cambiar de cuenta (clave `meteoalerta-push-linked-user` en localStorage).
+- ✅ **Admin: test fallido conserva el detalle**: `invoke()` incluye `data.text` del Worker (máx. 2000 car.) en vez del genérico "Error en la API" → el análisis de las 14 TestCards es alcanzable.
+- ✅ **Admin: peticiones duplicadas**: guardas `inFlight` en los 8 loaders; el buscador global lanza una sola `loadWeather` (antes `goto` + carga explícita = 2 peticiones); el mapa ya no re-descarga las 38 páginas de CP si están en memoria.
+- ✅ **Admin: `logout()` incompleto**: limpia además `meteoalerta-ci-status` (`CI_CACHE_KEY` exportada), `testSel` (nuevo `reset()`), filtros (`wForm`, `lForm`, `postalProgress`), búsquedas, paginación y `lastRefresh`.
+- ✅ **Admin: refrescos solapados y datos caducos**: `loaded` pasó de `Set` a `Map` con TTL (5 min; CP 10 min) → al re-entrar en una pestaña caducada se recarga; el auto-refresco se salta si hay una carga en curso.
 
 ## Revisión del user flow — Medios
 

@@ -4,8 +4,23 @@ const WORKER_BASE_URL = 'https://aemet-supabase-service.alertasmeteo.workers.dev
 
 export type PushStatus = 'unsupported' | 'denied' | 'subscribed' | 'unsubscribed' | 'loading';
 
+/** localStorage: usuario al que está asociada la suscripción push de este navegador. */
+const LINKED_USER_KEY = 'meteoalerta-push-linked-user';
+
+const readLinkedUser = (): string | null => {
+    try { return localStorage.getItem(LINKED_USER_KEY); } catch { return null; }
+};
+const writeLinkedUser = (userId: string | null) => {
+    try {
+        if (userId) localStorage.setItem(LINKED_USER_KEY, userId);
+        else localStorage.removeItem(LINKED_USER_KEY);
+    } catch { /* localStorage bloqueado (modo privado): no impide operar */ }
+};
+
 interface UsePushNotificationsReturn {
     status: PushStatus;
+    /** Mensaje legible del último fallo al activar/desactivar push (null si no hay). */
+    error: string | null;
     subscribe: () => Promise<void>;
     unsubscribe: () => Promise<void>;
 }
@@ -19,6 +34,7 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 
 export function usePushNotifications(userId: string | null): UsePushNotificationsReturn {
     const [status, setStatus] = useState<PushStatus>('loading');
+    const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
@@ -44,13 +60,58 @@ export function usePushNotifications(userId: string | null): UsePushNotification
         });
     }, []);
 
+    // Re-ligar la suscripción existente al usuario actual: si la cuenta cambia
+    // (logout + login de otro usuario) la suscripción quedaba asociada en el
+    // Worker al usuario anterior y las alertas se enviarían al equivocado.
+    useEffect(() => {
+        if (!userId) return undefined;
+        let cancelled = false;
+        (async () => {
+            try {
+                if (readLinkedUser() === userId) return; // ya vinculada a esta cuenta
+                const reg = await navigator.serviceWorker.ready;
+                const subscription = await reg.pushManager.getSubscription();
+                if (!subscription || cancelled) return;
+                const keys = subscription.toJSON().keys;
+                const res = await fetch(`${WORKER_BASE_URL}/api/push-subscribe`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        endpoint: subscription.endpoint,
+                        p256dh: keys?.p256dh,
+                        auth: keys?.auth,
+                        user_id: userId,
+                    }),
+                });
+                if (!res.ok) throw new Error('No se pudo reasociar la suscripción en el servidor');
+                if (!cancelled) {
+                    writeLinkedUser(userId);
+                    setStatus('subscribed');
+                    console.log('[Push] Suscripción reasociada a la cuenta actual.');
+                }
+            } catch (e) {
+                // Sin red o Worker caído: se reintentará en el próximo arranque
+                console.warn('[Push] No se pudo reasociar la suscripción:', e instanceof Error ? e.message : e);
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [userId]);
+
     const subscribe = useCallback(async () => {
         if (!userId) {
             console.warn('[Push] No user id, cannot subscribe.');
+            setError('Inicia sesión para activar las notificaciones push.');
             return;
         }
         try {
             setStatus('loading');
+            setError(null);
+
+            if (!navigator.onLine) {
+                setError('Sin conexión a internet: no se pueden activar las notificaciones push.');
+                setStatus('unsubscribed');
+                return;
+            }
 
             // Request notification permission
             const permission = await Notification.requestPermission();
@@ -87,10 +148,16 @@ export function usePushNotifications(userId: string | null): UsePushNotification
 
             if (!saveRes.ok) throw new Error('No se pudo guardar la suscripción en el servidor');
 
+            writeLinkedUser(userId);
             setStatus('subscribed');
+            setError(null);
             console.log('[Push] Successfully subscribed to push notifications.');
         } catch (e) {
-            console.error('[Push] Error subscribing:', e instanceof Error ? e.message : e);
+            const msg = e instanceof Error && e.message ? e.message : 'Error desconocido';
+            console.error('[Push] Error subscribing:', msg);
+            // Antes el fallo era solo un console.error → el usuario veía el
+            // interruptor en "desactivadas" sin saber qué había fallado.
+            setError(`No se pudieron activar las notificaciones: ${msg}`);
             setStatus('unsubscribed');
         }
     }, [userId]);
@@ -98,6 +165,14 @@ export function usePushNotifications(userId: string | null): UsePushNotification
     const unsubscribe = useCallback(async () => {
         try {
             setStatus('loading');
+            setError(null);
+
+            if (!navigator.onLine) {
+                setError('Sin conexión a internet: no se pueden desactivar las notificaciones push.');
+                setStatus('subscribed');
+                return;
+            }
+
             const reg = await navigator.serviceWorker.ready;
             const subscription = await reg.pushManager.getSubscription();
 
@@ -112,13 +187,17 @@ export function usePushNotifications(userId: string | null): UsePushNotification
                 await subscription.unsubscribe();
             }
 
+            writeLinkedUser(null);
             setStatus('unsubscribed');
+            setError(null);
             console.log('[Push] Successfully unsubscribed from push notifications.');
         } catch (e) {
-            console.error('[Push] Error unsubscribing:', e instanceof Error ? e.message : e);
+            const msg = e instanceof Error && e.message ? e.message : 'Error desconocido';
+            console.error('[Push] Error unsubscribing:', msg);
+            setError(`No se pudieron desactivar las notificaciones: ${msg}`);
             setStatus('unsubscribed');
         }
     }, []);
 
-    return { status, subscribe, unsubscribe };
+    return { status, error, subscribe, unsubscribe };
 }

@@ -15,6 +15,11 @@ interface AuthContextType {
     /** true cuando Supabase notifica un enlace de recuperación de contraseña (PASSWORD_RECOVERY). */
     recoveryMode: boolean;
     clearRecoveryMode: () => void;
+    /**
+     * true mientras se restaura la sesión inicial (getSession + carga del perfil).
+     * Evita el parpadeo de la pantalla de login en cada arranque de la app.
+     */
+    initializing: boolean;
     isAuthenticated: boolean;
 }
 
@@ -23,6 +28,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const [user, setUser] = useState<UserData | null>(null);
     const [recoveryMode, setRecoveryMode] = useState(false);
+    // Sesión en restauración: la app muestra un splash en vez del login (sin parpadeo)
+    const [initializing, setInitializing] = useState(true);
 
     const fetchProfile = async (uid: string, email: string, userMetadata?: Record<string, unknown>) => {
         console.log("Fetching profile for", uid);
@@ -93,10 +100,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
 
     useEffect(() => {
+        let active = true;
+        // Solo se da por terminada la restauración cuando ya sabemos si hay
+        // usuario (y su perfil está cargado) o si no hay sesión alguna.
+        const finishInit = () => { if (active) setInitializing(false); };
+        const loadAndFinish = (uid: string, email: string, metadata?: Record<string, unknown>) => {
+            fetchProfile(uid, email, metadata)
+                .catch(err => console.error('Error cargando el perfil:', err))
+                .finally(finishInit);
+        };
+
         // 1. Check active session
         supabase.auth.getSession().then(({ data: { session } }) => {
+            if (!active) return;
             if (session?.user) {
-                fetchProfile(session.user.id, session.user.email!, session.user.user_metadata);
+                loadAndFinish(session.user.id, session.user.email!, session.user.user_metadata);
+            } else {
+                finishInit();
             }
         });
 
@@ -107,13 +127,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 setRecoveryMode(true);
             }
             if (session?.user) {
-                fetchProfile(session.user.id, session.user.email!, session.user.user_metadata);
+                loadAndFinish(session.user.id, session.user.email!, session.user.user_metadata);
             } else {
                 setUser(null);
+                finishInit();
             }
         });
 
-        return () => subscription.unsubscribe();
+        return () => { active = false; subscription.unsubscribe(); };
     }, []);
 
     const login = async (email: string, password: string): Promise<string | null> => {
@@ -187,7 +208,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
 
     return (
-        <AuthContext.Provider value={{ user, login, loginWithGoogle, logout, refreshProfile, resetPassword, updatePassword, recoveryMode, clearRecoveryMode, isAuthenticated: !!user }}>
+        <AuthContext.Provider value={{ user, login, loginWithGoogle, logout, refreshProfile, resetPassword, updatePassword, recoveryMode, clearRecoveryMode, initializing, isAuthenticated: !!user }}>
             {children}
         </AuthContext.Provider>
     );
