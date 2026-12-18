@@ -9,7 +9,7 @@
 ## Versión actual
 
 - **Versión**: 3.0.6 (`package.json`)
-- **Último foco**: enrutado a react-router, estado del CI en el admin, cobertura de tests (107), consolidación de docs, revisión completa del user flow (26 hallazgos: **críticos ✅, altos ✅ y medios ✅ resueltos** — con 1 aplazado: i18n) y manual de admin integrado en el panel.
+- **Último foco**: enrutado a react-router, estado del CI en el admin, cobertura de tests (116), consolidación de docs, revisión completa del user flow (26 hallazgos: **críticos ✅, altos ✅ y medios ✅ resueltos** — con 1 aplazado: i18n), manual de admin integrado en el panel e inventario de zonas AEMET sin CP.
 
 ---
 
@@ -56,17 +56,17 @@
 
 ## Próximos pasos (corto plazo)
 
-- ⬜ **Revisar alertas sin ningún CP que las reciba / zonas AEMET sin CP** *(prioridad — empezar pronto)*: hoy la tarjeta "Cobertura de alertas" de la pestaña Códigos (`AdminPage.tsx` → `coverage`) solo lista hasta **8 alertas activas** sin cobertura, y no muestra las **zonas AEMET que no tienen ningún código postal asociado** cuando no hay alerta vigente (el problema es proactivo, no puntual). Plan:
-  1. **Inventario de brechas**: comparar el catálogo de zonas AEMET (histórico de `area_desc` de las alertas, o endpoint nuevo en el Worker si hace falta) con `postal_code_mapping` → lista de zonas con **0 CP**.
-  2. **Vista revisable**: tabla con búsqueda y paginación de esas zonas + sus alertas activas/históricas (severidad, vigencia), sin el límite de 8 actual.
-  3. **Cierre del hueco desde la vista**: alta de CP/zona con el `postalModal` existente (ya hay botón "Mapear CP") y un aviso en el admin (toast o badge) cuando aparezca una zona nueva sin CP.
-  - Reutilizar `normalizeZone`/`alertZoneKeys` (`src/components/admin/helpers.ts:173`) y el helper `orphanZones` (`helpers.ts:193`, con tests) que hoy no se usa en ninguna pantalla.
+- ✅ **Revisar alertas sin ningún CP que las reciba / zonas AEMET sin CP** *(prioridad)*: nueva tarjeta **"Zonas AEMET sin ningún CP"** en la pestaña Códigos Postales:
+  1. **Inventario de brechas**: helper puro `gapZones` (con tests) cruza el catálogo de zonas de AEMET —alertas **activas y archivadas** (hasta 500 de cada tipo, sin endpoint nuevo del Worker)— con `postal_code_mapping` → zonas con **0 CP**, con nombre original, nº de alertas activas, severidad, vigencia y última actividad (reutiliza `normalizeZone`; cada zona cuenta una vez por alerta).
+  2. **Vista revisable**: la lista de 8 alertas sin cobertura sigue como resumen y la nueva tabla añade **búsqueda, paginación (25/pág) y orden** por zona, activas, vigencia y última actividad, sin ese límite; chips de resumen (sin CP / con alertas activas / alertas analizadas) y botón **Reanalizar**.
+  3. **Cierre del hueco desde la vista**: por fila, **"Mapear CP"** (abre el `postalModal` con la zona precargada) y **"Ver alertas"** (salta a Alertas con el filtro de zona); y un **aviso toast ámbar** cuando aparece una zona nueva sin CP (snapshot en `localStorage`; la primera vez se siembra sin avisar). El Panel refresca el inventario con su auto-refresh, así que el aviso salta aunque el admin esté en otra pestaña.
+  - Bonus: se aprovecha `orphanZones` (antes sin uso en pantallas) como aviso informativo de zonas de la base que AEMET no menciona.
 
 - ✅ Revisar y **limpiar los archivos `*_FIX.md`** → consolidados en [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 - ✅ **README en español** (o bilingüe) + enlaces a toda la documentación nueva. (ver commit `11349fa`)
 - ✅ Revisar la **política RLS abierta** (`Allow all auth users to read all profiles`) — eliminada del esquema; el admin usa `admin-api` con Service Role. *(migración: `drop policy if exists ...` en Supabase)*
 - ✅ Añadir **CI en GitHub Actions** (lint + test + build en cada PR). Activo en `.github/workflows/ci.yml`.
-- ✅ Completar **cobertura de tests** (componentes y hooks principales): 15 archivos / 107 tests.
+- ✅ Completar **cobertura de tests** (componentes y hooks principales): 15 archivos / 116 tests.
 - ✅ **Arreglar el enrutado** → migrado a `react-router-dom` (rutas declarativas, 404, `<Link>`, `useSearchParams`).
 
 ## Medio plazo

@@ -87,7 +87,7 @@ La cabecera (fijo arriba) contiene:
 - **Escape** cierra cualquier modal, cajón o diálogo; el foco queda atrapado dentro.
 - **Auditoría**: las acciones significativas (borrados, guardar CP, importar CSV, borrar
   registro…) quedan registradas en *Configuración → Actividad del panel* (últimas 100).
-- **Toasts**: avisos de éxito/error arriba a la derecha, se solan solos a los ~4 s.
+- **Toasts**: avisos de éxito, error y aviso (ámbar) arriba a la derecha; se ocultan solos a los ~4 s.
 
 ---
 
@@ -196,6 +196,27 @@ Mantiene el mapeo **CP → zona AEMET** (qué usuarios reciben cada alerta).
 - Avisos de **CP con formato inválido** y **CP duplicados** (primeros 12).
 - Si la base está incompletada por fallos de descarga: banner *"{n} de 38 páginas fallaron"*
   + **Reintentar**.
+
+**Tarjeta "Zonas AEMET sin ningún CP"** (inventario proactivo)
+
+El problema existe **aunque no haya alerta vigente**: cruza las alertas **activas y archivadas**
+de AEMET (hasta 500 de cada tipo) con la base de CP para listar las zonas que AEMET menciona
+pero que **no tienen ningún código postal asignado**.
+
+- Chips: **Zonas sin CP**, **Con alertas activas**, **Alertas analizadas**.
+- Aviso informativo (ámbar): **"Zonas en la base que AEMET no menciona"** — zonas huérfanas
+  que pueden seguir siendo válidas; revísalas de vez en cuando.
+- **Tabla** (búsqueda, orden y paginación de 25): zona (con *"0 códigos postales"*), nº de
+  **alertas activas** con chip de severidad, **alerta activa** (evento + *Expira {fecha}*, con
+  ⚡ si caduca en <3 h) y **última actividad** (fecha de la última vez que AEMET la mencionó).
+- Acciones por fila: **"Ver alertas"** (salta a la pestaña Alertas filtrando por esa zona) y
+  **"Mapear CP"** (abre el formulario de CP con la zona precargada → completa CP y provincia).
+- Botón **"Reanalizar"** (arriba) vuelve a descargar el catálogo; si falla aparece un aviso en
+  rojo con **Reintentar**.
+- **Aviso automático de zonas nuevas**: cuando aparece una zona sin CP que no estaba en la
+  última revisión salta un toast ámbar *"n zona(s) AEMET nueva(s) sin CP…"*, aunque estés en
+  otra pestaña (el Panel refresca el inventario con su auto-refresh). La primera revisión no
+  avisa: solo deja constancia.
 
 **Tabla "Mapeo Código Postal → Zona AEMET"**
 
@@ -354,6 +375,25 @@ Otras variantes en la misma sección: **"Mapa por Email"** y **"Informe Diario"*
 3. Si envía algo real (Telegram, previsión) aparece confirmación antes.
 4. El resultado sale inline (✓/✗) bajo el botón; para más detalle, la pestaña **Tests**.
 
+### 11.6 Cómo revisar y cerrar zonas AEMET sin CP
+
+1. Pestaña **Códigos Postales** → tarjeta **"Zonas AEMET sin ningún CP"** (se analiza sola al
+   entrar; el inventario cubre alertas activas **y** archivadas).
+2. Mira los chips: **Zonas sin CP** (total), **Con alertas activas** (lo urgente) y
+   **Alertas analizadas**.
+3. Ordena por **Activas** y revisa primero las que llevan chip de severidad: son zonas con
+   alertas vigentes que **nadie está recibiendo**.
+4. Por fila:
+   - **"Ver alertas"** → comprueba qué está pasando en esa zona (filtra la pestaña Alertas).
+   - **"Mapear CP"** → rellena **Código postal**, **Zona AEMET** (ya precargada) y
+     **Provincia** → **Guardar**. Repite con todos los CP de esa zona o provincia.
+5. Al terminar, pulsa **"Reanalizar"**: la zona cerrada debe desaparecer de la lista.
+6. El toast ámbar *"n zona(s) AEMET nueva(s) sin CP…"* te avisa en cualquier pestaña cuando
+   AEMET empiece a mencionar una zona que todavía no tiene CP (la primera revisión solo deja
+   constancia, sin avisar).
+7. El aviso informativo *"Zonas en la base que AEMET no menciona"* señala posibles zonas
+   obsoletas en la base: no bloquean alertas, pero conviene revisarlas de vez en cuando.
+
 ---
 
 ## 12. Solución de problemas
@@ -367,6 +407,7 @@ Otras variantes en la misma sección: **"Mapa por Email"** y **"Informe Diario"*
 | Errores *"non-2xx status code"* | Resumen genérico de Supabase | El panel muestra ahora el motivo real del body; si llega genérico, revisar logs |
 | Banner rojo de error en Alertas/Notificaciones/Mapa/Config/Tests | Fallo de red o Worker/Function caído | Botón **Reintentar** del propio banner |
 | *"n de 38 páginas fallaron"* en Códigos Postales | Descarga parcial de la base de CP | **Reintentar** del banner (base de 10 min de caché) |
+| Toast ámbar *"n zona(s) AEMET nueva(s) sin CP"* | AEMET ha empezado a emitir alertas en una zona sin CP mapeado | Códigos Postales → tarjeta "Zonas AEMET sin ningún CP" → **Mapear CP** |
 | CI: *"Límite de peticiones de GitHub alcanzado (60/h)"* | Muchas consultas sin token | Esperar unos minutos o pulsar **Actualizar** |
 | *"Sin ejecuciones"* en el CI | El workflow aún no corrió en GitHub | Comprobar `.github/workflows/ci.yml` y la rama |
 | Pestaña Tests con selects *"No hay datos disponibles"* + banner | No hay alertas/usuarios o la BD no responde | **Reintentar**; si no hay datos, ejecuta primero el **Cron** |

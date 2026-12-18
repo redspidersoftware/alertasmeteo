@@ -8,6 +8,8 @@ import {
     extractFnError,
     fmtD,
     fmtDT,
+    gapZones,
+    newGapKeys,
     normalizeZone,
     orphanZones,
     parseAudit,
@@ -16,6 +18,7 @@ import {
     parseV,
     rel,
     sev,
+    sevRank,
     weekStart,
 } from './helpers';
 import { AEMET_SEV_FALLBACK } from '../../theme/admin';
@@ -304,5 +307,91 @@ describe('extractFnError', () => {
     it('con error sin mensaje ni response da el genérico', async () => {
         const out = await extractFnError(undefined, null);
         expect(out.message).toBe('Error de conexión con el servidor.');
+    });
+});
+
+describe('gapZones (zonas AEMET sin CP)', () => {
+    const P = (zone: string, cp = '17001') =>
+        ({ postal_code: cp, aemet_zone_name: zone, province: 'Girona' }) as PostalMapping;
+    const A = (over: Partial<WeatherAlert>): WeatherAlert =>
+        ({ id: 'a', event: 'Aviso', severity: 'Moderate', area_desc: 'España', ...over }) as WeatherAlert;
+
+    it('detecta las zonas sin CP aunque el nombre difiera en acentos o puntuación', () => {
+        const gaps = gapZones(
+            [P('Girona')],
+            [A({ id: '1', event: 'Lluvia fuerte', severity: 'Extreme', area_desc: 'España;Costa - Ampurdán;Girona', created_at: '2026-12-01T10:00:00Z', expires: '2026-12-02T10:00:00Z' })],
+            [],
+        );
+        // "Girona" tiene CP y "España" se ignora → solo la brecha, con el nombre original
+        expect(gaps).toHaveLength(1);
+        expect(gaps[0].zone).toBe('Costa - Ampurdán');
+        expect(gaps[0].key).toBe('costa ampurdan');
+        expect(gaps[0].active).toBe(1);
+        expect(gaps[0].severity).toBe('Extreme');
+        expect(gaps[0].event).toBe('Lluvia fuerte');
+        expect(gaps[0].lastSeen).toBe('2026-12-01T10:00:00Z');
+    });
+
+    it('las zonas solo archivadas no cuentan como activas y usan la fecha más reciente', () => {
+        const gaps = gapZones([], [], [
+            A({ id: '1', event: 'Viento', severity: 'Severe', area_desc: 'Levante', created_at: '2026-11-01T00:00:00Z' }),
+            A({ id: '2', event: 'Nieve', severity: 'Minor', area_desc: 'Levante', created_at: '2026-11-20T00:00:00Z' }),
+        ]);
+        expect(gaps).toHaveLength(1);
+        expect(gaps[0].active).toBe(0);
+        expect(gaps[0].severity).toBe('');
+        expect(gaps[0].lastSeen).toBe('2026-11-20T00:00:00Z');
+    });
+
+    it('ordena: primero con alertas activas, luego por severidad y recencia', () => {
+        const gaps = gapZones(
+            [],
+            [
+                A({ id: '1', event: 'Leve', severity: 'Minor', area_desc: 'Zona B', created_at: '2026-12-02T00:00:00Z' }),
+                A({ id: '2', event: 'Extrema', severity: 'Extreme', area_desc: 'Zona A', created_at: '2026-12-01T00:00:00Z' }),
+            ],
+            [A({ id: '3', event: 'Archivada', severity: 'Severe', area_desc: 'Zona C', created_at: '2026-12-03T00:00:00Z' })],
+        );
+        expect(gaps.map(g => g.zone)).toEqual(['Zona A', 'Zona B', 'Zona C']);
+    });
+
+    it('cuenta cada zona una vez por alerta aunque aparezca repetida', () => {
+        const gaps = gapZones([], [
+            A({ id: '1', area_desc: 'Levante' }),
+            A({ id: '2', area_desc: 'Levante;Levante', severity: 'Severe' }),
+        ], []);
+        expect(gaps).toHaveLength(1);
+        expect(gaps[0].active).toBe(2);
+        // La más severa manda para el chip
+        expect(gaps[0].severity).toBe('Severe');
+    });
+
+    it('devuelve vacío si todas las zonas del catálogo tienen CP', () => {
+        expect(gapZones([P('Girona')], [A({ area_desc: 'Girona' })], [])).toEqual([]);
+    });
+});
+
+describe('sevRank', () => {
+    it('acepta claves AEMET y de la app, y 0 para desconocidas', () => {
+        expect(sevRank('Extreme')).toBe(4);
+        expect(sevRank('red')).toBe(4);
+        expect(sevRank('Severe')).toBe(3);
+        expect(sevRank('orange')).toBe(3);
+        expect(sevRank('')).toBe(0);
+        expect(sevRank('inventada')).toBe(0);
+    });
+});
+
+describe('newGapKeys (snapshot de avisos)', () => {
+    it('la primera vez (sin snapshot) no devuelve nada: solo se siembra', () => {
+        expect(newGapKeys(null, ['a', 'b'])).toEqual([]);
+    });
+
+    it('devuelve solo las zonas nuevas desde el snapshot', () => {
+        expect(newGapKeys(['a'], ['a', 'b', 'c'])).toEqual(['b', 'c']);
+    });
+
+    it('una zona que desaparece no es "nueva"', () => {
+        expect(newGapKeys(['a', 'b'], ['a'])).toEqual([]);
     });
 });

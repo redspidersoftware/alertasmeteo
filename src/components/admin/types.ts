@@ -70,6 +70,27 @@ export interface CoverageInfo {
     duplicates: string[];
 }
 
+/**
+ * Brecha proactiva de cobertura: zona AEMET que AEMET menciona en sus alertas
+ * (activas o archivadas) pero que no tiene ningún código postal asignado.
+ */
+export interface ZoneGap {
+    /** Nombre original de la zona (como la escribe AEMET) */
+    zone: string;
+    /** Clave normalizada (comparaciones y snapshot de avisos) */
+    key: string;
+    /** Nº de alertas ACTIVAS que mencionan la zona */
+    active: number;
+    /** Severidad más alta entre las alertas activas ('' si no hay activas) */
+    severity: string;
+    /** Evento de la alerta activa más reciente de entre las más severas */
+    event: string | null;
+    /** Vigencia de esa alerta (para mostrar "Expira …") */
+    expires: string | null;
+    /** Última vez que AEMET mencionó la zona (activa o archivada) */
+    lastSeen: string | null;
+}
+
 export type Tab = 'panel' | 'alertas' | 'notificaciones' | 'usuarios' | 'codigos' | 'mapa' | 'config' | 'tests';
 
 export const TOKEN_KEY = 'meteoalerta-admin-token';
@@ -78,6 +99,8 @@ export const ADMIN_USER_KEY = 'meteoalerta-admin-user';
 export const ADMIN_TS_KEY = 'meteoalerta-admin-ts';
 /** Para avisar solo una vez de la caducidad próxima de la sesión */
 export const ADMIN_WARNED_KEY = 'meteoalerta-admin-warned';
+/** Snapshot de las zonas AEMET sin CP: para avisar solo de las que aparezcan nuevas */
+export const GAPS_SNAPSHOT_KEY = 'meteoalerta-admin-zone-gaps';
 export const TOTAL_POSTAL_PAGES = 38;
 
 /* Una zona + sus códigos postales, usado por el preview de destinatarios (A1) */

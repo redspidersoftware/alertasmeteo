@@ -1,4 +1,4 @@
-import type { AuditEntry, PostalMapping, WeatherAlert } from './types';
+import type { AuditEntry, PostalMapping, WeatherAlert, ZoneGap } from './types';
 import { AEMET_SEV, AEMET_SEV_FALLBACK, ADMIN_HEX } from '../../theme/admin';
 
 /* ══════════════ HELPERS PUROS ══════════════ */
@@ -206,3 +206,78 @@ export const orphanZones = (postal: PostalMapping[], alerts: WeatherAlert[]): st
     }
     return [...base].filter(k => !mentioned.has(k)).map(k => keyToName.get(k) || k).sort();
 };
+
+/* ══════════ BRECHAS PROACTIVAS DE COBERTURA (zonas AEMET sin CP) ══════════ */
+
+/** Ranking de severidad (acepta claves AEMET "Extreme" o de la app "red"). */
+const SEV_RANK: Record<string, number> = {
+    extreme: 4, red: 4, severe: 3, orange: 3, moderate: 2, yellow: 2, minor: 1, green: 1,
+};
+export const sevRank = (s?: string): number => SEV_RANK[(s || '').trim().toLowerCase()] ?? 0;
+
+/**
+ * Zonas mencionadas por AEMET (alertas activas + archivadas) que NO tienen
+ * ningún CP en la base: el problema es proactivo, exista o no alerta vigente.
+ * Reutiliza `normalizeZone` para no marcar falsos por acentos o puntuación
+ * ("Costa - Ampurdán" y "costa ampurdán" son la misma zona).
+ * Orden: con alertas activas primero, luego por severidad y recencia.
+ */
+export const gapZones = (
+    postal: PostalMapping[],
+    activeAlerts: WeatherAlert[],
+    archivedAlerts: WeatherAlert[],
+): ZoneGap[] => {
+    const zoneSet = new Set(postal.map(p => normalizeZone(p.aemet_zone_name)).filter(Boolean));
+    const gaps = new Map<string, ZoneGap>();
+    const lastMs = new Map<string, number>();
+
+    const scan = (alerts: WeatherAlert[], isActive: boolean) => {
+        for (const a of alerts) {
+            const when = parseV(a.created_at || a.effective);
+            const ms = when?.getTime() ?? 0;
+            // Una zona cuenta una vez por alerta, aunque aparezca repetida
+            const seen = new Set<string>();
+            for (const part of (a.area_desc || '').split(';').map(s => s.trim())) {
+                const key = normalizeZone(part);
+                if (!key || key === 'espana' || zoneSet.has(key) || seen.has(key)) continue; // "España", ya tiene CP o repetida
+                seen.add(key);
+                let g = gaps.get(key);
+                if (!g) {
+                    g = { zone: part, key, active: 0, severity: '', event: null, expires: null, lastSeen: null };
+                    gaps.set(key, g);
+                }
+                if (ms > (lastMs.get(key) ?? 0)) {
+                    lastMs.set(key, ms);
+                    g.lastSeen = when ? (a.created_at || a.effective || null) : g.lastSeen;
+                }
+                if (isActive) {
+                    g.active++;
+                    if (sevRank(a.severity) > sevRank(g.severity)) {
+                        g.severity = a.severity;
+                        g.event = a.event;
+                        g.expires = a.expires ?? null;
+                    } else if (!g.event) {
+                        g.event = a.event;
+                        g.expires = a.expires ?? null;
+                    }
+                }
+            }
+        }
+    };
+    scan(activeAlerts, true);
+    scan(archivedAlerts, false);
+
+    return [...gaps.values()].sort((a, b) =>
+        (b.active > 0 ? 1 : 0) - (a.active > 0 ? 1 : 0)
+        || sevRank(b.severity) - sevRank(a.severity)
+        || (b.lastSeen || '').localeCompare(a.lastSeen || '')
+        || a.zone.localeCompare(b.zone, 'es'));
+};
+
+/**
+ * Claves de brechas nuevas respecto a un snapshot (para avisar en el panel
+ * solo de las zonas que han aparecido sin CP desde la última revisión).
+ * `prev === null` → primera vez: se siembra el snapshot sin avisar.
+ */
+export const newGapKeys = (prev: string[] | null, current: string[]): string[] =>
+    prev === null ? [] : current.filter(k => !prev.includes(k));

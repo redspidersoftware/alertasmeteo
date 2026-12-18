@@ -16,12 +16,13 @@ import { STAT_GRAD, SERVICE_HEX, ADMIN_HEX } from '../theme/admin';
 // Módulos del panel (refactor C1): tipos, helpers y UI reutilizable
 import type {
     AdminUser, AdminStats, WorkerUser, WeatherAlert, NotifLog, PostalMapping,
-    WStats, LStats, AuditEntry, ServiceHealth, CoverageInfo, Tab,
+    WStats, LStats, AuditEntry, ServiceHealth, CoverageInfo, Tab, ZoneGap,
 } from './admin/types';
-import { TOKEN_KEY, ADMIN_USER_KEY, ADMIN_TS_KEY, ADMIN_WARNED_KEY, TOTAL_POSTAL_PAGES } from './admin/types';
+import { TOKEN_KEY, ADMIN_USER_KEY, ADMIN_TS_KEY, ADMIN_WARNED_KEY, GAPS_SNAPSHOT_KEY, TOTAL_POSTAL_PAGES } from './admin/types';
 import {
     parseV, fmtDT, fmtD, rel, expiresSoon, parseHours, parseLevels, parseAudit,
     dayKey, weekStart, downloadCsv, sev, ch, normalizeZone, alertZoneKeys, extractFnError,
+    gapZones, newGapKeys, orphanZones,
 } from './admin/helpers';
 import {
     BTN, inputCls, StatCard, Card, Loading, Empty, SearchBox, Field, StatChip, ConfigBlock,
@@ -82,7 +83,7 @@ export const AdminPage = () => {
         return true;
     };
     const endLoad = (key: string) => { inFlight.current.delete(key); };
-    const [toast, setToast] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
+    const [toast, setToast] = useState<{ type: 'ok' | 'err' | 'warn'; msg: string } | null>(null);
 
     // Panel
     const [panelLoading, setPanelLoading] = useState(false);
@@ -119,6 +120,13 @@ export const AdminPage = () => {
     const [mapAlerts, setMapAlerts] = useState<WeatherAlert[]>([]);
     const [mapLoading, setMapLoading] = useState(false);
     const [mapError, setMapError] = useState<string | null>(null);
+
+    // Inventario proactivo de zonas AEMET sin CP (brechas de cobertura)
+    const [gapActive, setGapActive] = useState<WeatherAlert[]>([]);
+    const [gapArchived, setGapArchived] = useState<WeatherAlert[]>([]);
+    const [gapsLoading, setGapsLoading] = useState(false);
+    const [gapsError, setGapsError] = useState<string | null>(null);
+    const [gapSearch, setGapSearch] = useState('');
 
     // Códigos postales
     const [postal, setPostal] = useState<PostalMapping[]>([]);
@@ -219,7 +227,7 @@ export const AdminPage = () => {
         if (ok) run();
     };
 
-    const notify = (type: 'ok' | 'err', msg: string) => {
+    const notify = (type: 'ok' | 'err' | 'warn', msg: string) => {
         setToast({ type, msg });
         window.setTimeout(() => setToast(null), 3800);
     };
@@ -353,6 +361,10 @@ export const AdminPage = () => {
             markLoaded('panel');
             markLoaded('usuarios');
             markLoaded('config');
+            // Inventario proactivo de zonas sin CP: así el aviso de brechas
+            // nuevas puede saltar aunque el admin no esté en Códigos postales
+            // (se cachea con TTL como el resto; no bloquea el panel)
+            void loadZoneGaps(force);
         } finally { setPanelLoading(false); endLoad('panel'); }
     };
 
@@ -476,6 +488,41 @@ export const AdminPage = () => {
                 notify('err', `${failed} de ${TOTAL_POSTAL_PAGES} páginas fallaron: la base puede estar incompleta`);
             }
         } finally { endLoad('postal'); }
+    };
+
+    /* ── INVENTARIO DE ZONAS AEMET SIN CP (brechas proactivas) ──
+       Compara el catálogo de zonas de AEMET (alertas activas + archivadas,
+       hasta 500 de cada tipo) con la base de CP: las zonas sin ningún CP
+       son un problema proactivo, exista o no alerta vigente. */
+    const loadZoneGaps = async (force = false) => {
+        if (isFresh('zonagaps') && !force) return;
+        if (!beginLoad('zonagaps')) return;
+        setGapsLoading(true);
+        setGapsError(null);
+        try {
+            const [act, arc] = await Promise.allSettled([
+                callWorker({ action: 'get-weather-alerts', params: { active: 'true', limit: '500' } }),
+                callWorker({ action: 'get-weather-alerts', params: { active: 'false', limit: '500' } }),
+            ]);
+            if (act.status === 'rejected') throw act.reason;
+            setGapActive(act.value.alerts || []);
+            if (arc.status === 'fulfilled') setGapArchived(arc.value.alerts || []);
+            // Sin histórico el inventario sigue siendo útil (activas), pero se avisa
+            else notify('err', 'No se pudo cargar el histórico de alertas: el inventario de zonas puede estar incompleto');
+            markLoaded('zonagaps');
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Error cargando el inventario de zonas sin CP';
+            setGapsError(msg); notify('err', msg);
+        } finally { setGapsLoading(false); endLoad('zonagaps'); }
+    };
+
+    /** Salta a la pestaña Alertas filtrando por zona (mismo patrón que el buscador global: un solo lanzamiento). */
+    const openAlertsForZone = (zone: string) => {
+        const form = { ...wForm, area: zone, active: 'true' };
+        setWForm(f => ({ ...f, area: zone, active: 'true' }));
+        setTab('alertas');
+        setOpenAlert(null);
+        void loadWeather(true, form);
     };
 
     const savePostal = async () => {
@@ -893,6 +940,8 @@ export const AdminPage = () => {
         // Errores de carga y estado de tests de la sesión anterior
         setWeatherError(null); setLogsError(null); setCfgError(null); setMapError(null);
         setWorkerError(null); setWorkerLoading(false);
+        // Inventario de zonas sin CP de la sesión anterior
+        setGapActive([]); setGapArchived([]); setGapsError(null); setGapSearch('');
         auditRef.current = null; auditChain.current = Promise.resolve();
         testSel.reset();
         setLastRefresh(null);
@@ -908,7 +957,7 @@ export const AdminPage = () => {
         else if (t === 'usuarios') loadUsers(force);
         else if (t === 'alertas') loadWeather(force);
         else if (t === 'notificaciones') loadLogs(force);
-        else if (t === 'codigos') loadPostalCodes(force);
+        else if (t === 'codigos') { loadPostalCodes(force); loadZoneGaps(force); }
         else if (t === 'mapa') loadMapData(force);
         else if (t === 'config') loadConfig(force);
         else if (t === 'tests') loadWorkerData(force);
@@ -1115,6 +1164,39 @@ export const AdminPage = () => {
         const duplicates = [...counts.entries()].filter(([, n]) => n > 1).map(([cp]) => cp).sort();
         return { pct, total, unmapped, invalid, duplicates };
     }, [alerts, postal]);
+
+    /* ── BRECHAS PROACTIVAS: zonas AEMET sin ningún CP ── */
+    const zoneGaps = useMemo(() => gapZones(postal, gapActive, gapArchived), [postal, gapActive, gapArchived]);
+    const zoneGapsFiltered = useMemo(() => {
+        const q = normalizeZone(gapSearch);
+        return q ? zoneGaps.filter(g => g.key.includes(q)) : zoneGaps;
+    }, [zoneGaps, gapSearch]);
+    // Complemento: zonas de la base que AEMET no menciona en el catálogo
+    // analizado (informativo: pueden ser válidas sin alertas recientes)
+    const orphanZoneList = useMemo(
+        () => orphanZones(postal, [...gapActive, ...gapArchived]),
+        [postal, gapActive, gapArchived],
+    );
+
+    // Aviso de zonas nuevas sin CP: se comparan con el snapshot de la última
+    // revisión (localStorage) y solo se avisa de las que han aparecido desde
+    // entonces; la primera vez se siembra el snapshot sin avisar.
+    useEffect(() => {
+        if (gapsLoading || postal.length === 0) return;
+        let prev: string[] | null = null;
+        try {
+            const raw = localStorage.getItem(GAPS_SNAPSHOT_KEY);
+            const parsed: unknown = raw ? JSON.parse(raw) : null;
+            prev = Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === 'string') : null;
+        } catch { prev = null; }
+        const current = zoneGaps.map(g => g.key);
+        try { localStorage.setItem(GAPS_SNAPSHOT_KEY, JSON.stringify(current)); } catch { /* sin storage: sin aviso */ }
+        const fresh = newGapKeys(prev, current);
+        if (fresh.length > 0) {
+            const names = zoneGaps.filter(g => fresh.includes(g.key)).map(g => g.zone);
+            notify('warn', `${fresh.length} zona(s) AEMET nueva(s) sin CP: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ' …' : ''} — revísalas en Códigos postales`);
+        }
+    }, [zoneGaps, gapsLoading, postal.length]);
 
     /* ── SERIES TEMPORALES (Fase 3) ── */
     const notifDaily = useMemo<BarPoint[]>(() => {
@@ -2029,6 +2111,154 @@ export const AdminPage = () => {
                 )}
             </Card>
 
+            <Card icon="where_to_vote" title="Zonas AEMET sin ningún CP"
+                sub="Inventario proactivo: zonas que AEMET menciona en alertas activas o archivadas pero que no tienen ningún código postal — el problema existe aunque no haya alerta vigente"
+                pad={false}
+                action={
+                    <button onClick={() => void loadZoneGaps(true)} disabled={gapsLoading}
+                        className={`${BTN} px-3 py-2 bg-surface-3 text-ink-700 hover:bg-surface-2 disabled:opacity-60`}>
+                        <span className="material-symbols-outlined" style={{ fontSize: 15 }}>refresh</span>
+                        {gapsLoading ? 'Analizando…' : 'Reanalizar'}
+                    </button>
+                }>
+                {zoneGaps.length > 0 && (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 pb-0">
+                        <StatChip label="Zonas sin CP" value={zoneGaps.length} color={ADMIN_HEX.err} />
+                        <StatChip label="Con alertas activas" value={zoneGaps.filter(g => g.active > 0).length}
+                            color={zoneGaps.some(g => g.active > 0) ? ADMIN_HEX.warn : ADMIN_HEX.ok} />
+                        <StatChip label="Alertas analizadas" value={gapActive.length + gapArchived.length} color={ADMIN_HEX.brand} />
+                    </div>
+                )}
+
+                {(gapActive.length + gapArchived.length) > 0 && orphanZoneList.length > 0 && (
+                    <div className="mx-4 mt-3 p-3 rounded-xl bg-[var(--warn-tint)] border border-[var(--warn-border)]">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--warn-ink)] mb-1">
+                            Zonas en la base que AEMET no menciona ({orphanZoneList.length})
+                        </p>
+                        <p className="text-xs text-[var(--warn-ink)] font-mono break-all">
+                            {orphanZoneList.slice(0, 10).join(' · ')}{orphanZoneList.length > 10 ? ' …' : ''}
+                        </p>
+                        <p className="text-[11px] text-[var(--warn-ink)] mt-1 opacity-80">
+                            Informativo: pueden ser zonas válidas sin alertas recientes en el catálogo analizado; revisa si siguen vigentes.
+                        </p>
+                    </div>
+                )}
+
+                {gapsError && (
+                    <div className="mx-4 mt-4 bg-[var(--err-tint)] border border-[var(--err-border)] rounded-xl px-4 py-3 flex items-center gap-2">
+                        <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 17 }}>error</span>
+                        <p className="text-xs text-[var(--err-ink)] flex-1">No se pudo analizar el catálogo de zonas: {gapsError}</p>
+                        <button onClick={() => void loadZoneGaps(true)} disabled={gapsLoading}
+                            className={`${BTN} px-3 py-1.5 bg-surface border border-line text-ink-700 hover:border-brand/60`}>
+                            {gapsLoading ? 'Reintentando…' : 'Reintentar'}
+                        </button>
+                    </div>
+                )}
+
+                {gapsLoading && zoneGaps.length === 0 && !gapsError ? (
+                    <div className="p-4"><Loading rows={4} text="Analizando alertas activas y archivadas de AEMET…" /></div>
+                ) : postal.length === 0 ? (
+                    <div className="p-4">
+                        <Empty icon="hourglass_empty" title="Cargando la base de códigos postales…"
+                            sub="El inventario de zonas se calculará cuando la base esté descargada" />
+                    </div>
+                ) : zoneGaps.length === 0 && !gapsError ? (
+                    <div className="p-4">
+                        <Empty icon="task_alt" title="Sin brechas de cobertura"
+                            sub="Todas las zonas AEMET del catálogo analizado tienen al menos un código postal asignado" />
+                    </div>
+                ) : zoneGaps.length === 0 ? (
+                    <div className="p-4">
+                        <Empty icon="cloud_off" title="Sin datos para analizar"
+                            sub="Pulsa Reanalizar para volver a consultar el catálogo de alertas de AEMET" />
+                    </div>
+                ) : (
+                    <>
+                        <div className="p-4 border-b border-line/30">
+                            <SearchBox value={gapSearch} onChange={setGapSearch} placeholder="Buscar zona AEMET..." />
+                        </div>
+                        {zoneGapsFiltered.length === 0 ? (
+                            <div className="p-4">
+                                <Empty icon="search_off" title="Sin resultados" sub={`Ninguna zona coincide con "${gapSearch}"`} />
+                            </div>
+                        ) : (
+                            <DataTable<ZoneGap>
+                                columns={[
+                                    {
+                                        key: 'zona', label: 'Zona AEMET', sortValue: g => g.zone,
+                                        render: g => (
+                                            <div className="min-w-0">
+                                                <p className="font-bold text-ink truncate max-w-[240px]">{g.zone}</p>
+                                                <p className="text-[11px] font-bold text-[var(--err-ink)]">0 códigos postales</p>
+                                            </div>
+                                        ),
+                                    },
+                                    {
+                                        key: 'activas', label: 'Activas', sortValue: g => g.active,
+                                        render: g => g.active > 0 ? (
+                                            <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-1 rounded-full"
+                                                style={{ background: sev(g.severity).bg, color: sev(g.severity).fg }}>
+                                                <span className="material-symbols-outlined" style={{ fontSize: 13 }}>{sev(g.severity).icon}</span>
+                                                {g.active}
+                                            </span>
+                                        ) : (
+                                            <span className="text-[11px] font-bold bg-surface-2 text-ink-500 px-2 py-1 rounded-full">0</span>
+                                        ),
+                                    },
+                                    {
+                                        key: 'vigencia', label: 'Alerta activa', className: 'hidden lg:table-cell',
+                                        sortValue: g => g.expires || '',
+                                        render: g => g.event ? (
+                                            <div className="min-w-0 max-w-[260px]">
+                                                <p className="text-xs font-bold text-ink truncate">{g.event}</p>
+                                                {g.expires && (
+                                                    <p className={`text-[11px] ${expiresSoon(g.expires) ? 'font-bold text-[var(--err-ink)]' : 'text-ink-500'}`}>
+                                                        Expira {fmtDT(g.expires)}{expiresSoon(g.expires) ? ' ⚡' : ''}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        ) : <span className="text-xs text-ink-500">Sin alertas activas</span>,
+                                    },
+                                    {
+                                        key: 'ultima', label: 'Última actividad', className: 'hidden md:table-cell',
+                                        sortValue: g => g.lastSeen || '',
+                                        render: g => <span className="text-xs text-ink-500">{fmtD(g.lastSeen)}</span>,
+                                    },
+                                    {
+                                        key: 'acciones', label: 'Acciones', className: 'text-right',
+                                        render: g => (
+                                            <div className="flex items-center justify-end gap-2">
+                                                {g.active > 0 && (
+                                                    <button onClick={e => { e.stopPropagation(); openAlertsForZone(g.zone); }}
+                                                        title="Ver las alertas activas de esta zona"
+                                                        className={`${BTN} px-3 py-1.5 bg-surface border border-line text-ink-700 hover:border-brand/60 hover:text-brand-ink`}>
+                                                        <span className="material-symbols-outlined" style={{ fontSize: 14 }}>warning</span>
+                                                        <span className="hidden sm:inline">Ver alertas</span>
+                                                    </button>
+                                                )}
+                                                <button onClick={e => { e.stopPropagation(); setPostalModal({ cp: '', zone: g.zone, prov: '', isNew: true }); }}
+                                                    title="Dar de alta un CP para esta zona"
+                                                    className={`${BTN} px-3 py-1.5 bg-brand text-white hover:brightness-110`}>
+                                                    <span className="material-symbols-outlined" style={{ fontSize: 14 }}>add_location</span>
+                                                    <span className="hidden sm:inline">Mapear CP</span>
+                                                </button>
+                                            </div>
+                                        ),
+                                    },
+                                ]}
+                                rows={zoneGapsFiltered}
+                                rowKey={g => g.key}
+                                pageSize={25}
+                                emptyIcon="search_off"
+                                emptyTitle="Sin resultados"
+                                emptySub={`Ninguna zona coincide con "${gapSearch}"`}
+                                footer={(shown, total) => `${shown} en esta página · ${total} zona(s) sin CP · catálogo: ${gapActive.length + gapArchived.length} alertas`}
+                            />
+                        )}
+                    </>
+                )}
+            </Card>
+
             <Card icon="markunread_mailbox" title="Mapeo Código Postal → Zona AEMET" sub="Determina qué zona meteorológica recibe cada usuario" pad={false}
                 action={
                     <div className="flex gap-2">
@@ -2786,8 +3016,12 @@ export const AdminPage = () => {
                         className="fixed top-20 right-4 z-50 max-w-[320px]">
                         <div className={`flex items-start gap-2.5 px-4 py-3 rounded-2xl shadow-xl border text-xs font-bold ${toast.type === 'ok'
                             ? 'bg-[var(--ok-tint)] border-[var(--ok-border)] text-[var(--ok-ink)]'
-                            : 'bg-[var(--err-tint)] border-[var(--err-border)] text-[var(--err-ink)]'}`}>
-                            <span className="material-symbols-outlined" style={{ fontSize: 17 }}>{toast.type === 'ok' ? 'check_circle' : 'error'}</span>
+                            : toast.type === 'warn'
+                                ? 'bg-[var(--warn-tint)] border-[var(--warn-border)] text-[var(--warn-ink)]'
+                                : 'bg-[var(--err-tint)] border-[var(--err-border)] text-[var(--err-ink)]'}`}>
+                            <span className="material-symbols-outlined" style={{ fontSize: 17 }}>
+                                {toast.type === 'ok' ? 'check_circle' : toast.type === 'warn' ? 'warning' : 'error'}
+                            </span>
                             <span>{toast.msg}</span>
                         </div>
                     </motion.div>
