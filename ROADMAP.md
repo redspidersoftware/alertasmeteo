@@ -9,7 +9,7 @@
 ## Versión actual
 
 - **Versión**: 3.0.6 (`package.json`)
-- **Último foco**: enrutado a react-router, estado del CI en el admin, cobertura de tests (105), consolidación de docs y revisión completa del user flow (26 hallazgos: **críticos ✅, altos ✅ y medios ✅ resueltos** — con 1 aplazado: i18n).
+- **Último foco**: enrutado a react-router, estado del CI en el admin, cobertura de tests (107), consolidación de docs, revisión completa del user flow (26 hallazgos: **críticos ✅, altos ✅ y medios ✅ resueltos** — con 1 aplazado: i18n) y manual de admin integrado en el panel.
 
 ---
 
@@ -66,12 +66,12 @@
 - ✅ **README en español** (o bilingüe) + enlaces a toda la documentación nueva. (ver commit `11349fa`)
 - ✅ Revisar la **política RLS abierta** (`Allow all auth users to read all profiles`) — eliminada del esquema; el admin usa `admin-api` con Service Role. *(migración: `drop policy if exists ...` en Supabase)*
 - ✅ Añadir **CI en GitHub Actions** (lint + test + build en cada PR). Activo en `.github/workflows/ci.yml`.
-- ✅ Completar **cobertura de tests** (componentes y hooks principales): 14 archivos / 105 tests.
+- ✅ Completar **cobertura de tests** (componentes y hooks principales): 15 archivos / 107 tests.
 - ✅ **Arreglar el enrutado** → migrado a `react-router-dom` (rutas declarativas, 404, `<Link>`, `useSearchParams`).
 
 ## Medio plazo
 
-- ✅ **Manual de usuario del panel de administrador**: [MANUAL_ADMIN.md](MANUAL_ADMIN.md) con acceso/login (errores y caducidad del token), cabecera y comportamiento global, las 8 pestañas, estado del CI y tests del Worker, flujos paso a paso ("cómo enviar un email de prueba", "cómo importar CP", "qué hacer si el token caduca", "cómo verificar el CI", "cómo probar un servicio") y tabla de solución de problemas. Enlazado desde ADMIN.md y README.md. *(Sin capturas: guía 100 % de texto, evita imágenes desactualizables.)*
+- ✅ **Manual de usuario del panel de administrador**: [MANUAL_ADMIN.md](MANUAL_ADMIN.md) con acceso/login (errores y caducidad del token), cabecera y comportamiento global, las 8 pestañas, estado del CI y tests del Worker, flujos paso a paso ("cómo enviar un email de prueba", "cómo importar CP", "qué hacer si el token caduca", "cómo verificar el CI", "cómo probar un servicio") y tabla de solución de problemas. Enlazado desde ADMIN.md y README.md e **integrado en el panel** (botón "Manual" en la cabecera + enlace "Ver el manual" en el login, visor con `marked` que renderiza el mismo archivo → fuente única). *(Sin capturas: guía 100 % de texto, evita imágenes desactualizables.)*
 
 - ⬜ **Gestión de incidencias meteorológicas**: historial y evolución de alertas por zona.
 - ⬜ **Suscripción por zona/código postal**: avisos de zonas distintas a la del usuario.

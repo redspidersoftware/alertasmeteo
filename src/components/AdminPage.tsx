@@ -32,6 +32,7 @@ import { useTestSelects } from './admin/useTestSelects';
 import { DataTable } from './admin/DataTable';
 import { RecipientPreview } from './admin/RecipientPreview';
 import { PostalTools } from './admin/PostalTools';
+import { AdminManual } from './admin/AdminManual';
 
 /* ══════════════ PÁGINA ADMIN ══════════════ */
 
@@ -207,6 +208,10 @@ export const AdminPage = () => {
     useModalFocus(!!postalModal, closePostalModal, postalModalRef);
     useModalFocus(!!previewAlert, closePreview, previewRef);
     useModalFocus(!!selUser, closeDrawer, drawerRef);
+
+    /* ── Manual del administrador (MANUAL_ADMIN.md dentro del panel) ── */
+    const [manualOpen, setManualOpen] = useState(false);
+    const closeManual = useCallback(() => setManualOpen(false), []);
 
     /** Envoltorio para tests que envían mensajes reales: pide confirmación antes. */
     const askThenRun = async (message: string, run: () => void, opts?: { title?: string; confirmLabel?: string }) => {
@@ -1249,7 +1254,18 @@ export const AdminPage = () => {
                             </button>
                         </form>
                     </section>
-                    <div className="text-center"><Link to="/" className="text-sm text-brand-ink font-bold hover:underline">← Volver a la app</Link></div>
+                    <div className="text-center flex items-center justify-center flex-wrap gap-x-4 gap-y-2">
+                        <Link to="/" className="text-sm text-brand-ink font-bold hover:underline">← Volver a la app</Link>
+                        <span className="text-ink-500" aria-hidden="true">·</span>
+                        <button type="button" onClick={() => setManualOpen(true)}
+                            className="text-sm text-brand-ink font-bold hover:underline flex items-center gap-1">
+                            <span className="material-symbols-outlined" style={{ fontSize: 16 }}>menu_book</span>
+                            Ver el manual
+                        </button>
+                    </div>
+                    <AnimatePresence>
+                        {manualOpen && <AdminManual onClose={closeManual} />}
+                    </AnimatePresence>
                 </motion.div>
             </div>
         );
@@ -2726,6 +2742,10 @@ export const AdminPage = () => {
                         <span className={`w-2 h-2 rounded-full flex-shrink-0 ${autoRefresh ? 'bg-green-300 animate-pulse' : 'bg-white/40'}`} />
                         <span className="hidden sm:inline">Auto</span>
                     </button>
+                    <button onClick={() => setManualOpen(true)} title="Manual del administrador (cómo usar el panel)"
+                        className="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 px-3 py-2 rounded-xl text-xs font-bold transition-all">
+                        <span className="material-symbols-outlined" style={{ fontSize: 16 }}>menu_book</span><span className="hidden sm:inline">Manual</span>
+                    </button>
                     <button onClick={() => logout()}
                         className="flex items-center gap-1.5 bg-white/10 hover:bg-white/25 text-white/90 px-3 py-2 rounded-xl text-xs font-bold transition-all">
                         <span className="material-symbols-outlined" style={{ fontSize: 16 }}>logout</span><span className="hidden sm:inline">Salir</span>
@@ -2922,6 +2942,11 @@ export const AdminPage = () => {
                         {renderUserDrawer()}
                     </div>
                 )}
+            </AnimatePresence>
+
+            {/* Manual del administrador (MANUAL_ADMIN.md) */}
+            <AnimatePresence>
+                {manualOpen && <AdminManual onClose={closeManual} />}
             </AnimatePresence>
         </div>
     );

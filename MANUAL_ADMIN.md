@@ -29,6 +29,9 @@
 - **Credenciales**: usuario y contraseña configurados como secrets en Supabase
   (`ADMIN_USERNAME`, `ADMIN_PASS`). No hay "recordarme" ni recuperación de contraseña:
   si se olvidan, hay que actualizar los secrets en Supabase Dashboard → Edge Functions → Secrets.
+- **Este manual está integrado en el panel**: en la propia pantalla de login hay un enlace
+  **"Ver el manual"** y, una vez dentro, el botón **Manual** de la cabecera. Se muestra en un
+  visor superpuesto (Escape o **Cerrar** para salir) con este mismo contenido.
 - El botón **"Entrar al panel"** muestra un spinner mientras autentica.
 
 ### Errores de login posibles
@@ -68,6 +71,8 @@ La cabecera (fijo arriba) contiene:
 - **"Actualizar"** — recarga a la fuerza la pestaña actual (muestra el toast *"Actualizando…"*).
 - **"Auto"** — alterna el auto-refresco automático (cada **2 min**, con punto verde pulsante
   cuando está activo). El tooltip indica la última recarga.
+- **"Manual"** — abre esta misma guía dentro del panel (visor superpuesto; también hay un
+  enlace "Ver el manual" en la pantalla de login).
 - **"Salir"** — cierra la sesión y limpia todo el estado (filtros, búsquedas, cachés y selects
   de la pestaña anterior).
 

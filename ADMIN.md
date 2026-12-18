@@ -2,7 +2,7 @@
 
 > Guía del panel `/admin`: acceso, secciones, seguridad y mantenimiento.
 >
-> **¿Solo necesitas usar el panel?** → [MANUAL_ADMIN.md](MANUAL_ADMIN.md) (manual de usuario: login, las 8 pestañas, tests y flujos paso a paso).
+> **¿Solo necesitas usar el panel?** → [MANUAL_ADMIN.md](MANUAL_ADMIN.md) (manual de usuario: login, las 8 pestañas, tests y flujos paso a paso). También está integrado en el propio panel: botón **Manual** en la cabecera y enlace "Ver el manual" en la pantalla de login.
 
 ## Acceso
 
