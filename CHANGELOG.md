@@ -7,6 +7,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
 ## [Sin publicar]
 
 ### Añadido
+- **Manual de usuario del panel de administrador**: nuevo [MANUAL_ADMIN.md](MANUAL_ADMIN.md) — acceso y sesión (errores de login, token de 12 h y aviso a las 11 h), cabecera (buscador global, auto-refresco, cachés), las 8 pestañas con todas sus acciones, estado del CI y tests del Worker, flujos paso a paso (enviar un email de prueba, importar CP por CSV, qué hacer si el token caduca, verificar el CI, probar un servicio) y tabla de solución de problemas. Enlazado desde ADMIN.md y README.md.
 - **Recuperación de contraseña**: "¿Olvidaste tu contraseña?" abre un formulario inline que envía el enlace de restablecimiento (Supabase `resetPasswordForEmail` con fallback al Worker) y, al abrir el enlace, se muestra una pantalla para fijar la nueva contraseña (`PASSWORD_RECOVERY` en `AuthContext`).
 - **Baja de cuenta desde Ajustes**: entrada "Darse de baja / Eliminar cuenta" que enlaza a `/unsubscribe` con aviso de irreversibilidad.
 - **Filtrado real de alertas por preferencias**: `src/services/alertFilter.ts` aplica los toggles de severidad y fenómeno de Ajustes a la lista de alertas (antes se guardaban en BD pero no filtraban nada). Reglas seguras: severidad `unknown` y eventos no clasificables nunca se ocultan; listas vacías = sin filtro. 10 tests.

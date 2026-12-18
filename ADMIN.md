@@ -1,6 +1,8 @@
 # Panel de Administración — MeteoAlerta
 
 > Guía del panel `/admin`: acceso, secciones, seguridad y mantenimiento.
+>
+> **¿Solo necesitas usar el panel?** → [MANUAL_ADMIN.md](MANUAL_ADMIN.md) (manual de usuario: login, las 8 pestañas, tests y flujos paso a paso).
 
 ## Acceso
 
@@ -114,3 +116,5 @@ Cualquier otra ruta es rechazada. Para añadir un test nuevo:
 - Tests que no conectan → verificar `WORKER_*` y salud del Worker.
 
 Guía completa: [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+
+Uso diario del panel: [MANUAL_ADMIN.md](MANUAL_ADMIN.md).

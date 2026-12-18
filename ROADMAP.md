@@ -71,7 +71,7 @@
 
 ## Medio plazo
 
-- ⬜ **Manual de usuario del panel de administrador**: guía completa de la pestaña de admin (login, cada una de las 8 pestañas, tests del Worker y del CI, troubleshooting paso a paso). Incluir capturas y flujos tipo "cómo enviar un email de prueba", "cómo importar CP", "qué hacer si el token caduca". Enlazar desde ADMIN.md y README.
+- ✅ **Manual de usuario del panel de administrador**: [MANUAL_ADMIN.md](MANUAL_ADMIN.md) con acceso/login (errores y caducidad del token), cabecera y comportamiento global, las 8 pestañas, estado del CI y tests del Worker, flujos paso a paso ("cómo enviar un email de prueba", "cómo importar CP", "qué hacer si el token caduca", "cómo verificar el CI", "cómo probar un servicio") y tabla de solución de problemas. Enlazado desde ADMIN.md y README.md. *(Sin capturas: guía 100 % de texto, evita imágenes desactualizables.)*
 
 - ⬜ **Gestión de incidencias meteorológicas**: historial y evolución de alertas por zona.
 - ⬜ **Suscripción por zona/código postal**: avisos de zonas distintas a la del usuario.

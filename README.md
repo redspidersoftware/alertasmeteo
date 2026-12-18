@@ -100,6 +100,7 @@ alertasmeteo/
 | [ENVIRONMENT.md](ENVIRONMENT.md) | Todas las variables de entorno (frontend y Edge Functions) |
 | [API.md](API.md) | Integraciones: AEMET, Supabase, Worker, Edge Functions, mapas |
 | [ADMIN.md](ADMIN.md) | Panel de administración `/admin` |
+| [MANUAL_ADMIN.md](MANUAL_ADMIN.md) | Manual de usuario del panel de administrador |
 | [PWA.md](PWA.md) | PWA, Service Worker y notificaciones push |
 | [TESTING.md](TESTING.md) | Guía de tests (Vitest + Testing Library) |
 | [SECURITY.md](SECURITY.md) | Seguridad: RLS, tokens HMAC, secrets |
