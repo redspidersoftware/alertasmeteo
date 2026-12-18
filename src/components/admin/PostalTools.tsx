@@ -10,6 +10,8 @@ interface Props {
     /** Guarda un CP (reutiliza la acción existente del worker) */
     onSave: (m: PostalMapping) => Promise<void>;
     onProgress?: (done: number, total: number) => void;
+    /** Resumen de una importación completada (para la auditoría del panel) */
+    onImported?: (r: { ok: number; unchanged: number; failed: number; total: number }) => void;
 }
 
 /** Parsea un CSV con separador `;` o `,`, con o sin cabecera. Devuelve filas válidas. */
@@ -32,7 +34,7 @@ const parseCsv = (text: string): PostalMapping[] => {
     return out;
 };
 
-export const PostalTools = ({ postal, onSave, onProgress }: Props) => {
+export const PostalTools = ({ postal, onSave, onProgress, onImported }: Props) => {
     const fileRef = useRef<HTMLInputElement>(null);
     const [importing, setImporting] = useState(false);
     const [result, setResult] = useState<{ ok: number; unchanged: number; failed: number; total: number } | null>(null);
@@ -100,6 +102,8 @@ export const PostalTools = ({ postal, onSave, onProgress }: Props) => {
                 onProgress?.(ok + unchanged + failed, rows.length);
             }
             setResult({ ok, unchanged, failed, total: rows.length });
+            // Auditoría: antes una importación masiva de CP no dejaba rastro
+            if (ok > 0 || failed > 0) onImported?.({ ok, unchanged, failed, total: rows.length });
         } finally {
             setImporting(false);
         }

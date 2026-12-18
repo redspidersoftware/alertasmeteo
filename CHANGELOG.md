@@ -13,7 +13,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
 - **Estado del CI en el panel admin**: nueva tarjeta "Integración Continua" en la pestaña Tests que muestra el último resultado de GitHub Actions (lint, test, build) con sus pasos, historial de ejecuciones y enlace a GitHub. Usa la API pública sin token (caché de 5 min en sessionStorage) — la suite de Vitest en sí solo puede ejecutarse en local/CI (`npm test`).
 - **CI en GitHub Actions** (`.github/workflows/ci.yml`): lint + test + build en cada push/PR.
 - Entradas de documentación: README en español con índice completo.
-- **Suite de tests ampliada** de 16 a 107 tests (14 archivos): helpers del panel admin (`parseV`, `fmtDT`, `rel`, `extractFnError`, zonas AEMET…), tema de severidad, hooks (`useDarkMode`, `useModalFocus`), componentes (`EmptyState`, `Skeleton`, `AnimatedCount`, `ErrorBoundary`), enrutado (`App.test.tsx`) y filtrado de alertas (`alertFilter.test.ts`). `src/test/setup.ts` limpia el DOM y localStorage entre tests.
+- **Suite de tests ampliada** de 16 a 105 tests (14 archivos): helpers del panel admin (`parseV`, `fmtDT`, `rel`, `extractFnError`, zonas AEMET…), tema de severidad, hooks (`useDarkMode`, `useModalFocus`), componentes (`EmptyState`, `Skeleton`, `AnimatedCount`, `ErrorBoundary`), enrutado (`App.test.tsx`) y filtrado de alertas (`alertFilter.test.ts`). `src/test/setup.ts` limpia el DOM y localStorage entre tests.
 
 ### Corregido
 - **EULA unificada con los Términos de Servicio** (último hallazgo crítico de la revisión del user flow): fecha común 18-dic-2026 en ambos documentos (antes 24-feb vs 23-jun), título del EULA alineado a "Licencia de Usuario Final (EULA)", §2 describe los canales reales (email, push y bot `@alertasMeteoBot` — se eliminó WhatsApp, que no existe), §3 refleja el registro real (nombre, email, código postal y contraseña; el teléfono ya no es obligatorio y la vinculación con Telegram es opcional) y §8 alineado con ToS §6 (aviso de cambios con 15 días de antelación).
@@ -27,6 +27,18 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
   - *Admin: peticiones duplicadas*: guardas de carga en curso en los 8 loaders; el buscador global lanza una sola `loadWeather`; el mapa no re-descarga las 38 páginas de CP si ya están en memoria.
   - *Admin: logout*: limpia además `meteoalerta-ci-status`, los selects de tests (`reset()`), filtros, búsquedas y paginación.
   - *Admin: caducidad*: `loaded` pasó de `Set` a `Map` con TTL (5 min; CP 10 min) y el auto-refresco se salta si hay una carga en curso.
+- **Los 10 hallazgos Medios de la revisión del user flow** (25/26 resueltos en total; solo queda aplazado el i18n):
+  - *Perfil con datos falsos*: sin "Carlos Rodríguez" ni "Suscripción Premium" de reserva (se muestra el nombre/email real) y sin badge de editar avatar sin acción.
+  - *Teléfono inexistente*: ToS §3, ToS §5 y la Política de Privacidad ya no mencionan teléfono (el campo no existe en la app).
+  - *Links de compartir hardcodeados*: compartir por WhatsApp/Telegram/copy usa `window.location.origin` en vez del dominio de Vercel.
+  - *Emails de contacto*: el formulario de contacto ya no incluye el enlace "Darse de baja y eliminar mi cuenta" (iban al buzón de soporte).
+  - *Admin: popup de X bloqueado*: la ventana se abre síncronamente antes del `await` (con texto de copia como fallback).
+  - *Admin: cron sin confirmación*: el tile de servicios y la TestCard "Ejecutar Cron" piden confirmación antes de procesar alertas reales.
+  - *Admin: auditoría con carrera*: `logAudit` se serializa (dos acciones seguidas ya no se pisan) y la importación CSV de CP queda auditada.
+  - *Admin: spinner eterno*: `invoke()` tiene timeout de 30 s con mensaje legible.
+  - *Admin: errores solo toast*: Alertas, Notificaciones, Mapa y Configuración muestran el error en línea con botón **Reintentar**; Config no pinta valores por defecto como si fueran reales si la carga falló.
+  - *Admin: Tests sin estados*: `loadWorkerData` expone carga y error con reintento; *borrado de usuario*: `admin-api` borra primero `auth.users` y reporta `warning` si falla el perfil público (⚠️ redesplegar con `supabase functions deploy admin-api`).
+- **Código muerto eliminado**: `AlertFilter.tsx`, `public/sw-push.js` (el SW real es `src/sw.ts`), `validatePhone` (y sus 2 tests → 105 en total) y las claves i18n huérfanas `form.eula*`.
 - **Mensajes de error de login engañosos**: `AuthContext.login()` devolvía `false` para cualquier error → "Credenciales incorrectas" también con `Email not confirmed`. Ahora devuelve el mensaje real (confirmación de correo, credenciales, rate-limit). El login del admin usa `extractFnError` y muestra el motivo real de la Edge Function en vez de "Edge Function returned a non-2xx status code".
 - **Spinner infinito en la pestaña Info**: si la Predicción Nacional no cargaba (`getNationalPrediction()` → `null`) el mensaje "Cargando datos oficiales AEMET…" no desaparecía nunca. Ahora hay estado de error con botón **Reintentar**.
 - **`window.alert()` nativo**: guardado de ajustes y "enlace copiado" usan ahora feedback inline en la UI.

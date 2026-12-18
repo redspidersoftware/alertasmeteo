@@ -109,9 +109,23 @@ serve(async (req: Request) => {
             }
 
             if (uid) {
-                await adminSupabase.from('users').delete().eq('id', uid)
+                // Primero auth: si esto falla no se borra nada (antes se borraba
+                // primero `public.users` y un fallo posterior devolvía 500 con la
+                // fila ya eliminada). Si después falla el perfil público, el
+                // usuario ya no puede iniciar sesión → se responde éxito con aviso.
                 const { error: delError } = await adminSupabase.auth.admin.deleteUser(uid)
                 if (delError) throw delError
+                const { error: pubDelError } = await adminSupabase.from('users').delete().eq('id', uid)
+                if (pubDelError) {
+                    console.error('[AdminAPI] Usuario eliminado de auth pero no de public.users:', pubDelError.message)
+                    return new Response(JSON.stringify({
+                        success: true,
+                        warning: `Cuenta eliminada, pero el perfil público quedó pendiente de limpieza: ${pubDelError.message}`,
+                    }), {
+                        status: 200,
+                        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+                    })
+                }
             } else if (targetEmail) {
                 const { error: pubDelError } = await adminSupabase
                     .from('users')

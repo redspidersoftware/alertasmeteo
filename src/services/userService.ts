@@ -8,10 +8,6 @@ export const validateEmail = (email: string): boolean => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 };
 
-export const validatePhone = (phone: string): boolean => {
-    return /^(\+34|0034|34)?[6789]\d{8}$/.test(phone.replace(/\s/g, ''));
-};
-
 export const validatePostalCode = (cp: string): boolean => {
     if (!/^\d{5}$/.test(cp)) return false;
     const province = parseInt(cp.substring(0, 2), 10);

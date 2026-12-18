@@ -111,7 +111,6 @@ serve(async (req: Request) => {
             if (type === 'contact') {
                 const contactEmail = payload.email || 'No proporcionado'
                 subject = `[Contacto] ${payload.subject || 'Sin asunto'}`
-                const token = await generateToken(contactEmail !== 'No proporcionado' ? contactEmail : 'admin@alertasmeteo')
                 html = `
                     <div style="font-family: sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
                         <h2 style="color: #2563eb;">Nuevo mensaje de contacto</h2>
@@ -121,7 +120,9 @@ serve(async (req: Request) => {
                         <div style="background: #f8fafc; padding: 15px; border-radius: 8px; margin: 20px 0;">
                             <p style="white-space: pre-wrap; color: #334155;">${escapeHtml(payload.message || 'Sin mensaje')}</p>
                         </div>
-                        ${unsubscribeFooter(appUrl, contactEmail, token)}
+                        <p style="font-size: 10px; color: #94a3b8; text-align: center; margin-top: 10px;">
+                            Este es un mensaje automático de Alertas Meteo (formulario de contacto del sitio).
+                        </p>
                     </div>
                 `
                 email = await resolveSupportEmail()

@@ -98,6 +98,9 @@ export const AdminPage = () => {
     const [alerts, setAlerts] = useState<WeatherAlert[]>([]);
     const [wStats, setWStats] = useState<WStats>({ extreme: 0, severe: 0, moderate: 0, minor: 0, total: 0 });
     const [alertsLoading, setAlertsLoading] = useState(false);
+    // Error de carga visible en la pestaña (antes solo toast: la tabla seguía
+    // enseñando "Sin resultados" como si la consulta hubiera ido bien)
+    const [weatherError, setWeatherError] = useState<string | null>(null);
     const [wForm, setWForm] = useState({ severity: '', area: '', active: 'true', limit: '100' });
     const [openAlert, setOpenAlert] = useState<string | null>(null);
     // Búsqueda libre + paginación local de la lista de alertas (filas en acordeón)
@@ -108,11 +111,13 @@ export const AdminPage = () => {
     const [logs, setLogs] = useState<NotifLog[]>([]);
     const [lStats, setLStats] = useState<LStats>({ email: 0, telegram: 0, push: 0, total: 0 });
     const [logsLoading, setLogsLoading] = useState(false);
+    const [logsError, setLogsError] = useState<string | null>(null);
     const [lForm, setLForm] = useState({ type: '', from: '', to: '', limit: '100' });
 
     // Mapa
     const [mapAlerts, setMapAlerts] = useState<WeatherAlert[]>([]);
     const [mapLoading, setMapLoading] = useState(false);
+    const [mapError, setMapError] = useState<string | null>(null);
 
     // Códigos postales
     const [postal, setPostal] = useState<PostalMapping[]>([]);
@@ -125,6 +130,9 @@ export const AdminPage = () => {
     // Config
     const [cfg, setCfg] = useState<Record<string, string>>({});
     const [cfgLoading, setCfgLoading] = useState(false);
+    // Si la carga falla y `cfg` queda vacío, NO se pinta el formulario:
+    // parecerían valores reales los del estado por defecto
+    const [cfgError, setCfgError] = useState<string | null>(null);
     // Campos del borrador con cambios sin guardar (bloquean el auto-refresco)
     const [dirtyFields, setDirtyFields] = useState<Set<string>>(new Set());
     const [savingBlock, setSavingBlock] = useState<string | null>(null);
@@ -135,6 +143,8 @@ export const AdminPage = () => {
 
     // Tests
     const [testResult, setTestResult] = useState<Record<string, { loading: boolean; ok?: boolean; msg: string }>>({});
+    const [workerLoading, setWorkerLoading] = useState(false);
+    const [workerError, setWorkerError] = useState<string | null>(null);
     const [workerAlerts, setWorkerAlerts] = useState<WeatherAlert[]>([]);
     const [workerUsers, setWorkerUsers] = useState<WorkerUser[]>([]);
     const [nationalPrediction, setNationalPrediction] = useState<string>('Cargando...');
@@ -199,8 +209,8 @@ export const AdminPage = () => {
     useModalFocus(!!selUser, closeDrawer, drawerRef);
 
     /** Envoltorio para tests que envían mensajes reales: pide confirmación antes. */
-    const askThenRun = async (message: string, run: () => void) => {
-        const ok = await askConfirm('Envío real', message, { confirmLabel: 'Enviar' });
+    const askThenRun = async (message: string, run: () => void, opts?: { title?: string; confirmLabel?: string }) => {
+        const ok = await askConfirm(opts?.title || 'Envío real', message, { confirmLabel: opts?.confirmLabel || 'Enviar' });
         if (ok) run();
     };
 
@@ -257,25 +267,41 @@ export const AdminPage = () => {
     }, [token, autoRefresh, tab, postalModal, previewAlert, selUser, confirmReq]);
 
     const invoke = async (fn: string, body: Record<string, unknown>) => {
-        const { data, error, response } = await supabase.functions.invoke(fn, { body: { ...body, token } });
+        // Timeout de 30 s: si una Edge Function se cuelga, antes el spinner
+        // quedaba eterno sin ningún mensaje
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timeout = new Promise<never>((_, reject) => {
+            timer = setTimeout(
+                () => reject(new Error('La petición tardó demasiado (30 s): la función no responde. Inténtalo de nuevo.')),
+                30_000,
+            );
+        });
+        try {
+            const { data, error, response } = await Promise.race([
+                supabase.functions.invoke(fn, { body: { ...body, token } }),
+                timeout,
+            ]);
 
-        // El cliente de Supabase resume los fallos HTTP como "non-2xx status code".
-        // La Edge Function devuelve el motivo real en el body JSON → lo extraemos aquí.
-        if (error) {
-            const real = await extractFnError(response, error);
-            if (real.sessionExpired) logout(real.message);
-            throw new Error(real.message);
+            // El cliente de Supabase resume los fallos HTTP como "non-2xx status code".
+            // La Edge Function devuelve el motivo real en el body JSON → lo extraemos aquí.
+            if (error) {
+                const real = await extractFnError(response, error);
+                if (real.sessionExpired) logout(real.message);
+                throw new Error(real.message);
+            }
+            if (data && data.success === false) {
+                if (String(data.error || '').includes('Sesión')) logout();
+                // El Worker devuelve el detalle del fallo en `text` (p. ej. la
+                // respuesta completa de una TestCard); antes se descartaba y quedaba
+                // un genérico "Error en la API" que hacía inanalizables los tests.
+                const detail = typeof data.text === 'string' ? data.text.trim() : '';
+                const msg = data.error || (detail ? (detail.length > 2000 ? `${detail.slice(0, 2000)}…` : detail) : 'Error en la API');
+                throw new Error(msg);
+            }
+            return data;
+        } finally {
+            if (timer !== undefined) clearTimeout(timer);
         }
-        if (data && data.success === false) {
-            if (String(data.error || '').includes('Sesión')) logout();
-            // El Worker devuelve el detalle del fallo en `text` (p. ej. la
-            // respuesta completa de una TestCard); antes se descartaba y quedaba
-            // un genérico "Error en la API" que hacía inanalizables los tests.
-            const detail = typeof data.text === 'string' ? data.text.trim() : '';
-            const msg = data.error || (detail ? (detail.length > 2000 ? `${detail.slice(0, 2000)}…` : detail) : 'Error en la API');
-            throw new Error(msg);
-        }
-        return data;
     };
     const callApi = (body: Record<string, unknown>) => invoke('admin-api', body);
     const callWorker = (body: Record<string, unknown>) => invoke('admin-worker', body);
@@ -356,12 +382,13 @@ export const AdminPage = () => {
         );
         if (!ok) return;
         try {
-            await callApi({ action: 'delete', userId: u.id, targetEmail: u.email });
+            const res = await callApi({ action: 'delete', userId: u.id, targetEmail: u.email });
             setUsers(prev => prev.filter(x => x.id !== u.id));
             if (stats) setStats({ ...stats, total: stats.total - 1 });
             logAudit(`Usuario eliminado: ${u.email}`);
             if (selUser?.id === u.id) setSelUser(null);
-            notify('ok', `${u.email} eliminado`);
+            if (res && typeof res.warning === 'string' && res.warning) notify('err', res.warning);
+            else notify('ok', `${u.email} eliminado`);
         } catch (err) { notify('err', err instanceof Error ? err.message : 'Error al eliminar'); }
     };
 
@@ -370,6 +397,7 @@ export const AdminPage = () => {
         if (isFresh('alertas') && !force) return;
         if (!beginLoad('alertas')) return;
         setAlertsLoading(true);
+        setWeatherError(null);
         try {
             const params: Record<string, string> = { limit: form.limit || '100' };
             if (form.severity) params.severity = form.severity;
@@ -379,7 +407,10 @@ export const AdminPage = () => {
             setAlerts(data.alerts || []);
             setWStats(data.stats || { extreme: 0, severe: 0, moderate: 0, minor: 0, total: 0 });
             markLoaded('alertas');
-        } catch (err) { notify('err', err instanceof Error ? err.message : 'Error cargando alertas'); }
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Error cargando alertas';
+            setWeatherError(msg); notify('err', msg);
+        }
         finally { setAlertsLoading(false); endLoad('alertas'); }
     };
 
@@ -388,6 +419,7 @@ export const AdminPage = () => {
         if (isFresh('logs') && !force) return;
         if (!beginLoad('logs')) return;
         setLogsLoading(true);
+        setLogsError(null);
         try {
             const params: Record<string, string> = { limit: form.limit || '100' };
             if (form.type) params.type = form.type;
@@ -397,7 +429,10 @@ export const AdminPage = () => {
             setLogs(data.logs || []);
             setLStats(data.stats || { email: 0, telegram: 0, push: 0, total: 0 });
             markLoaded('logs');
-        } catch (err) { notify('err', err instanceof Error ? err.message : 'Error cargando notificaciones'); }
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Error cargando notificaciones';
+            setLogsError(msg); notify('err', msg);
+        }
         finally { setLogsLoading(false); endLoad('logs'); }
     };
 
@@ -479,6 +514,7 @@ export const AdminPage = () => {
         if (isFresh('mapa') && !force) return;
         if (!beginLoad('mapa')) return;
         setMapLoading(true);
+        setMapError(null);
         try {
             const data = await fetchActiveAlerts(force);
             setMapAlerts(data.alerts || []);
@@ -486,7 +522,10 @@ export const AdminPage = () => {
             // La base de CP es estática: solo se pide si falta (presencia, sin
             // TTL) → el auto-refresco del mapa no vuelve a bajar las 38 páginas
             if (!loaded.current.has('postal')) await loadPostalCodes();
-        } catch (err) { notify('err', err instanceof Error ? err.message : 'Error cargando el mapa'); }
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Error cargando el mapa';
+            setMapError(msg); notify('err', msg);
+        }
         finally { setMapLoading(false); endLoad('mapa'); }
     };
 
@@ -524,13 +563,18 @@ export const AdminPage = () => {
         if (isFresh('config') && !force) return;
         if (!beginLoad('config')) return;
         setCfgLoading(true);
+        setCfgError(null);
         try {
             const data = await callWorker({ action: 'get-config' });
             setCfg(data.config || {});
+            auditRef.current = parseAudit(data.config?.admin_audit_log);
             // No pisamos el borrador si hay cambios sin guardar (p. ej. por auto-refresco)
             if (!dirtyRef.current) syncCfgDraft(data.config || {});
             markLoaded('config');
-        } catch (err) { notify('err', err instanceof Error ? err.message : 'Error cargando configuración'); }
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Error cargando configuración';
+            setCfgError(msg); notify('err', msg);
+        }
         finally { setCfgLoading(false); endLoad('config'); }
     };
 
@@ -546,10 +590,19 @@ export const AdminPage = () => {
         }
     };
 
+    // Registro de auditoría: se encadena en serie para que dos acciones seguidas
+    // no se pisen (antes cada entrada leía `cfg` en crudo y la segunda pisaba a
+    // la primera porque ninguna esperaba a guardar la anterior)
+    const auditRef = useRef<AuditEntry[] | null>(null);
+    const auditChain = useRef<Promise<void>>(Promise.resolve());
     const logAudit = (what: string) => {
         const entry: AuditEntry = { t: new Date().toISOString(), who: sessionStorage.getItem(ADMIN_USER_KEY) || 'admin', what };
-        const next = [entry, ...parseAudit(cfg.admin_audit_log)].slice(0, 100);
-        void saveRawConfig('admin_audit_log', JSON.stringify(next));
+        auditChain.current = auditChain.current.then(async () => {
+            const base = auditRef.current ?? parseAudit(cfg.admin_audit_log);
+            const next = [entry, ...base].slice(0, 100);
+            auditRef.current = next;
+            await saveRawConfig('admin_audit_log', JSON.stringify(next));
+        });
     };
 
     /**
@@ -597,6 +650,8 @@ export const AdminPage = () => {
     const loadWorkerData = async (force = false) => {
         if (isFresh('tests') && !force) return;
         if (!beginLoad('tests')) return;
+        setWorkerLoading(true);
+        setWorkerError(null);
         try {
             const [alertsRes, usersRes, predRes] = await Promise.allSettled([
                 fetchActiveAlerts(force),
@@ -647,8 +702,19 @@ export const AdminPage = () => {
             setNationalPrediction(predRes.status === 'fulfilled'
                 ? (predRes.value.data?.text || predRes.value.text || 'Sin datos')
                 : 'Error cargando la predicción nacional');
-            markLoaded('tests');
-        } finally { endLoad('tests'); }
+
+            // Si fallaron las tres fuentes y no hay datos previos, avisamos en
+            // pantalla (antes los selects quedaban con "No hay datos disponibles"
+            // sin explicar por qué)
+            const allFailed = alertsRes.status === 'rejected' && usersRes.status === 'rejected' && predRes.status === 'rejected';
+            if (allFailed && fAlerts.length === 0 && fUsers.length === 0) {
+                setWorkerError('No se pudieron cargar los datos de tests (alertas, usuarios y predicción nacional). Comprueba la conexión y reintenta.');
+            } else {
+                markLoaded('tests');
+            }
+        } catch (err) {
+            setWorkerError(err instanceof Error ? err.message : 'Error cargando los datos de tests');
+        } finally { setWorkerLoading(false); endLoad('tests'); }
     };
 
     const runTest = async (id: string, path: string, params?: Record<string, string>, showImage = false) => {
@@ -684,16 +750,26 @@ export const AdminPage = () => {
 
     const runTwitterIntent = async () => {
         setTestResult(prev => ({ ...prev, twitter: { loading: true, msg: 'Preparando...' } }));
+        // Se abre la ventana de forma síncrona (mismo gesto del clic): si se hace
+        // tras el await, los navegadores la bloquean como popup no solicitado
+        const popup = window.open('about:blank', '_blank');
         try {
             const data = await callWorker({ action: 'run-test', path: '/test-twitter' });
             const text = data.data?.text;
             if (text) {
-                window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(text), '_blank');
-                setTestResult(prev => ({ ...prev, twitter: { loading: false, ok: true, msg: `Ventana de publicación abierta con texto:\n\n"${text}"` } }));
+                if (popup) {
+                    popup.location.href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text);
+                    setTestResult(prev => ({ ...prev, twitter: { loading: false, ok: true, msg: `Ventana de publicación abierta con texto:\n\n"${text}"` } }));
+                } else {
+                    // Popup bloqueado: se muestra el texto para copiarlo a mano
+                    setTestResult(prev => ({ ...prev, twitter: { loading: false, ok: false, msg: `El navegador bloqueó la ventana. Texto para publicar:\n\n"${text}"` } }));
+                }
             } else {
+                popup?.close();
                 setTestResult(prev => ({ ...prev, twitter: { loading: false, ok: false, msg: data.text || 'Error al generar el texto' } }));
             }
         } catch (err) {
+            popup?.close();
             setTestResult(prev => ({ ...prev, twitter: { loading: false, ok: false, msg: err instanceof Error ? err.message : 'Error' } }));
         }
     };
@@ -809,6 +885,10 @@ export const AdminPage = () => {
         setPostalProgress({ done: 0, loading: false });
         setSearch(''); setAlertQuery(''); setAlertLimit(20);
         setUserFilter('all'); setUserProv(''); setOpenAlert(null);
+        // Errores de carga y estado de tests de la sesión anterior
+        setWeatherError(null); setLogsError(null); setCfgError(null); setMapError(null);
+        setWorkerError(null); setWorkerLoading(false);
+        auditRef.current = null; auditChain.current = Promise.resolve();
         testSel.reset();
         setLastRefresh(null);
         setUsername(''); setPassword('');
@@ -953,7 +1033,9 @@ export const AdminPage = () => {
             last: aemetLast,
             state: !aemetLast ? 'unknown' : aemetAge > aemetMaxMs ? 'down' : aemetAge > aemetMaxMs * 0.7 ? 'warn' : 'ok',
             hint: `cada ${intervalMin} min`,
-            test: { id: 'svc-cron', path: '/test-cron' },
+            // El cron equivale al automático: descarga y procesa alertas reales,
+            // lo que puede disparar notificaciones a los usuarios → confirmación
+            test: { id: 'svc-cron', path: '/test-cron', confirm: 'Ejecutar el cron descarga y procesa alertas reales: puede enviar notificaciones a los usuarios. ¿Continuar?' },
         });
 
         // Resumen Telegram: máx. 26 h entre envíos
@@ -1447,6 +1529,16 @@ export const AdminPage = () => {
                     <SearchBox value={alertQuery} onChange={v => { setAlertQuery(v); setAlertLimit(20); }}
                         placeholder="Buscar por título, zona o ID..." />
                 </div>
+                {weatherError && (
+                    <div className="mx-4 mt-4 bg-[var(--err-tint)] border border-[var(--err-border)] rounded-xl px-4 py-3 flex items-center gap-2">
+                        <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 17 }}>error</span>
+                        <p className="text-xs text-[var(--err-ink)] flex-1">No se pudieron cargar las alertas: {weatherError}</p>
+                        <button onClick={() => loadWeather(true, wForm)} disabled={alertsLoading}
+                            className={`${BTN} px-3 py-1.5 bg-surface border border-line text-ink-700 hover:border-brand/60`}>
+                            {alertsLoading ? 'Reintentando…' : 'Reintentar'}
+                        </button>
+                    </div>
+                )}
                 {alertsLoading ? <Loading rows={5} text="Consultando el servicio AEMET..." /> : alerts.length === 0 ? (
                     <Empty icon="weather_sunny" title="Sin resultados" sub="Prueba a cambiar los filtros de búsqueda" />
                 ) : alertList.length === 0 ? (
@@ -1564,6 +1656,16 @@ export const AdminPage = () => {
             </div>
 
             <Card icon="notifications" title="Historial de notificaciones" sub={`${logs.length} registros mostrados`} pad={false}>
+                {logsError && (
+                    <div className="mx-4 mt-4 bg-[var(--err-tint)] border border-[var(--err-border)] rounded-xl px-4 py-3 flex items-center gap-2">
+                        <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 17 }}>error</span>
+                        <p className="text-xs text-[var(--err-ink)] flex-1">No se pudo cargar el historial: {logsError}</p>
+                        <button onClick={() => loadLogs(true, lForm)} disabled={logsLoading}
+                            className={`${BTN} px-3 py-1.5 bg-surface border border-line text-ink-700 hover:border-brand/60`}>
+                            {logsLoading ? 'Reintentando…' : 'Reintentar'}
+                        </button>
+                    </div>
+                )}
                 {logsLoading ? <Loading rows={5} text="Cargando notificaciones..." /> : (
                     <DataTable<NotifLog>
                         columns={[
@@ -1774,6 +1876,7 @@ export const AdminPage = () => {
 
             <PostalTools
                 postal={postal}
+                onImported={r => logAudit(`Importación CSV de CP: ${r.ok} guardados · ${r.unchanged} sin cambios · ${r.failed} fallidos (${r.total} filas leídas)`)}
                 onSave={async m => {
                     await callWorker({
                         action: 'save-postal-code',
@@ -1979,6 +2082,18 @@ export const AdminPage = () => {
 
     const renderMapa = () => (
         <div className="space-y-5">
+            {mapError && (
+                <div className="bg-[var(--err-tint)] border border-[var(--err-border)] rounded-xl px-4 py-3 flex items-center gap-2">
+                    <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 17 }}>error</span>
+                    <p className="text-xs text-[var(--err-ink)] flex-1">
+                        No se pudieron cargar los datos del mapa (se muestran los últimos datos disponibles): {mapError}
+                    </p>
+                    <button onClick={() => loadMapData(true)} disabled={mapLoading}
+                        className={`${BTN} px-3 py-1.5 bg-surface border border-line text-ink-700 hover:border-brand/60`}>
+                        {mapLoading ? 'Reintentando…' : 'Reintentar'}
+                    </button>
+                </div>
+            )}
             <div className="grid grid-cols-3 gap-3">
                 <StatChip label="CP con alertas" value={mapPoints.length} color={ADMIN_HEX.brand} />
                 <StatChip label="Alertas activas" value={mapAlerts.length} color={ADMIN_HEX.err} />
@@ -2006,8 +2121,27 @@ export const AdminPage = () => {
                     {dirtyFields.size} cambio{dirtyFields.size > 1 ? 's' : ''} sin guardar
                 </span>
             ) : undefined}>
-            {cfgLoading ? <Loading rows={4} text="Cargando configuración..." /> : (
+            {cfgLoading ? <Loading rows={4} text="Cargando configuración..." /> : cfgError && Object.keys(cfg).length === 0 ? (
+                <div className="bg-[var(--err-tint)] border border-[var(--err-border)] rounded-xl px-4 py-3 flex items-center gap-2">
+                    <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 17 }}>error</span>
+                    <p className="text-xs text-[var(--err-ink)] flex-1">
+                        No se pudo cargar la configuración ({cfgError}). No se muestran valores para no confundirlos con la configuración real.
+                    </p>
+                    <button onClick={() => loadConfig(true)}
+                        className={`${BTN} px-3 py-1.5 bg-surface border border-line text-ink-700 hover:border-brand/60`}>
+                        Reintentar
+                    </button>
+                </div>
+            ) : (
                 <div className="space-y-7">
+                    {cfgError && (
+                        <div className="bg-[var(--err-tint)] border border-[var(--err-border)] rounded-xl px-4 py-3 flex items-center gap-2">
+                            <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 17 }}>error</span>
+                            <p className="text-xs text-[var(--err-ink)] flex-1">
+                                No se pudo actualizar la configuración (se muestran los últimos datos cargados): {cfgError}
+                            </p>
+                        </div>
+                    )}
                     <ConfigBlock title="Previsión Diaria" icon="wb_twilight">
                         <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
                             <div className="flex-1">
@@ -2156,6 +2290,7 @@ export const AdminPage = () => {
                                         const ok = await askConfirm('Borrar registro de actividad', '¿Borrar todo el registro de actividad del panel? Esta acción no se puede deshacer.', { confirmLabel: 'Borrar' });
                                         if (!ok) return;
                                         void saveRawConfig('admin_audit_log', '[]');
+                                        auditRef.current = [];
                                         notify('ok', 'Registro de actividad borrado');
                                     }}
                                         className={`${BTN} px-3 py-1.5 bg-surface border border-line text-[var(--err-ink)] hover:bg-[var(--err-tint)] hover:border-[var(--err-border)]`}>
@@ -2181,6 +2316,20 @@ export const AdminPage = () => {
 
             <CiStatus />
 
+            {workerError && (
+                <div className="bg-[var(--err-tint)] border border-[var(--err-border)] rounded-2xl px-4 py-3 flex items-center gap-2.5">
+                    <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 18 }}>error</span>
+                    <p className="text-xs text-[var(--err-ink)] flex-1">{workerError}</p>
+                    <button onClick={() => void loadWorkerData(true)} disabled={workerLoading}
+                        className={`${BTN} px-3 py-1.5 bg-surface border border-line text-ink-700 hover:border-brand/60`}>
+                        {workerLoading ? 'Reintentando…' : 'Reintentar'}
+                    </button>
+                </div>
+            )}
+            {workerLoading && workerAlerts.length === 0 && workerUsers.length === 0 && (
+                <Loading rows={3} text="Cargando alertas y usuarios para los tests..." />
+            )}
+
             <TestSection icon="hub" title="Conectividad y Salud del Sistema" sub="Verificación directa del estado de conexión con cada servicio esencial">
                 <TestCard badge="WORKER" badgeClass="bg-emerald-100 text-emerald-800" title="Cloudflare Worker"
                     desc="Prueba el endpoint /health del Worker y verifica que la sesión interna y el proxy de Supabase funcionan."
@@ -2200,7 +2349,12 @@ export const AdminPage = () => {
                 <TestCard badge="AEMET" badgeClass="bg-orange-100 text-orange-700" title="Ejecutar Cron"
                     desc="Descarga y procesa manualmente las alertas activas. Equivale al cron automático."
                     btnClass="bg-alert-orange" label="Ejecutar Proceso"
-                    onClick={() => runTest('cron', '/test-cron')} result={testResult.cron} />
+                    onClick={() => void askThenRun(
+                        'Ejecutar el cron descarga y procesa alertas reales: puede enviar notificaciones a los usuarios. ¿Continuar?',
+                        () => runTest('cron', '/test-cron'),
+                        { title: 'Ejecutar cron', confirmLabel: 'Ejecutar' },
+                    )}
+                    result={testResult.cron} />
                 <TestCard badge="AEMET" badgeClass="bg-orange-100 text-orange-700" title="Generar Mapa"
                     desc="Genera el mapa estático de la Península con las alertas activas en tiempo real."
                     btnClass="bg-alert-orange" label="Ver Mapa"

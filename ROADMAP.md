@@ -9,7 +9,7 @@
 ## Versión actual
 
 - **Versión**: 3.0.6 (`package.json`)
-- **Último foco**: enrutado a react-router, estado del CI en el admin, cobertura de tests (107), consolidación de docs y revisión completa del user flow (24 hallazgos: **críticos ✅ y altos ✅ resueltos**; quedan los Medios).
+- **Último foco**: enrutado a react-router, estado del CI en el admin, cobertura de tests (105), consolidación de docs y revisión completa del user flow (26 hallazgos: **críticos ✅, altos ✅ y medios ✅ resueltos** — con 1 aplazado: i18n).
 
 ---
 
@@ -39,16 +39,20 @@
 
 ## Revisión del user flow — Medios
 
-- ⬜ **Perfil con datos falsos**: "Suscripción Premium" y fallback `Carlos Rodríguez / carlos@meteoalerta.es` (`NuevaPage.tsx:1967`); botón de avatar sin `onClick`.
-- ⬜ **Teléfono**: el EULA §3 lo exige y ToS §3 dice "en Ajustes", pero el campo no existe en ninguna parte (ni registro ni Ajustes).
-- ⬜ **Idioma `en` inalcanzable**: `setLanguage` existe pero ningún componente lo llama.
-- ⬜ **Links de compartir hardcodeados** a `alertasmeteo.vercel.app` (`NuevaPage.tsx:460-488`).
-- ⬜ **Predicción/contacto**: el formulario de contacto reutiliza `send-confirmation` con footer de baja → quien escribe a soporte recibe un enlace de borrado de cuenta (`send-confirmation/index.ts:111-126`).
-- ⬜ **Admin**: `window.open` tras `await` (popup bloqueado en X, `AdminPage.tsx:646`); cron sin confirmación (`AdminPage.tsx:900,2135`); auditoría con carrera y sin `await` (`AdminPage.tsx:510`); importación CSV de CP sin auditar; sin timeout en `invoke` (spinner eterno si una Function se cuelga).
-- ⬜ **Admin: errores de carga solo toast** (Alertas `:351`, Notificaciones `:368`, Config `:494`, Mapa `:451`) — en Mapa el fallo muestra "Sin alertas activas" (engañoso); en Config pinta `cfg={}` pareciendo valores reales.
-- ⬜ **Admin: `loadWorkerData` sin Loading/Empty** (`AdminPage.tsx:558-610`): selects con "No hay datos disponibles" sin explicar el fallo.
-- ⬜ **Borrado de usuario con fallo parcial**: `admin-api/index.ts:112` borra `public.users` antes que `auth.users`; si lo segundo falla → 500 y el cliente muestra error pero la fila ya no existe.
-- ⬜ **Código muerto a limpiar**: `AlertFilter.tsx` (sin imports), `public/sw-push.js` (SW duplicado), `resetPassword`/`updatePassword`/`validatePhone` sin consumidor, claves i18n `form.eula*` huérfanas.
+- ✅ **Perfil con datos falsos**: eliminado el fallback "Carlos Rodríguez / carlos@meteoalerta.es" y "Suscripción Premium" (ahora muestra el nombre o email real de la cuenta y "Alertas Meteo"); el badge de editar avatar (sin `onClick`) se quitó al no existir subida de avatar.
+- ✅ **Teléfono**: la documentación ya no lo menciona — ToS §3 (vinculación por bot, sin "teléfono en Ajustes"), ToS §5 (datos eliminados sin teléfono) y Política de Privacidad §1 (solo "Telegram ID (Opcional)"); el EULA ya estaba sin teléfono tras la unificación.
+- ⏸️ **Idioma `en` inalcanzable**: *aplazado por decisión del usuario* junto con «Internacionalización completa» (Medio plazo). La app está casi toda en español hardcodeado; un selector ahora produciría una interfaz mixta. `setLanguage` queda sin consumidor hasta que se retome el i18n.
+- ✅ **Links de compartir hardcodeados**: helper `alertLink()` con `window.location.origin` para compartir por WhatsApp/Telegram/copy (el enlace legal del ToS conserva el dominio canónico).
+- ✅ **Formulario de contacto**: `send-confirmation` ya no incluye el footer "Darse de baja y eliminar mi cuenta" en los emails de contacto (iban al buzón de soporte); solo queda el pie automático neutro.
+- ✅ **Admin: varios**:
+  - `window.open` de X se abre **síncrono** (antes tras el `await` → popup bloqueado; si aún así se bloquea, se ofrece el texto para copiar).
+  - **Cron con confirmación**: tile de servicios y TestCard "Ejecutar Cron" piden confirmación (puede enviar notificaciones reales); `askThenRun` acepta título/etiqueta propios.
+  - **Auditoría sin carrera**: `logAudit` se serializa en una cadena con `auditRef` (dos acciones seguidas ya no se pisan); la importación CSV de CP ahora **queda auditada** (`onImported` en `PostalTools`).
+  - **Timeout de 30 s en `invoke()`**: si una Edge Function se cuelga se muestra "La petición tardó demasiado…" en vez de un spinner eterno.
+- ✅ **Admin: errores de carga solo toast**: estados en línea con botón **Reintentar** en Alertas, Notificaciones, Mapa y Configuración; en Config, si falla y `cfg` está vacío **no se pinta el formulario** (evita confundir los valores por defecto con los reales) y en Mapa se avisa en vez de enseñar "Sin alertas activas" engañoso.
+- ✅ **Admin: `loadWorkerData` sin Loading/Empty**: ahora expone `workerLoading`/`workerError` con banner de error + **Reintentar** y esqueleto de carga en la pestaña Tests (los selects ya no quedan con "No hay datos disponibles" sin explicación).
+- ✅ **Borrado de usuario con fallo parcial**: `admin-api` borra primero `auth.users` (si falla, no se borra nada) y después `public.users`; si esto último falla responde `success + warning` que el panel muestra. *(Requiere redesplegar la function: `supabase functions deploy admin-api`.)*
+- ✅ **Código muerto a limpiar**: eliminados `AlertFilter.tsx`, `public/sw-push.js` (el SW real es `src/sw.ts`), `validatePhone` (y sus 2 tests → 105 en total) y las claves huérfanas `form.eula*`; `resetPassword`/`updatePassword` ya tienen consumidor desde los críticos.
 
 ## Próximos pasos (corto plazo)
 
@@ -62,7 +66,7 @@
 - ✅ **README en español** (o bilingüe) + enlaces a toda la documentación nueva. (ver commit `11349fa`)
 - ✅ Revisar la **política RLS abierta** (`Allow all auth users to read all profiles`) — eliminada del esquema; el admin usa `admin-api` con Service Role. *(migración: `drop policy if exists ...` en Supabase)*
 - ✅ Añadir **CI en GitHub Actions** (lint + test + build en cada PR). Activo en `.github/workflows/ci.yml`.
-- ✅ Completar **cobertura de tests** (componentes y hooks principales): 14 archivos / 107 tests.
+- ✅ Completar **cobertura de tests** (componentes y hooks principales): 14 archivos / 105 tests.
 - ✅ **Arreglar el enrutado** → migrado a `react-router-dom` (rutas declarativas, 404, `<Link>`, `useSearchParams`).
 
 ## Medio plazo

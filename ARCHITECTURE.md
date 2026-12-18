@@ -44,7 +44,6 @@ alertasmeteo/
 │   │   ├── MapView.tsx         # Mapa Leaflet con capas de severidad
 │   │   ├── MapControls.tsx     # Controles de mapa (zoom, localizar)
 │   │   ├── AlertCard.tsx       # Tarjeta de alerta (lista/detalle)
-│   │   ├── AlertFilter.tsx     # Filtros por tipo y severidad
 │   │   ├── AlertDynamics.tsx   # Dinámica temporal de alertas
 │   │   ├── AdminPage.tsx       # Panel de administración (/admin)
 │   │   ├── AdminMap.tsx        # Mapa compartido del admin

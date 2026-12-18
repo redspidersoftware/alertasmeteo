@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateEmail, validatePhone, validatePostalCode } from './userService';
+import { validateEmail, validatePostalCode } from './userService';
 
 describe('validateEmail', () => {
     it('acepta emails válidos', () => {
@@ -15,26 +15,6 @@ describe('validateEmail', () => {
         expect(validateEmail('@dominio.com')).toBe(false);
         expect(validateEmail('user dominio.com')).toBe(false);
         expect(validateEmail('user@dominio')).toBe(false);
-    });
-});
-
-describe('validatePhone', () => {
-    it('acepta móviles y fijos españoles con o sin prefijo', () => {
-        expect(validatePhone('612345678')).toBe(true);
-        expect(validatePhone('712345678')).toBe(true);
-        expect(validatePhone('912345678')).toBe(true);
-        expect(validatePhone('612 345 678')).toBe(true);
-        expect(validatePhone('+34612345678')).toBe(true);
-        expect(validatePhone('0034612345678')).toBe(true);
-        expect(validatePhone('34612345678')).toBe(true);
-    });
-
-    it('rechaza números inválidos', () => {
-        expect(validatePhone('')).toBe(false);
-        expect(validatePhone('512345678')).toBe(false);
-        expect(validatePhone('61234567')).toBe(false);
-        expect(validatePhone('6123456789')).toBe(false);
-        expect(validatePhone('abcdefghi')).toBe(false);
     });
 });
 

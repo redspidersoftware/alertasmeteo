@@ -579,9 +579,13 @@ export const NuevaPage = () => {
     : null;
 
   // Share an alert
+  // Enlace canónico según el dominio desde el que se navega (antes estaba
+  // hardcodeado a alertasmeteo.vercel.app y los previews/deploy de prueba
+  // compartían un enlace ajeno al sitio real).
+  const alertLink = (id: string) => `${window.location.origin}/?alert=${encodeURIComponent(id)}`;
   const shareAlert = async (alert: WeatherAlert) => {
     const severityLabel = alert.severity === 'red' ? 'ROJA' : alert.severity === 'orange' ? 'NARANJA' : 'AMARILLA';
-    const text = `⚠️ ALERTA ${severityLabel}: ${alert.event}\n📍 ${alert.area}\n\n${alert.description ? alert.description.substring(0, 200) + '...' : ''}\n\n🔗 Ver en MeteoAlerta: https://alertasmeteo.vercel.app/?alert=${encodeURIComponent(alert.id)}`;
+    const text = `⚠️ ALERTA ${severityLabel}: ${alert.event}\n📍 ${alert.area}\n\n${alert.description ? alert.description.substring(0, 200) + '...' : ''}\n\n🔗 Ver en MeteoAlerta: ${alertLink(alert.id)}`;
 
     if (navigator.share) {
       try {
@@ -598,18 +602,18 @@ export const NuevaPage = () => {
 
   const shareAlertWhatsApp = (alert: WeatherAlert) => {
     const severityLabel = alert.severity === 'red' ? 'ROJA' : alert.severity === 'orange' ? 'NARANJA' : 'AMARILLA';
-    const text = `⚠️ ALERTA ${severityLabel}: ${alert.event}\n📍 ${alert.area}\n\n🔗 Ver: https://alertasmeteo.vercel.app/?alert=${encodeURIComponent(alert.id)}`;
+    const text = `⚠️ ALERTA ${severityLabel}: ${alert.event}\n📍 ${alert.area}\n\n🔗 Ver: ${alertLink(alert.id)}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   };
 
   const shareAlertTelegram = (alert: WeatherAlert) => {
     const severityLabel = alert.severity === 'red' ? 'ROJA' : alert.severity === 'orange' ? 'NARANJA' : 'AMARILLA';
-    const text = `⚠️ ALERTA ${severityLabel}: ${alert.event}\n📍 ${alert.area}\n\n🔗 Ver: https://alertasmeteo.vercel.app/?alert=${encodeURIComponent(alert.id)}`;
-    window.open(`https://t.me/share/url?url=${encodeURIComponent('https://alertasmeteo.vercel.app/?alert=' + alert.id)}&text=${encodeURIComponent(text)}`, '_blank');
+    const text = `⚠️ ALERTA ${severityLabel}: ${alert.event}\n📍 ${alert.area}\n\n🔗 Ver: ${alertLink(alert.id)}`;
+    window.open(`https://t.me/share/url?url=${encodeURIComponent(alertLink(alert.id))}&text=${encodeURIComponent(text)}`, '_blank');
   };
 
   const copyAlertLink = (alert: WeatherAlert) => {
-    navigator.clipboard.writeText(`https://alertasmeteo.vercel.app/?alert=${encodeURIComponent(alert.id)}`);
+    navigator.clipboard.writeText(alertLink(alert.id));
     setCopiedLinkId(alert.id);
     window.setTimeout(() => setCopiedLinkId(null), 2000);
   };
@@ -2318,13 +2322,12 @@ export const NuevaPage = () => {
                                 <span className="material-symbols-outlined text-brand-ink text-[40px]">account_circle</span>
                               )}
                             </div>
-                            <div className="absolute bottom-0 right-0 bg-brand text-white p-1 rounded-full border-2 border-white">
-                              <span className="material-symbols-outlined text-[16px]">edit</span>
-                            </div>
                           </div>
                           <div className="text-center md:text-left flex-1">
-                            <h2 className="text-xl font-bold text-ink">{user?.name || 'Carlos Rodríguez'}</h2>
-                            <p className="text-base text-ink-700">Suscripción Premium • {user?.email || 'carlos@meteoalerta.es'}</p>
+                            <h2 className="text-xl font-bold text-ink">{user?.name || user?.email || 'Tu cuenta'}</h2>
+                            <p className="text-base text-ink-700">
+                              Alertas Meteo{user?.name && user?.email ? ` • ${user.email}` : ''}
+                            </p>
                             <div className="mt-2 flex items-center justify-center md:justify-start gap-2">
                               <span className="text-xs font-bold text-ink-700">CP:</span>
                               <input 
@@ -2875,7 +2878,7 @@ export const NuevaPage = () => {
                     MeteoAlerta España ofrece la posibilidad de sincronizar su cuenta con un Bot de Telegram oficial (<code className="bg-surface-3 px-1 py-0.5 rounded text-xs font-bold">@alertasMeteoBot</code>) para la recepción de alertas meteorológicas automatizadas y previsiones diarias.
                   </p>
                   <ul className="list-disc list-inside space-y-1 text-[12px] pl-1">
-                    <li><strong>Configuración manual:</strong> El usuario es responsable de realizar la vinculación inicial a través del bot e introducir su número de teléfono de contacto en su panel de Ajustes si desea activar ciertas notificaciones.</li>
+                    <li><strong>Configuración manual:</strong> El usuario es responsable de realizar la vinculación inicial a través del bot de Telegram para activar las notificaciones de ese canal.</li>
                     <li><strong>Costes del servicio:</strong> El Servicio es gratuito, no obstante, MeteoAlerta España no se hace responsable de las tarifas de datos que su operador móvil pueda aplicar por la recepción de mensajes.</li>
                   </ul>
                 </div>
@@ -2900,7 +2903,7 @@ export const NuevaPage = () => {
                   <p>Respetamos plenamente su privacidad y el control de sus datos personales bajo el RGPD.</p>
                   <ul className="list-disc list-inside space-y-1 text-[12px] pl-1">
                     <li><strong>Derecho de exclusión:</strong> En cualquier momento, usted puede darse de baja del Servicio y solicitar la eliminación completa de su perfil accediendo a la página dedicada de baja.</li>
-                    <li><strong>Eliminación permanente:</strong> Al confirmar su correo electrónico y contraseña en dicha página, se eliminarán de forma inmediata e irreversible todos sus datos de nuestras bases de datos públicas y de autenticación, incluyendo preferencias de alertas, código postal, correo y número de teléfono.</li>
+                    <li><strong>Eliminación permanente:</strong> Al confirmar su correo electrónico y contraseña en dicha página, se eliminarán de forma inmediata e irreversible todos sus datos de nuestras bases de datos públicas y de autenticación, incluyendo preferencias de alertas, código postal y correo electrónico.</li>
                   </ul>
                 </div>
 
@@ -3000,7 +3003,7 @@ export const NuevaPage = () => {
                     <li><strong>Correo electrónico:</strong> Utilizado como identificador de inicio de sesión y canal para el envío opcional de alertas por email.</li>
                     <li><strong>Preferencia geográfica (Código Postal/Provincia):</strong> Exclusivamente para filtrar los avisos y alertas meteorológicas relevantes para tu zona.</li>
                     <li><strong>Suscripción Push:</strong> Para enviarte notificaciones web directas al navegador, guardamos el endpoint de red y las llaves criptográficas públicas correspondientes en Supabase de forma segura.</li>
-                    <li><strong>Número de teléfono y Telegram ID (Opcional):</strong> Si decides activar voluntariamente las alertas por SMS o a través de nuestro bot de Telegram.</li>
+                    <li><strong>Telegram ID (Opcional):</strong> Si decides activar voluntariamente las alertas a través de nuestro bot de Telegram.</li>
                   </ul>
                 </div>
 
