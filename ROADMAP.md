@@ -52,6 +52,12 @@
 
 ## Próximos pasos (corto plazo)
 
+- ⬜ **Revisar alertas sin ningún CP que las reciba / zonas AEMET sin CP** *(prioridad — empezar pronto)*: hoy la tarjeta "Cobertura de alertas" de la pestaña Códigos (`AdminPage.tsx` → `coverage`) solo lista hasta **8 alertas activas** sin cobertura, y no muestra las **zonas AEMET que no tienen ningún código postal asociado** cuando no hay alerta vigente (el problema es proactivo, no puntual). Plan:
+  1. **Inventario de brechas**: comparar el catálogo de zonas AEMET (histórico de `area_desc` de las alertas, o endpoint nuevo en el Worker si hace falta) con `postal_code_mapping` → lista de zonas con **0 CP**.
+  2. **Vista revisable**: tabla con búsqueda y paginación de esas zonas + sus alertas activas/históricas (severidad, vigencia), sin el límite de 8 actual.
+  3. **Cierre del hueco desde la vista**: alta de CP/zona con el `postalModal` existente (ya hay botón "Mapear CP") y un aviso en el admin (toast o badge) cuando aparezca una zona nueva sin CP.
+  - Reutilizar `normalizeZone`/`alertZoneKeys` (`src/components/admin/helpers.ts:173`) y el helper `orphanZones` (`helpers.ts:193`, con tests) que hoy no se usa en ninguna pantalla.
+
 - ✅ Revisar y **limpiar los archivos `*_FIX.md`** → consolidados en [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 - ✅ **README en español** (o bilingüe) + enlaces a toda la documentación nueva. (ver commit `11349fa`)
 - ✅ Revisar la **política RLS abierta** (`Allow all auth users to read all profiles`) — eliminada del esquema; el admin usa `admin-api` con Service Role. *(migración: `drop policy if exists ...` en Supabase)*
