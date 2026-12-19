@@ -96,7 +96,7 @@
 
 ---
 
-## Worker de Cloudflare — mejoras pendientes
+## Worker de Cloudflare — auditoría y mejoras
 
 > Auditoría del 19-dic-2026 sobre `C:\Users\ochen\Documents\telegramMensaje\aemet-supabase-service\src\index.ts` (~4.500 líneas, desplegado con `npx wrangler deploy`). Referencias `línea:` en ese archivo.
 
@@ -108,11 +108,11 @@
 - ⬜ **Contraseña del dashboard en claro** en la tabla `app_config` (`dashboard_pass`), legible desde cualquier query a esa tabla → guardar hash (bcrypt/scrypt) o moverla a un secret de Cloudflare.
 - ⬜ **CORS `*`** en todas las respuestas del Worker, incluidas las de login.
 
-### Robustez
+### Robustez — ✅ hechos (2026-12-19, Worker v`1b00e4c5`)
 
-- ⬜ **Sin lock en el cron** (`index.ts:31-159`): `last_alerts_check_time` se actualiza *después* de `handleAlerts`; si tarda >15 min dos ejecuciones se solapan (el dedup de `notification_logs` lo mitiga, no lo garantiza). Usar lock/flag con TTL.
-- ⬜ **Sin aviso cuando el cron falla**: si AEMET, Gmail o Supabase caen, solo se entera mirando logs → alerta automática a Telegram/email tras N fallos seguidos.
-- ⬜ **Logs sin estructura**: solo `console.*` plano (nivel, contexto, IDs) → helper de log con nivel y correlación para Cloudflare tail.
+- ✅ **Lock en el cron anti-solape**: `runAlertsCheck()` reclama un lock con TTL de 10 min (`alerts_check_lock_until` en `app_config`) **antes** de trabajar y lo libera en `finally`; si el proceso muere, el TTL lo expira solo. `last_alerts_check_time` se marca al inicio (antes se actualizaba al terminar → con ejecuciones >15 min podían solaparse dos). Si hay lock activo, la ejecución se salta con log `warn`. También se usa para el fallback cuando falla la lectura de config.
+- ✅ **Aviso automático cuando el cron falla**: `recordCronResult()` lleva el contador de fallos consecutivos por tarea (`alerts_check_fail_count`, `daily_forecast_fail_count`); se resetea al recuperarse y **a los 3 fallos seguidos avisa por Telegram** (chat de administración, sin `parse_mode` para que los mensajes de error con caracteres Markdown no rompan el envío) **con fallback a email** (GMAIL_USER), y después cada 12 fallos (≈1 h). Si Supabase está caído y no se puede persistir el contador, avisa en cuanto hay un fallo. `handleAlerts` ahora **relanza el error** (antes lo tragaba con `console.error`) para que el runner lo cuente; `/test-cron` manual sigue capturándolo.
+- ✅ **Logs estructurados**: helper `log.info/warn/error(scope, msg, ctx)` que emite **una línea JSON por evento** (`ts`, `level`, `scope`, `message` + contexto) → fácil de filtrar en Cloudflare → Workers → Logs. Aplicado a todo el flujo del cron (`scheduled`, lock, contadores, alertas, diario, Twitter) y a las entradas/salidas de `handleAlerts`. *Migración incremental pendiente del resto de `console.*` de las ~4.500 líneas (ver Mantenimiento).*
 
 ### Mantenimiento y estructura
 
