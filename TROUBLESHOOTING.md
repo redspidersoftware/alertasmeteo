@@ -65,8 +65,8 @@ Supabase exige confirmación de email por defecto. Soluciones:
 
 ### Error "No conectado" / health checks en rojo
 - El panel verifica conectividad con el Worker y Supabase. Si falla:
-  1. Abre `https://aemet-supabase-service.alertasmeteo.workers.dev/health` directamente.
-  2. Revisa el estado del Worker en el dashboard de Cloudflare.
+  1. Abre `https://aemet-supabase-service.alertasmeteo.workers.dev/` directamente: si muestra la pantalla de login del Worker, está vivo (no existe ruta `/health`; cualquier ruta sin sesión devuelve el login). Si no responde, está caído.
+  2. Revisa el estado del Worker en el dashboard de Cloudflare (o localiza su código en `C:\Users\ochen\Documents\telegramMensaje\aemet-supabase-service` y redespliega con `npx wrangler deploy`).
 
 ---
 

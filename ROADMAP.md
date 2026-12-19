@@ -63,7 +63,10 @@
   - Bonus: se aprovecha `orphanZones` (antes sin uso en pantallas) como aviso informativo de zonas de la base que AEMET no menciona.
 
 - ✅ Revisar y **limpiar los archivos `*_FIX.md`** → consolidados en [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
-- ✅ **Correos con diseño moderno**: plantilla HTML responsive compartida para los 3 correos de `send-confirmation` (prueba SMTP, contacto y preferencias) con identidad MeteoAlerta — cabecera en degradado, tarjeta, chips de severidad, botón CTA, footer con baja y soporte móvil. Los correos de alertas/informe diario los genera el Worker de Cloudflare (repo externo) y la bienvenida/recuperación usa las plantillas de Supabase (dashboard).
+- ✅ **Correos con diseño moderno**: plantilla HTML responsive con identidad MeteoAlerta — cabecera en degradado, tarjeta, chips de severidad, botón CTA, footer con baja y soporte móvil — aplicada a **todos los correos del sistema**:
+  - `send-confirmation` (Supabase): prueba SMTP, contacto y preferencias.
+  - **Worker de Cloudflare** (`C:\Users\ochen\Documents\telegramMensaje\aemet-supabase-service`, desplegado con `npx wrangler deploy`): alertas a usuarios (`getGroupedAlertsHtml`, con chip de nivel y footer de baja), recuperar contraseña, informe diario (tiles en tabla, compatibles con Outlook) y mapa por email. Helpers compartidos `maPage`/`maPill`/`maButton` en `src/index.ts`.
+  - Quedan fuera las plantillas de bienvenida/recuperación de Supabase (se editan en el dashboard) y el resto de plantillas de texto del Worker (Telegram/push, no son HTML).
 - ✅ **README en español** (o bilingüe) + enlaces a toda la documentación nueva. (ver commit `11349fa`)
 - ✅ Revisar la **política RLS abierta** (`Allow all auth users to read all profiles`) — eliminada del esquema; el admin usa `admin-api` con Service Role. *(migración: `drop policy if exists ...` en Supabase)*
 - ✅ Añadir **CI en GitHub Actions** (lint + test + build en cada PR). Activo en `.github/workflows/ci.yml`.
@@ -101,7 +104,7 @@
 | Política RLS abierta | ~~Cualquier usuario autenticado lee todos los perfiles~~ → **resuelto**: política eliminada del esquema (pendiente ejecutar el `drop policy` en Supabase). |
 | Archivos `*_FIX.md` | ~~Notas históricas~~ → **resuelto**: consolidados en TROUBLESHOOTING.md. |
 | Claves con fallback | `src/lib/supabase.ts` tiene URL/keys por defecto hardcodeadas; revisar para producción. |
-| Worker fuera del repo | El Cloudflare Worker no está en este repositorio; documentar o versionarlo aparte. |
+| Worker fuera del repo | El Cloudflare Worker no está en este repositorio (está en `C:\Users\ochen\Documents\telegramMensaje\aemet-supabase-service`, sin git); **documentada su ubicación y forma de redespliegue** en TROUBLESHOOTING.md, pero sigue sin versionarse. |
 | `dist/` versionado | `dist/` está en `.gitignore`, pero si hay artifacts sueltos, revisar. |
 | **Seguridad: firma HMAC** | `admin-api/index.ts:29` y `admin-worker/index.ts:48` comparan con `===` en vez de `timingSafeEqual` (admin-auth sí lo hace). |
 | **Seguridad: link de baja sin caducidad** | `direct-unsubscribe` firma solo `email` → el enlace es válido para siempre y reutilizable, y borra la cuenta entera. Añadir timestamp/nonce. |
