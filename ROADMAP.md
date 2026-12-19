@@ -51,7 +51,7 @@
   - **Timeout de 30 s en `invoke()`**: si una Edge Function se cuelga se muestra "La petición tardó demasiado…" en vez de un spinner eterno.
 - ✅ **Admin: errores de carga solo toast**: estados en línea con botón **Reintentar** en Alertas, Notificaciones, Mapa y Configuración; en Config, si falla y `cfg` está vacío **no se pinta el formulario** (evita confundir los valores por defecto con los reales) y en Mapa se avisa en vez de enseñar "Sin alertas activas" engañoso.
 - ✅ **Admin: `loadWorkerData` sin Loading/Empty**: ahora expone `workerLoading`/`workerError` con banner de error + **Reintentar** y esqueleto de carga en la pestaña Tests (los selects ya no quedan con "No hay datos disponibles" sin explicación).
-- ✅ **Borrado de usuario con fallo parcial**: `admin-api` borra primero `auth.users` (si falla, no se borra nada) y después `public.users`; si esto último falla responde `success + warning` que el panel muestra. *(Requiere redesplegar la function: `supabase functions deploy admin-api`.)*
+- ✅ **Borrado de usuario con fallo parcial**: `admin-api` borra primero `auth.users` (si falla, no se borra nada) y después `public.users`; si esto último falla responde `success + warning` que el panel muestra. *(Function ya redesplegada.)*
 - ✅ **Código muerto a limpiar**: eliminados `AlertFilter.tsx`, `public/sw-push.js` (el SW real es `src/sw.ts`), `validatePhone` (y sus 2 tests → 105 en total) y las claves huérfanas `form.eula*`; `resetPassword`/`updatePassword` ya tienen consumidor desde los críticos.
 
 ## Próximos pasos (corto plazo)
@@ -63,6 +63,7 @@
   - Bonus: se aprovecha `orphanZones` (antes sin uso en pantallas) como aviso informativo de zonas de la base que AEMET no menciona.
 
 - ✅ Revisar y **limpiar los archivos `*_FIX.md`** → consolidados en [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+- ✅ **Correos con diseño moderno**: plantilla HTML responsive compartida para los 3 correos de `send-confirmation` (prueba SMTP, contacto y preferencias) con identidad MeteoAlerta — cabecera en degradado, tarjeta, chips de severidad, botón CTA, footer con baja y soporte móvil. Los correos de alertas/informe diario los genera el Worker de Cloudflare (repo externo) y la bienvenida/recuperación usa las plantillas de Supabase (dashboard).
 - ✅ **README en español** (o bilingüe) + enlaces a toda la documentación nueva. (ver commit `11349fa`)
 - ✅ Revisar la **política RLS abierta** (`Allow all auth users to read all profiles`) — eliminada del esquema; el admin usa `admin-api` con Service Role. *(migración: `drop policy if exists ...` en Supabase)*
 - ✅ Añadir **CI en GitHub Actions** (lint + test + build en cada PR). Activo en `.github/workflows/ci.yml`.
