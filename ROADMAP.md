@@ -96,6 +96,39 @@
 
 ---
 
+## Worker de Cloudflare — mejoras pendientes
+
+> Auditoría del 19-dic-2026 sobre `C:\Users\ochen\Documents\telegramMensaje\aemet-supabase-service\src\index.ts` (~4.500 líneas, desplegado con `npx wrangler deploy`). Referencias `línea:` en ese archivo.
+
+### Seguridad (prioridad máxima)
+
+- ⬜ **`SESSION_SECRET` con valor por defecto peligroso** (`index.ts:222`): `env.SESSION_SECRET || 'default-secret-change-me'` → si falta el secret, **cualquiera puede forjar un token de sesión válido**. Debe fallar el arranque/uso si no está configurado, sin fallback.
+- ⬜ **Token de sesión eterno** (`index.ts:390,507`): el token es `HMAC(username)` sin timestamp ni nonce → el mismo en cada login y válido para siempre (la cookie `Max-Age=86400` es cosmética). Añadir expiración/nonce como en `admin-auth` y rotación del secret.
+- ⬜ **Login del dashboard sin rate-limit** (`index.ts:355-422`): cero delay, cero contador de intentos, sin lockout → fuerza bruta libre contra `dashboard_pass`; además la comparación `password === cleanPass` no es constante-tiempo.
+- ⬜ **Contraseña del dashboard en claro** en la tabla `app_config` (`dashboard_pass`), legible desde cualquier query a esa tabla → guardar hash (bcrypt/scrypt) o moverla a un secret de Cloudflare.
+- ⬜ **CORS `*`** en todas las respuestas del Worker, incluidas las de login.
+
+### Robustez
+
+- ⬜ **Sin lock en el cron** (`index.ts:31-159`): `last_alerts_check_time` se actualiza *después* de `handleAlerts`; si tarda >15 min dos ejecuciones se solapan (el dedup de `notification_logs` lo mitiga, no lo garantiza). Usar lock/flag con TTL.
+- ⬜ **Sin aviso cuando el cron falla**: si AEMET, Gmail o Supabase caen, solo se entera mirando logs → alerta automática a Telegram/email tras N fallos seguidos.
+- ⬜ **Logs sin estructura**: solo `console.*` plano (nivel, contexto, IDs) → helper de log con nivel y correlación para Cloudflare tail.
+
+### Mantenimiento y estructura
+
+- ⬜ **Un único archivo de ~4.500 líneas**: dashboard, login, alertas, emails, Telegram, WhatsApp, Twitter y mapa embebidos como strings gigantes → extraer módulos (`auth.ts`, `emails.ts`, `dashboard.ts`, `notifications.ts`).
+- ⬜ **Sin git, `tsconfig`, lint ni tests**: 57 archivos en la raíz (2,3 MB de `tail_logs*.txt`, `patch_*.js`, PNGs de prueba) → `git init` + `.gitignore` + `tsconfig` + eslint y borrado de artefactos históricos (la historia se ha hecho con "patch scripts", no con commits).
+- ⬜ **5 `nodemailer.createTransport` duplicados** (`index.ts:299,2351,2853,3301,3392`) → transportador único con `from` compartido.
+- ⬜ **62 usos de `: any`** y mapas de severidad/emoji duplicados en ~8 sitios → tipos estrictos y constantes compartidas (`SEVERITY` con color/emoji/etiqueta en un solo sitio).
+- ⬜ **Links de baja sin token** en los correos de alertas (mismo problema que *link de baja sin caducidad* de la deuda técnica de `direct-unsubscribe`).
+
+### Rápidos
+
+- ⬜ Unificar el `from` de los correos: `"MeteoAlerta España"` (Worker) vs `"MeteoAlerta"` (`send-confirmation`).
+- ⬜ Sacar el HTML del dashboard/embebidos a módulos o `.html` con `?raw` (legibilidad y diff).
+
+---
+
 ## Deuda técnica conocida
 
 | Útem | Detalle |
@@ -104,7 +137,7 @@
 | Política RLS abierta | ~~Cualquier usuario autenticado lee todos los perfiles~~ → **resuelto**: política eliminada del esquema (pendiente ejecutar el `drop policy` en Supabase). |
 | Archivos `*_FIX.md` | ~~Notas históricas~~ → **resuelto**: consolidados en TROUBLESHOOTING.md. |
 | Claves con fallback | `src/lib/supabase.ts` tiene URL/keys por defecto hardcodeadas; revisar para producción. |
-| Worker fuera del repo | El Cloudflare Worker no está en este repositorio (está en `C:\Users\ochen\Documents\telegramMensaje\aemet-supabase-service`, sin git); **documentada su ubicación y forma de redespliegue** en TROUBLESHOOTING.md, pero sigue sin versionarse. |
+| Worker fuera del repo | El Cloudflare Worker no está en este repositorio (está en `C:\Users\ochen\Documents\telegramMensaje\aemet-supabase-service`, sin git); **documentada su ubicación y forma de redespliegue** en TROUBLESHOOTING.md, pero sigue sin versionarse → ver sección «Worker de Cloudflare — mejoras pendientes». |
 | `dist/` versionado | `dist/` está en `.gitignore`, pero si hay artifacts sueltos, revisar. |
 | **Seguridad: firma HMAC** | `admin-api/index.ts:29` y `admin-worker/index.ts:48` comparan con `===` en vez de `timingSafeEqual` (admin-auth sí lo hace). |
 | **Seguridad: link de baja sin caducidad** | `direct-unsubscribe` firma solo `email` → el enlace es válido para siempre y reutilizable, y borra la cuenta entera. Añadir timestamp/nonce. |
