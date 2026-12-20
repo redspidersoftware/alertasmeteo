@@ -39,3 +39,16 @@ create policy "Users can insert own data"
 --
 -- MIGRATION: if the policy already exists in your database, drop it with:
 --   drop policy if exists "Allow all auth users to read all profiles" on public.users;
+
+-- 7. app_config: cerrar el acceso anónimo
+-- VERIFICADO el 20-dic-2026: con la anon key (que es pública y viaja en el
+-- bundle del frontend) cualquiera podía leer, ACTUALIZAR y BORRAR estas filas,
+-- incluida `dashboard_pass` en claro, `dashboard_user` y `admin_audit_log`
+-- (es decir: cualquiera podía cambiar la contraseña del panel y entrar).
+-- El frontend NO lee esta tabla: la consultan el Worker de Cloudflare y las
+-- Edge Functions con la Service Role key, que NO está sujeta a RLS.
+-- Con RLS habilitado y SIN políticas, solo el service_role tiene acceso.
+--
+-- MIGRATION: ejecutar en el SQL Editor de Supabase:
+--   alter table public.app_config enable row level security;
+--   revoke all on table public.app_config from anon, authenticated;

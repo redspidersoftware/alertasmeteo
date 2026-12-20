@@ -109,6 +109,12 @@
 - ✅ **CORS con lista blanca** (antes: se reflejaba cualquier `Origin` con `Allow-Credentials: true`, y los handlers llevaban `'*'` hardcodeado): solo se emite `Access-Control-Allow-Origin` para `https://alertasmeteo.vercel.app`, `https://www.alertasmeteo.vercel.app`, el propio Worker y `localhost:5173`/`127.0.0.1:5173` (desarrollo), ampliable con la variable de entorno `CORS_ORIGINS` (separada por comas). El wrapper `fetch` es la puerta única: **borra** cualquier cabecera heredada del handler y solo la reinserta si el origen está permitido; `Vary: Origin` va siempre. *Verificado en producción: origen atacante y dominio falso → sin cabecera; permitidos → eco correcto.*
 - ✅ **Rutas de test ya no son públicas** (hallazgo extra de esta revisión): `/test-cron`, `/test-notify-only`, `/test-summary` y `/test-telegram-summary` estaban **exentas de sesión** → cualquiera podía lanzar el cron real (descarga y procesa alertas, notifica a usuarios) o spamear el canal de Telegram. El panel no las llama a pelo: pasa por el proxy `admin-worker`, que autentica contra el Worker con cookie, así que ahora exigen sesión como el resto de rutas.
 - ⬜ **Endpoints de push sin autenticación**: `/api/push-subscribe` y `/api/push-unsubscribe` siguen públicos (los usa la app desde el navegador) → restringirlos a orígenes permitidos o protegerlos con una clave de aplicación para evitar darse de baja (o dar de alta) suscripciones ajenas.
+- 🔴 **`app_config` con RLS abierto a la clave anónima** *(crítico, requiere SQL en Supabase)*: comprobado el 20-dic-2026 contra producción, la `VITE_SUPABASE_ANON_KEY` (pública, va en el bundle) puede **leer, actualizar y borrar** las 16 filas de `app_config` → incluidas `dashboard_pass` **en claro**, `dashboard_user` y `admin_audit_log`. Es decir: cualquiera podía leer la contraseña del panel, cambiarla por la suya y entrar, o borrar el registro de auditoría. El frontend no usa esa tabla (lo verifican el Worker y las Edge Functions con Service Role, que no se ve afectado por RLS). **Arreglo pendiente** — ejecutar en el SQL Editor de Supabase:
+  ```sql
+  alter table public.app_config enable row level security;
+  revoke all on table public.app_config from anon, authenticated;
+  ```
+  (también documentado en `supabase_schema.sql`, punto 7). *Hecho en el mismo día: leer/anónimo y escritura/borrado verificados antes de cerrarlo.*
 
 ### Robustez — ✅ hechos (2026-12-19/20, Worker v`0de81def`)
 
