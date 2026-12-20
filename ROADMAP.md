@@ -65,7 +65,7 @@
 - ✅ Revisar y **limpiar los archivos `*_FIX.md`** → consolidados en [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 - ✅ **Correos con diseño moderno**: plantilla HTML responsive con identidad MeteoAlerta — cabecera en degradado, tarjeta, chips de severidad, botón CTA, footer con baja y soporte móvil — aplicada a **todos los correos del sistema**:
   - `send-confirmation` (Supabase): prueba SMTP, contacto y preferencias.
-  - **Worker de Cloudflare** (`C:\Users\ochen\Documents\telegramMensaje\aemet-supabase-service`, desplegado con `npx wrangler deploy`): alertas a usuarios (`getGroupedAlertsHtml`, con chip de nivel y footer de baja), recuperar contraseña, informe diario (tiles en tabla, compatibles con Outlook) y mapa por email. Helpers compartidos `maPage`/`maPill`/`maButton` en `src/index.ts`.
+  - **Worker de Cloudflare** (en [`worker/`](worker), desplegado con `npm run deploy` desde esa carpeta): alertas a usuarios (`getGroupedAlertsHtml`, con chip de nivel y footer de baja), recuperar contraseña, informe diario (tiles en tabla, compatibles con Outlook) y mapa por email. Helpers compartidos `maPage`/`maPill`/`maButton` en `worker/src/index.ts`.
   - Quedan fuera las plantillas de bienvenida/recuperación de Supabase (se editan en el dashboard) y el resto de plantillas de texto del Worker (Telegram/push, no son HTML).
 - ✅ **README en español** (o bilingüe) + enlaces a toda la documentación nueva. (ver commit `11349fa`)
 - ✅ Revisar la **política RLS abierta** (`Allow all auth users to read all profiles`) — eliminada del esquema; el admin usa `admin-api` con Service Role. *(migración: `drop policy if exists ...` en Supabase)*
@@ -98,7 +98,7 @@
 
 ## Worker de Cloudflare — auditoría y mejoras
 
-> Auditoría del 19-dic-2026 sobre `C:\Users\ochen\Documents\telegramMensaje\aemet-supabase-service\src\index.ts` (~4.500 líneas, desplegado con `npx wrangler deploy`). Referencias `línea:` en ese archivo.
+> Auditoría del 19-dic-2026 sobre `src/index.ts` del Worker (~4.500 líneas en aquel momento). El código vive ahora en [`worker/`](worker) de este repo (traído el 20-dic-2026) y son ~3.700 tras extraer el HTML a `worker/src/pages/`. Las referencias `línea:` de esta sección corresponden al archivo de la auditoría, previo a esos cambios. Despliegue: `npm run deploy` desde `worker/`.
 
 ### Seguridad — ✅ hechos (2026-12-20, Worker v`cbfaeab8`)
 
@@ -128,7 +128,7 @@
 ### Mantenimiento y estructura
 
 - ⬜ **Un único archivo de ~3.700 líneas** *(parcialmente avanzado el 2026-12-20)*: el **HTML ya está fuera** en `src/pages/*.ts` (6 páginas, ver *Rápidos*), pero dashboard, login, alertas, emails, Telegram, WhatsApp y Twitter siguen como lógica en línea dentro de `index.ts` → extraer módulos (`auth.ts`, `emails.ts`, `notifications.ts`).
-- ⬜ **Sin git, `tsconfig`, lint ni tests**: 57 archivos en la raíz (2,3 MB de `tail_logs*.txt`, `patch_*.js`, PNGs de prueba) → `git init` + `.gitignore` + `tsconfig` + eslint y borrado de artefactos históricos (la historia se ha hecho con "patch scripts", no con commits).
+- ⬜ **Sin `tsconfig`, lint ni tests propios** *(avanzado el 2026-12-20)*: el código del Worker ya está **versionado en [`worker/`](worker)** de este repo (src + `wrangler.toml` + `package.json` + `.gitignore`, validado con `npm run check`), excluido del lint/tests de la raíz a propósito (deps y globals propias de Workers). **Pendiente**: `tsconfig`/eslint/tests propios, y decidir qué hacer con los 57 archivos históricos (2,3 MB de `tail_logs*.txt`, `patch_*.js`, PNGs de prueba) que se quedaron en la carpeta antigua `C:\Users\ochen\Documents\telegramMensaje\aemet-supabase-service`.
 - ⬜ **5 `nodemailer.createTransport` duplicados** (`index.ts:299,2351,2853,3301,3392`) → transportador único con `from` compartido.
 - ⬜ **62 usos de `: any`** y mapas de severidad/emoji duplicados en ~8 sitios → tipos estrictos y constantes compartidas (`SEVERITY` con color/emoji/etiqueta en un solo sitio).
 - ⬜ **Links de baja sin token** en los correos de alertas (mismo problema que *link de baja sin caducidad* de la deuda técnica de `direct-unsubscribe`).
@@ -148,7 +148,7 @@
 | Política RLS abierta | ~~Cualquier usuario autenticado lee todos los perfiles~~ → **resuelto**: política eliminada del esquema (pendiente ejecutar el `drop policy` en Supabase). |
 | Archivos `*_FIX.md` | ~~Notas históricas~~ → **resuelto**: consolidados en TROUBLESHOOTING.md. |
 | Claves con fallback | `src/lib/supabase.ts` tiene URL/keys por defecto hardcodeadas; revisar para producción. |
-| Worker fuera del repo | El Cloudflare Worker no está en este repositorio (está en `C:\Users\ochen\Documents\telegramMensaje\aemet-supabase-service`, sin git); **documentada su ubicación y forma de redespliegue** en TROUBLESHOOTING.md, pero sigue sin versionarse → ver sección «Worker de Cloudflare — auditoría y mejoras». |
+| Worker fuera del repo | ~~El Cloudflare Worker no estaba en este repositorio~~ → **resuelto el 2026-12-20**: el código vive en [`worker/`](worker) (src + `wrangler.toml` + `package.json`), versionado con git, con `.dev.vars` fuera del control de versiones y scripts `npm run dev\|check\|deploy\|tail`. La carpeta antigua queda como respaldo histórico con los 57 archivos de depuración sin versionar. |
 | `dist/` versionado | `dist/` está en `.gitignore`, pero si hay artifacts sueltos, revisar. |
 | **Seguridad: firma HMAC** | `admin-api/index.ts:29` y `admin-worker/index.ts:48` comparan con `===` en vez de `timingSafeEqual` (admin-auth sí lo hace). |
 | **Seguridad: link de baja sin caducidad** | `direct-unsubscribe` firma solo `email` → el enlace es válido para siempre y reutilizable, y borra la cuenta entera. Añadir timestamp/nonce. |

@@ -1,0 +1,31 @@
+{
+  "name": "aemet-supabase-service",
+  "version": "1.0.0",
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "wrangler dev",
+    "check": "wrangler deploy --dry-run",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail --format pretty"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@block65/webcrypto-web-push": "^1.0.2",
+    "@supabase/supabase-js": "^2.95.3",
+    "crypto-js": "^4.2.0",
+    "nodemailer": "^8.0.1",
+    "nodemailer-smtp-transport": "^2.7.4",
+    "oauth-1.0a": "^2.2.6",
+    "resend": "^6.9.2"
+  },
+  "devDependencies": {
+    "@types/crypto-js": "^4.2.2",
+    "@types/node": "^25.2.3",
+    "@types/nodemailer": "^7.0.9",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.65.0"
+  }
+}

@@ -92,6 +92,12 @@ alertasmeteo/
 ├── scripts/
 │   ├── optimize-images.mjs     # PNG → WebP con sharp
 │   └── generate-icons.cjs      # Generación de iconos PWA
+├── worker/                     # Cloudflare Worker (aemet-supabase-service) — deps y deploy propios
+│   ├── src/
+│   │   ├── index.ts            # Cron AEMET, emails, Telegram, X, push, panel
+│   │   └── pages/              # HTML del panel (6 páginas)
+│   ├── wrangler.toml           # Cron */5 + nodejs_compat
+│   └── package.json            # npm run dev|check|deploy|tail
 ├── supabase_schema.sql         # Esquema de BD + políticas RLS
 ├── vercel.json                 # SPA rewrites
 └── vite.config.ts              # Vite + PWA (injectManifest) + chunks

@@ -1,0 +1,11 @@
+# Dependencias (node_modules/ ya lo ignora la raíz, esto es por si se usa solo)
+node_modules/
+
+# Estado local de Wrangler (caché, sesiones)
+.wrangler/
+
+# Secrets de desarrollo: NUNCA versionar (contienen tokens reales)
+.dev.vars
+
+# Logs sueltos
+*.log

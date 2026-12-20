@@ -1,0 +1,12 @@
+name = "aemet-supabase-service"
+main = "src/index.ts"
+compatibility_date = "2024-10-01"
+compatibility_flags = ["nodejs_compat"]
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+# SUPABASE_URL = "your-supabase-url"
+# SUPABASE_SERVICE_ROLE_KEY = "your-service-role-key"
+# AEMET_API_KEY = "your-aemet-api-key"

@@ -6,7 +6,9 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // 'worker' tiene su propio tsconfig/deps (Cloudflare Workers) y se valida
+  // con `npx wrangler deploy --dry-run` desde esa carpeta, no con el lint raíz
+  globalIgnores(['dist', 'worker']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
