@@ -81,13 +81,14 @@ alertasmeteo/
 │   ├── utils/relativeTime.ts   # Tiempos relativos (con test)
 │   └── test/setup.ts           # Setup de Vitest (jest-dom)
 ├── supabase/
-│   └── functions/              # Edge Functions (Deno)
+│   ├── functions/              # Edge Functions (Deno)
 │       ├── admin-auth/         # Login admin → token HMAC firmado
 │       ├── admin-api/          # API admin con Service Role (usuarios, stats)
 │       ├── admin-worker/       # Proxy admin → Cloudflare Worker (allowlist SSRF)
 │       ├── delete-user/        # Borrado de usuario (auth + tabla)
 │       ├── send-confirmation/  # Email de confirmación (SMTP + Worker)
 │       └── direct-unsubscribe/ # Baja con token HMAC (sin sesión)
+│   └── legacy/                 # SQL histórico rescatado (app_config, notification_logs)
 ├── public/                     # Assets estáticos (icons, manifest, ads.txt…)
 ├── scripts/
 │   ├── optimize-images.mjs     # PNG → WebP con sharp
@@ -96,6 +97,8 @@ alertasmeteo/
 │   ├── src/
 │   │   ├── index.ts            # Cron AEMET, emails, Telegram, X, push, panel
 │   │   └── pages/              # HTML del panel (6 páginas)
+│   ├── scripts/
+│   │   └── register-telegram-webhook.mjs  # (re)registra el webhook de Telegram
 │   ├── wrangler.toml           # Cron */5 + nodejs_compat
 │   └── package.json            # npm run dev|check|deploy|tail
 ├── supabase_schema.sql         # Esquema de BD + políticas RLS
