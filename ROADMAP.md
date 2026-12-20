@@ -115,6 +115,7 @@
   revoke all on table public.app_config from anon, authenticated;
   ```
   (también documentado en `supabase_schema.sql`, punto 7). *Hecho en el mismo día: leer/anónimo y escritura/borrado verificados antes de cerrarlo.*
+- ⬜ **Key de AEMET pública en el frontend**: `VITE_AEMET_API_KEY` va metida en el bundle del navegador (cualquiera puede leerla en las herramientas de desarrollo), igual que la clave anónima de Supabase. No es un agujero de acceso, pero si alguien la usa mal AEMET puede revocarla y **el cron dejaría de funcionar** (así falló el 20-dic-2026: `AEMET API error: Unauthorized`). → Mover las llamadas a AEMET al servidor (Worker o Edge Function) y dejar la key solo en un secret; la web pasaría a pedir los datos a través de ellas.
 
 ### Robustez — ✅ hechos (2026-12-19/20, Worker v`0de81def`)
 
@@ -126,16 +127,16 @@
 
 ### Mantenimiento y estructura
 
-- ⬜ **Un único archivo de ~4.500 líneas**: dashboard, login, alertas, emails, Telegram, WhatsApp, Twitter y mapa embebidos como strings gigantes → extraer módulos (`auth.ts`, `emails.ts`, `dashboard.ts`, `notifications.ts`).
+- ⬜ **Un único archivo de ~3.700 líneas** *(parcialmente avanzado el 2026-12-20)*: el **HTML ya está fuera** en `src/pages/*.ts` (6 páginas, ver *Rápidos*), pero dashboard, login, alertas, emails, Telegram, WhatsApp y Twitter siguen como lógica en línea dentro de `index.ts` → extraer módulos (`auth.ts`, `emails.ts`, `notifications.ts`).
 - ⬜ **Sin git, `tsconfig`, lint ni tests**: 57 archivos en la raíz (2,3 MB de `tail_logs*.txt`, `patch_*.js`, PNGs de prueba) → `git init` + `.gitignore` + `tsconfig` + eslint y borrado de artefactos históricos (la historia se ha hecho con "patch scripts", no con commits).
 - ⬜ **5 `nodemailer.createTransport` duplicados** (`index.ts:299,2351,2853,3301,3392`) → transportador único con `from` compartido.
 - ⬜ **62 usos de `: any`** y mapas de severidad/emoji duplicados en ~8 sitios → tipos estrictos y constantes compartidas (`SEVERITY` con color/emoji/etiqueta en un solo sitio).
 - ⬜ **Links de baja sin token** en los correos de alertas (mismo problema que *link de baja sin caducidad* de la deuda técnica de `direct-unsubscribe`).
 
-### Rápidos
+### Rápidos — ✅ hechos (2026-12-20, Worker v`5a99690b`)
 
-- ⬜ Unificar el `from` de los correos: `"MeteoAlerta España"` (Worker) vs `"MeteoAlerta"` (`send-confirmation`).
-- ⬜ Sacar el HTML del dashboard/embebidos a módulos o `.html` con `?raw` (legibilidad y diff).
+- ✅ **`from` de los correos unificado**: todos los correos del Worker salen ahora de `"MeteoAlerta"` (antes 5 iban de `"MeteoAlerta España"` y 1 de `"MeteoAlerta"`), igual que `send-confirmation`, y también se unificó la firma de texto (`© 2026 MeteoAlerta.`). El título de los mensajes de Telegram (`⛅ MeteoAlerta España`) no es un correo: se queda como estaba.
+- ✅ **HTML del panel fuera de `index.ts`**: las 6 páginas (Códigos Postales, Usuarios, Alertas Activas, Registro de Notificaciones, Panel de Control y Acceso) viven ahora en `src/pages/*.ts` (`postalCodes.ts`, `users.ts`, `alerts.ts`, `logs.ts`, `dashboard.ts`, `login.ts`) con cabecera que explica de dónde vienen. `index.ts` baja de **5.411 a 3.679 líneas** (272 KB → 184 KB). Se usan módulos TS en vez de `?raw` porque Wrangler/esbuild no permite configurar loaders de importación. *Verificado: el bundle contiene las 6 páginas (`</html>` ×6), `/login` sirve el HTML completo en producción y las 6 importaciones las valida esbuild.*
 
 ---
 
