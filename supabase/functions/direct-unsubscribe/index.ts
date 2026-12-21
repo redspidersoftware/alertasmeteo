@@ -17,9 +17,25 @@ async function verifyToken(email: string, token: string): Promise<boolean> {
         false,
         ["sign"]
     )
-    const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(email.toLowerCase().trim()))
-    const expected = Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('')
-    return expected === token
+    const norm = email.toLowerCase().trim()
+    const sign = async (msg: string): Promise<string> => {
+        const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(msg))
+        return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('')
+    }
+
+    // Formato nuevo (desde 2026-12-20): `<hex>.<exp>` → firma HMAC de
+    // "email|exp" y el enlace CADUCA (90 días). Lo generan el Worker
+    // (correos de alertas) y send-confirmation (email de confirmación).
+    const dot = token.lastIndexOf('.')
+    if (dot !== -1) {
+        const exp = Number(token.slice(dot + 1))
+        if (!Number.isFinite(exp) || exp * 1000 < Date.now()) return false
+        return (await sign(`${norm}|${exp}`)) === token.slice(0, dot)
+    }
+
+    // Formato antiguo (sin caducidad): HMAC del email solo. Se sigue
+    // aceptando por compatibilidad con los correos ya enviados.
+    return (await sign(norm)) === token
 }
 
 serve(async (req: Request) => {

@@ -45,7 +45,10 @@ const corsHeaders = {
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
+const UNSUB_TTL_SECONDS = 90 * 24 * 60 * 60 // 90 días: el enlace caduca
+
 async function generateToken(email: string): Promise<string> {
+    const exp = Math.floor(Date.now() / 1000) + UNSUB_TTL_SECONDS
     const key = await crypto.subtle.importKey(
         "raw",
         new TextEncoder().encode(UNSUBSCRIBE_SECRET),
@@ -53,8 +56,11 @@ async function generateToken(email: string): Promise<string> {
         false,
         ["sign"]
     )
-    const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(email.toLowerCase().trim()))
-    return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('')
+    // Token con caducidad: `<hex>.<exp>` (firma de "email|exp"). Lo verifica
+    // la Edge Function `direct-unsubscribe`.
+    const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${email.toLowerCase().trim()}|${exp}`))
+    const hex = Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('')
+    return `${hex}.${exp}`
 }
 
 const escapeHtml = (v: string): string => String(v)

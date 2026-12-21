@@ -6,7 +6,10 @@
     "dev": "wrangler dev",
     "check": "wrangler deploy --dry-run",
     "deploy": "wrangler deploy",
-    "tail": "wrangler tail --format pretty"
+    "tail": "wrangler tail --format pretty",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test",
+    "test": "vitest run"
   },
   "keywords": [],
   "author": "",
@@ -25,7 +28,10 @@
     "@types/crypto-js": "^4.2.2",
     "@types/node": "^25.2.3",
     "@types/nodemailer": "^7.0.9",
+    "eslint": "^10.17.0",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2",
     "wrangler": "^4.65.0"
   }
 }
