@@ -18,6 +18,12 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+        env:
+          # Valores públicos por diseño (van en el bundle del frontend, igual
+          # que en Vercel → Settings → Environment Variables): sin ellos el
+          # build de producción falla a propósito (vite.config.ts).
+          VITE_SUPABASE_URL: https://iabbabzszkxscykskmex.supabase.co
+          VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlhYmJhYnpzemt4c2N5a3NrbWV4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzEwNTc3NTYsImV4cCI6MjA4NjYzMzc1Nn0.pVYSP3_2WlAmYm0hpkIVNpJLd_Da0TNoFZn_D5E4t2k
 
   worker:
     runs-on: ubuntu-latest

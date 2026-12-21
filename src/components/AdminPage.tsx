@@ -914,6 +914,12 @@ export const AdminPage = () => {
     };
 
     const logout = (reason?: string) => {
+        // Revoca el token en el servidor (fire-and-forget): admin-api y
+        // admin-worker dejan de aceptarlo al instante; si la llamada falla,
+        // el token caduca solo a las 12 h
+        if (token) {
+            void supabase.functions.invoke('admin-auth', { body: { action: 'logout', token } }).catch(() => { /* sin red: no bloquea el logout */ });
+        }
         sessionStorage.removeItem(TOKEN_KEY);
         sessionStorage.removeItem(ADMIN_USER_KEY);
         sessionStorage.removeItem(ADMIN_TS_KEY);

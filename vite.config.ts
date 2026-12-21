@@ -1,9 +1,26 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  // Deuda técnica «claves con fallback»: en producción las variables de
+  // Supabase son obligatorias. Si faltan, el build FALLA aquí (Vercel conserva
+  // el último deployment bueno en vez de publicar una app rota). En dev/local
+  // se comprueba en tiempo de ejecución desde src/lib/supabase.ts.
+  if (mode === 'production') {
+    const env = loadEnv(mode, process.cwd(), 'VITE_')
+    const url = env.VITE_SUPABASE_URL || process.env.VITE_SUPABASE_URL
+    const key = env.VITE_SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY
+    if (!url || !key) {
+      throw new Error(
+        'Faltan VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY para el build de producción. '
+        + 'Añádelas al .env local y a Vercel → Settings → Environment Variables (ver ENVIRONMENT.md).',
+      )
+    }
+  }
+
+  return {
   plugins: [
     react(),
     VitePWA({
@@ -94,4 +111,5 @@ export default defineConfig({
       },
     },
   },
+  }
 })
