@@ -59,7 +59,6 @@ const translations: Record<string, Record<Language, string>> = {
     'profile.error': { es: 'Error al actualizar el perfil', en: 'Error updating profile' },
     'profile.daily_forecast': { es: 'Previsión diaria Telegram', en: 'Daily Telegram Forecast' },
     'profile.daily_forecast_desc': { es: 'Recibe cada mañana la previsión del tiempo y el mapa de alertas.', en: 'Receive every morning the weather forecast and the alert map.' },
-    'footer.donate': { es: 'Apoyar el proyecto (PayPal)', en: 'Support the project (PayPal)' },
     'footer.donate_bmc': { es: 'Invitame a un café (BMC)', en: 'Buy Me a Coffee (BMC)' },
     'footer.donate_desc': { es: 'Si te gusta el servicio, considera hacer una donación para ayudar a mantenerlo.', en: 'If you like the service, consider making a donation to help maintain it.' },
 

@@ -95,6 +95,9 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
 - **Los 6 `nodemailer.createTransport` unificados en `getMailTransport(env)`** (3.er ítem): 5 idénticos (`service:'gmail'`) + 1 con `host`/`puerto` a mano → un solo transportador con `connectionTimeout`/`socketTimeout` de 15 s compartidos (antes solo los tenía el de Gmail con host explícito). El import de `nodemailer` desaparece de `index.ts`.
 - **0 `: any` explícitos en el Worker** (4.º ítem; antes ~71): entidades tipadas en `types.ts`, `catch (x: any)` → `catch (x)`, cuerpos de petición con tipos mínimos (`EmailBody`, `LoginBody`, `TelegramUpdate`…), `supabase: SupabaseRT` y `ctx: WorkerCtx`. Además los **~13 mapas de severidad/emoji/color duplicados** se unifican en `severity.ts` (`SEVERITY_LABEL/EMOJI/COLOR/RANK/…` + helpers `severityLabel()`, `severityEmoji()`, `compareSeverityDesc()`), y se borra código muerto: `sendPushNotifications` (sin llamadas), 2 bloques `payload`/`pushSubscription` duplicados, `REGION_COORDS` + `getApproximateCoord` y el `textBody` no usado → `index.ts`: 2.527 → **2.392 líneas**. `npm run lint`: **0 errores / 0 warnings** (antes 120).
 
+### Eliminado
+- **Botón de donaciones de PayPal** (2026-12-22): desaparece el formulario `paypal.com/donate` (con la cuenta `RLBDLZGFL5DRQ`) del botón flotante «❤️ Apoya el proyecto» y la cadena `footer.donate` («Apoyar el proyecto (PayPal)»), que además no se usaba en ninguna pantalla. **Queda solo Buy Me a Coffee** (`buymeacoffee.com/alertasmeteo`), que es lo que se pedía; el resto del componente (popup flotante, colores de marca, accesibilidad) no cambia.
+
 ---
 
 ## [3.0.6] — actual

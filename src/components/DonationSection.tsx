@@ -7,8 +7,8 @@ interface DonationSectionProps {
 }
 
 // Botón flotante de donaciones. Posicionamiento vía utilidades Tailwind
-// (safe-area incluida) y colores vía design tokens; solo los colores de
-// marca de terceros (PayPal #0070ba, BMC #FFDD00) quedan como hex fijos.
+// (safe-area incluida) y colores vía design tokens; solo el color de
+// marca de Buy Me a Coffee (#FFDD00) queda como hex fijo.
 export const DonationSection = ({ isFixed = false }: DonationSectionProps) => {
     const [open, setOpen] = useState(false);
 
@@ -28,20 +28,6 @@ export const DonationSection = ({ isFixed = false }: DonationSectionProps) => {
                         <p className="m-0 text-[11px] font-bold uppercase tracking-wider text-ink-500">
                             ❤️ Apoya el proyecto
                         </p>
-
-                        {/* PayPal */}
-                        <form action="https://www.paypal.com/donate" method="post" target="_blank">
-                            <input type="hidden" name="business" value="RLBDLZGFL5DRQ" />
-                            <input type="hidden" name="no_recurring" value="0" />
-                            <input type="hidden" name="item_name" value="Ayúdanos a mejorar el servicio" />
-                            <input type="hidden" name="currency_code" value="EUR" />
-                            <button
-                                type="submit"
-                                className="ui-btn w-full h-[38px] rounded-[10px] bg-[#0070ba] text-white text-[11px] tracking-wide hover:bg-[#005c9a] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
-                            >
-                                💙 Donar por PayPal
-                            </button>
-                        </form>
 
                         {/* Buy Me a Coffee */}
                         <a
