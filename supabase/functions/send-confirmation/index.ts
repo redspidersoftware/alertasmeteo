@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import nodemailer from "npm:nodemailer"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { corsFor, timingSafeEqual } from '../_shared/cors.ts'
 
 const SMTP_USER = Deno.env.get('SMTP_USER')
 const SMTP_PASS = Deno.env.get('SMTP_PASS')
@@ -40,40 +41,6 @@ async function resolveSupportEmail(): Promise<string> {
         }
     } catch { /* sin configuración en el worker → secret */ }
     return SUPPORT_EMAIL
-}
-
-/* ── CORS con lista blanca (antes `*`): solo la app, localhost y los
-   orígenes extra declarados en `CORS_ORIGINS` (separados por coma). */
-const ALLOWED_ORIGINS = new Set([
-    'https://alertasmeteo.vercel.app',
-    'https://www.alertasmeteo.vercel.app',
-    'https://aemet-supabase-service.alertasmeteo.workers.dev',
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-])
-
-function corsFor(req: Request): Record<string, string> {
-    const headers: Record<string, string> = {
-        'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Vary': 'Origin',
-    }
-    const origin = req.headers.get('Origin') || ''
-    const extra = (Deno.env.get('CORS_ORIGINS') || '').split(',').map(s => s.trim()).filter(Boolean)
-    if (origin && (ALLOWED_ORIGINS.has(origin) || extra.includes(origin))) {
-        headers['Access-Control-Allow-Origin'] = origin
-    }
-    return headers
-}
-
-// Comparación a tiempo constante
-function timingSafeEqual(a: string, b: string): boolean {
-    if (a.length !== b.length) return false
-    let result = 0
-    for (let i = 0; i < a.length; i++) {
-        result |= a.charCodeAt(i) ^ b.charCodeAt(i)
-    }
-    return result === 0
 }
 
 /* ── Rate-limit por IP (deuda técnica: «enviar un correo a cualquier

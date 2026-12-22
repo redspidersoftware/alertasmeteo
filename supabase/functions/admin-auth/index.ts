@@ -1,44 +1,11 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { corsFor, timingSafeEqual } from '../_shared/cors.ts'
+import { cfgGet, cfgSet } from '../_shared/config.ts'
 
 const ADMIN_USERNAME = Deno.env.get('ADMIN_USERNAME')
 const ADMIN_PASS = Deno.env.get('ADMIN_PASS')
 const ADMIN_TOKEN_SECRET = Deno.env.get('ADMIN_TOKEN_SECRET')
-
-/* ── CORS con lista blanca (deuda técnica: antes era `*`) ──
-   Solo la app publicada, localhost en desarrollo y los orígenes extra
-   que se declaren en la variable `CORS_ORIGINS` (separados por coma). */
-const ALLOWED_ORIGINS = new Set([
-    'https://alertasmeteo.vercel.app',
-    'https://www.alertasmeteo.vercel.app',
-    'https://aemet-supabase-service.alertasmeteo.workers.dev',
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-])
-
-function corsFor(req: Request): Record<string, string> {
-    const headers: Record<string, string> = {
-        'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Vary': 'Origin',
-    }
-    const origin = req.headers.get('Origin') || ''
-    const extra = (Deno.env.get('CORS_ORIGINS') || '').split(',').map(s => s.trim()).filter(Boolean)
-    if (origin && (ALLOWED_ORIGINS.has(origin) || extra.includes(origin))) {
-        headers['Access-Control-Allow-Origin'] = origin
-    }
-    return headers
-}
-
-// Constant-time comparison to avoid timing attacks
-function timingSafeEqual(a: string, b: string): boolean {
-    if (a.length !== b.length) return false
-    let result = 0
-    for (let i = 0; i < a.length; i++) {
-        result |= a.charCodeAt(i) ^ b.charCodeAt(i)
-    }
-    return result === 0
-}
 
 const delay = (ms: number) => new Promise(r => setTimeout(r, ms))
 
@@ -56,25 +23,6 @@ function adminClient() {
     const url = Deno.env.get('SUPABASE_URL') ?? ''
     const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } })
-}
-
-async function cfgGet(admin: ReturnType<typeof adminClient>, key: string): Promise<string> {
-    try {
-        const { data } = await admin.from('app_config').select('value').eq('key', key).maybeSingle()
-        const v = (data as { value?: unknown } | null)?.value
-        if (v === null || v === undefined) return ''
-        return String(v).replace(/^"|"$/g, '')
-    } catch { return '' }
-}
-
-async function cfgSet(admin: ReturnType<typeof adminClient>, key: string, value: string, description?: string): Promise<void> {
-    try {
-        const row: Record<string, unknown> = { key, value }
-        if (description) row.description = description
-        await admin.from('app_config').upsert(row, { onConflict: 'key' })
-    } catch (e) {
-        console.error(`[AdminAuth] No se pudo guardar ${key}:`, e)
-    }
 }
 
 /** Segundos de espera si hay un bloqueo activo; `null` = puede entrar. */

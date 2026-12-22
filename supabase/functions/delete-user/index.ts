@@ -1,29 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-
-/* CORS con lista blanca (deuda técnica: antes `*`): solo la app, localhost y
-   los orígenes extra declarados en `CORS_ORIGINS` (separados por coma). */
-const ALLOWED_ORIGINS = new Set([
-    'https://alertasmeteo.vercel.app',
-    'https://www.alertasmeteo.vercel.app',
-    'https://aemet-supabase-service.alertasmeteo.workers.dev',
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-])
-
-function corsFor(req: Request): Record<string, string> {
-    const headers: Record<string, string> = {
-        'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Vary': 'Origin',
-    }
-    const origin = req.headers.get('Origin') || ''
-    const extra = (Deno.env.get('CORS_ORIGINS') || '').split(',').map(s => s.trim()).filter(Boolean)
-    if (origin && (ALLOWED_ORIGINS.has(origin) || extra.includes(origin))) {
-        headers['Access-Control-Allow-Origin'] = origin
-    }
-    return headers
-}
+import { corsFor } from '../_shared/cors.ts'
+import { cfgGet, cfgSet } from '../_shared/config.ts'
 
 const delay = (ms: number) => new Promise(r => setTimeout(r, ms))
 
@@ -39,25 +17,6 @@ const LOCK_MS = 15 * 60 * 1000
 const FAIL_DELAY_MS = 300
 
 type Admin = ReturnType<typeof createClient>
-
-async function cfgGet(admin: Admin, key: string): Promise<string> {
-    try {
-        const { data } = await admin.from('app_config').select('value').eq('key', key).maybeSingle()
-        const v = (data as { value?: unknown } | null)?.value
-        if (v === null || v === undefined) return ''
-        return String(v).replace(/^"|"$/g, '')
-    } catch { return '' }
-}
-
-async function cfgSet(admin: Admin, key: string, value: string, description?: string): Promise<void> {
-    try {
-        const row: Record<string, unknown> = { key, value }
-        if (description) row.description = description
-        await admin.from('app_config').upsert(row, { onConflict: 'key' })
-    } catch (e) {
-        console.error(`[DeleteUser] No se pudo guardar ${key}:`, e)
-    }
-}
 
 /** Hash corto de la IP para no guardar direcciones en claro en app_config. */
 async function ipHash(ip: string): Promise<string> {
