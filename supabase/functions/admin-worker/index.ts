@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { corsFor } from '../_shared/cors.ts'
 import { verifyToken } from '../_shared/admin-token.ts'
+import { HttpError, toHttpError } from '../_shared/errors.ts'
 
 const WORKER_URL = (Deno.env.get('WORKER_URL') || 'https://aemet-supabase-service.alertasmeteo.workers.dev').replace(/\/$/, '')
 const WORKER_USER = Deno.env.get('WORKER_USER')
@@ -30,7 +31,7 @@ let cachedCookie: { value: string; expires: number } | null = null
 async function getWorkerSession(force = false): Promise<string> {
     if (!force && cachedCookie && cachedCookie.expires > Date.now()) return cachedCookie.value
     if (!WORKER_USER || !WORKER_PASS) {
-        throw new Error("WORKER_USER / WORKER_PASS secrets no configurados")
+        throw new HttpError('Falta configuración en el servidor', 500)
     }
     const resp = await fetch(`${WORKER_URL}/login`, {
         method: 'POST',
@@ -41,7 +42,7 @@ async function getWorkerSession(force = false): Promise<string> {
     const setCookie = resp.headers.get('Set-Cookie') || ''
     const match = setCookie.match(/session=([^;]+)/)
     if (!match) {
-        throw new Error("No se pudo autenticar contra el worker")
+        throw new HttpError("No se pudo autenticar contra el worker")
     }
     const cookie = `session=${match[1]}`
     cachedCookie = { value: cookie, expires: Date.now() + 9 * 60 * 1000 }
@@ -126,7 +127,7 @@ serve(async (req: Request) => {
                 resp = await workerGet('/api/config')
                 data = await resp.json()
             }
-            if (!data.success) throw new Error('Error leyendo configuración')
+            if (!data.success) throw new HttpError('Error leyendo configuración')
             // Never expose dashboard credentials to the client
             const cfg = { ...(data.config || {}) }
             delete cfg.dashboard_user
@@ -135,7 +136,7 @@ serve(async (req: Request) => {
         }
 
         if (action === 'save-config') {
-            if (!key || value === undefined) throw new Error('Faltan key o value')
+            if (!key || value === undefined) throw new HttpError('Faltan key o value', 400)
             let resp = await workerPost('/api/save-config', { key, value })
             let data = await resp.json()
             if (data && typeof data === 'object' && data.redirect === '/login') {
@@ -143,7 +144,7 @@ serve(async (req: Request) => {
                 resp = await workerPost('/api/save-config', { key, value })
                 data = await resp.json()
             }
-            if (!data.success) throw new Error(data.message || 'Error al guardar')
+            if (!data.success) throw new HttpError(data.message || 'Error al guardar')
             return json({ success: true })
         }
 
@@ -155,7 +156,7 @@ serve(async (req: Request) => {
                 resp = await workerGet('/api/users')
                 data = await resp.json()
             }
-            if (!data.success) throw new Error('Error leyendo usuarios')
+            if (!data.success) throw new HttpError('Error leyendo usuarios')
             return json({ success: true, users: data.users || [] })
         }
 
@@ -167,7 +168,7 @@ serve(async (req: Request) => {
                 resp = await workerGet('/api/recent-alerts')
                 data = await resp.json()
             }
-            if (!data.success) throw new Error('Error leyendo alertas')
+            if (!data.success) throw new HttpError('Error leyendo alertas')
             return json({ success: true, alerts: data.alerts || [] })
         }
 
@@ -179,7 +180,7 @@ serve(async (req: Request) => {
                 resp = await workerGet(`/api/weather-alerts${buildQuery(params)}`)
                 data = await resp.json()
             }
-            if (!data.success) throw new Error(data.message || 'Error leyendo alertas meteorológicas')
+            if (!data.success) throw new HttpError(data.message || 'Error leyendo alertas meteorológicas')
             return json({ success: true, stats: data.stats || {}, alerts: data.alerts || [] })
         }
 
@@ -191,13 +192,13 @@ serve(async (req: Request) => {
                 resp = await workerGet(`/api/notification-logs${buildQuery(params)}`)
                 data = await resp.json()
             }
-            if (!data.success) throw new Error(data.message || 'Error leyendo notificaciones')
+            if (!data.success) throw new HttpError(data.message || 'Error leyendo notificaciones')
             return json({ success: true, stats: data.stats || {}, logs: data.logs || [] })
         }
 
         if (action === 'get-postal-codes') {
             const page = Number(params?.page ?? 0)
-            if (!Number.isFinite(page) || page < 0 || page > 200) throw new Error('Página no válida')
+            if (!Number.isFinite(page) || page < 0 || page > 200) throw new HttpError('Página no válida', 400)
             let resp = await workerGet(`/api/postal-codes?page=${page}`)
             let data = await resp.json()
             if (data && typeof data === 'object' && data.redirect === '/login') {
@@ -205,13 +206,13 @@ serve(async (req: Request) => {
                 resp = await workerGet(`/api/postal-codes?page=${page}`)
                 data = await resp.json()
             }
-            if (!data.success) throw new Error(data.message || 'Error leyendo códigos postales')
+            if (!data.success) throw new HttpError(data.message || 'Error leyendo códigos postales')
             return json({ success: true, mappings: data.mappings || [] })
         }
 
         if (action === 'save-postal-code') {
             if (!params?.postal_code || !params?.aemet_zone_name || !params?.province) {
-                throw new Error('Faltan datos del código postal')
+                throw new HttpError('Faltan datos del código postal', 400)
             }
             let resp = await workerPost('/api/save-postal-code', {
                 postal_code: params.postal_code,
@@ -230,12 +231,12 @@ serve(async (req: Request) => {
                 })
                 data = await resp.json()
             }
-            if (!data.success) throw new Error(data.message || 'Error al guardar el código postal')
+            if (!data.success) throw new HttpError(data.message || 'Error al guardar el código postal')
             return json({ success: true })
         }
 
         if (action === 'delete-postal-code') {
-            if (!params?.postal_code) throw new Error('Falta el código postal')
+            if (!params?.postal_code) throw new HttpError('Falta el código postal', 400)
             let resp = await workerPost('/api/delete-postal-code', { postal_code: params.postal_code })
             let data = await resp.json()
             if (data && typeof data === 'object' && data.redirect === '/login') {
@@ -243,13 +244,13 @@ serve(async (req: Request) => {
                 resp = await workerPost('/api/delete-postal-code', { postal_code: params.postal_code })
                 data = await resp.json()
             }
-            if (!data.success) throw new Error(data.message || 'Error al eliminar el código postal')
+            if (!data.success) throw new HttpError(data.message || 'Error al eliminar el código postal')
             return json({ success: true })
         }
 
         if (action === 'run-test') {
             if (!path || !ALLOWED_TESTS.has(path)) {
-                throw new Error('Endpoint de test no permitido')
+                throw new HttpError('Endpoint de test no permitido', 400)
             }
             const qs = new URLSearchParams()
             if (params && typeof params === 'object') {
@@ -297,13 +298,13 @@ serve(async (req: Request) => {
             return json({ success: ok, status: resp.status, data: parsed, text })
         }
 
-        throw new Error('Acción no reconocida')
+        throw new HttpError('Acción no reconocida', 400)
 
     } catch (error) {
-        const err = error as Error
-        console.error("[AdminWorker Error]", err.message)
+        // Nunca `err.message` en crudo: el detalle se queda en el log
+        const err = toHttpError(error, 'AdminWorker')
         return new Response(JSON.stringify({ success: false, error: err.message }), {
-            status: 500,
+            status: err.status,
             headers: { ...cors, 'Content-Type': 'application/json' },
         })
     }

@@ -2,6 +2,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { corsFor } from '../_shared/cors.ts'
 import { cfgGet, cfgSet } from '../_shared/config.ts'
+import { deleteAccount } from '../_shared/delete-account.ts'
+import { HttpError, toHttpError } from '../_shared/errors.ts'
 
 const delay = (ms: number) => new Promise(r => setTimeout(r, ms))
 
@@ -100,7 +102,7 @@ serve(async (req: Request) => {
         const { email, password } = payload
 
         if (!email || !password) {
-            throw new Error("Email and password are required")
+            throw new HttpError("Email and password are required", 400)
         }
 
         const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
@@ -155,27 +157,15 @@ serve(async (req: Request) => {
         const userId = authData.user.id
         console.log(`[DeleteUser] User verified. ID: ${userId}. Proceeding with deletion...`)
 
-        // 3. Create Admin client for deletion (ya creado arriba como `admin`)
-
-        // Delete from public.users first (if not cascaded)
-        // We do this manually to be safe
-        const { error: dbError } = await admin
-            .from('users')
-            .delete()
-            .eq('id', userId)
-
-        if (dbError) {
-            console.warn(`[DeleteUser] Warning: Error deleting from public.users table (might already be deleted or schema issue):`, dbError.message)
-            // We continue anyway, as the main goal is auth deletion
-        }
-
-        // 4. Delete from auth.users (This is the critical part)
-        const { error: deleteError } = await admin.auth.admin.deleteUser(userId)
-
-        if (deleteError) {
-            console.error(`[DeleteUser] Error deleting from auth.users:`, deleteError.message)
-            await audit(admin, String(email).slice(0, 120), `Fallo al eliminar la cuenta: ${deleteError.message.slice(0, 150)}`)
-            throw deleteError
+        // 3. Borrado unificado en _shared/delete-account.ts, igual que
+        //    admin-api y direct-unsubscribe (perfil primero → Auth, que es
+        //    lo que exige la FK de public.users.id hacia auth.users)
+        let result
+        try {
+            result = await deleteAccount(admin, { uid: userId })
+        } catch (delError) {
+            await audit(admin, String(email).slice(0, 120), `Fallo al eliminar la cuenta: ${String((delError as Error)?.message ?? delError).slice(0, 150)}`)
+            throw delError
         }
 
         console.log(`[DeleteUser] Successfully deleted user: ${email}`)
@@ -183,20 +173,21 @@ serve(async (req: Request) => {
 
         return new Response(JSON.stringify({
             success: true,
-            message: "User account deleted permanently from both auth and public tables."
+            message: "User account deleted permanently from both auth and public tables.",
+            ...(result.warning ? { warning: result.warning } : {}),
         }), {
             status: 200,
             headers: { ...cors, 'Content-Type': 'application/json' },
         })
 
     } catch (error) {
-        const err = error as Error
-        console.error("[DeleteUser Error]", err.message)
+        // Nunca `err.message` en crudo: el detalle se queda en el log
+        const err = toHttpError(error, 'DeleteUser')
         return new Response(JSON.stringify({
             success: false,
             error: err.message
         }), {
-            status: 500,
+            status: err.status,
             headers: { ...cors, 'Content-Type': 'application/json' },
         })
     }

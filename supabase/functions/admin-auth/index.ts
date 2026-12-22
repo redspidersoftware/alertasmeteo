@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { corsFor, timingSafeEqual } from '../_shared/cors.ts'
 import { cfgGet, cfgSet } from '../_shared/config.ts'
+import { HttpError, toHttpError } from '../_shared/errors.ts'
 
 const ADMIN_USERNAME = Deno.env.get('ADMIN_USERNAME')
 const ADMIN_PASS = Deno.env.get('ADMIN_PASS')
@@ -86,7 +87,7 @@ serve(async (req: Request) => {
 
     try {
         if (!ADMIN_USERNAME || !ADMIN_PASS || !ADMIN_TOKEN_SECRET) {
-            throw new Error("ADMIN_USERNAME, ADMIN_PASS or ADMIN_TOKEN_SECRET secrets are not set.")
+            throw new HttpError('Falta configuración en el servidor', 500)
         }
 
         const body = await req.json()
@@ -107,7 +108,7 @@ serve(async (req: Request) => {
         const { username, password } = body ?? {}
 
         if (!username || !password) {
-            throw new Error("Usuario y contraseña requeridos")
+            throw new HttpError("Usuario y contraseña requeridos", 400)
         }
 
         const admin = adminClient()
@@ -149,9 +150,10 @@ serve(async (req: Request) => {
         })
 
     } catch (error) {
-        const err = error as Error
+        // Nunca `err.message` en crudo: el detalle se queda en el log
+        const err = toHttpError(error, 'AdminAuth')
         return new Response(JSON.stringify({ success: false, error: err.message }), {
-            status: 500,
+            status: err.status,
             headers: { ...cors, 'Content-Type': 'application/json' },
         })
     }

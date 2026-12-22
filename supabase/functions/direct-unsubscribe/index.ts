@@ -1,6 +1,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { corsFor, timingSafeEqual } from '../_shared/cors.ts'
+import { deleteAccount } from '../_shared/delete-account.ts'
+import { HttpError, toHttpError } from '../_shared/errors.ts'
 
 const UNSUBSCRIBE_SECRET = Deno.env.get('UNSUBSCRIBE_SECRET')
 
@@ -50,7 +52,7 @@ serve(async (req: Request) => {
         const { email, token } = await req.json()
 
         if (!email || !token) {
-            throw new Error("Email and token are required")
+            throw new HttpError("Email and token are required", 400)
         }
 
         const valid = await verifyToken(email, token)
@@ -68,39 +70,30 @@ serve(async (req: Request) => {
             auth: { autoRefreshToken: false, persistSession: false }
         })
 
-        // Find user by email in auth
-        const { data: userData, error: listError } = await adminSupabase.auth.admin.listUsers()
-        if (listError) throw listError
-
-        const authUser = userData.users.find(u => u.email?.toLowerCase() === email.toLowerCase().trim())
-
-        if (authUser) {
-            // Delete from public.users first
-            await adminSupabase.from('users').delete().eq('id', authUser.id)
-            // Delete from auth.users
-            const { error: delError } = await adminSupabase.auth.admin.deleteUser(authUser.id)
-            if (delError) throw delError
+        // Borrado unificado en _shared/delete-account.ts, igual que
+        // admin-api y delete-user (perfil primero → Auth, que es lo que
+        // exige la FK de public.users.id hacia auth.users)
+        const result = await deleteAccount(adminSupabase, { email })
+        if (result.deletedAuth) {
             console.log(`[DirectUnsubscribe] Deleted auth user: ${email}`)
         } else {
-            // Maybe only exists in public.users
-            const { error: pubDelError } = await adminSupabase
-                .from('users')
-                .delete()
-                .eq('email', email.toLowerCase().trim())
-            if (pubDelError) throw pubDelError
             console.log(`[DirectUnsubscribe] Deleted public user (no auth match): ${email}`)
         }
+        if (result.warning) console.warn(`[DirectUnsubscribe] ${result.warning}`)
 
-        return new Response(JSON.stringify({ success: true }), {
+        return new Response(JSON.stringify({
+            success: true,
+            ...(result.warning ? { warning: result.warning } : {}),
+        }), {
             status: 200,
             headers: { ...cors, 'Content-Type': 'application/json' },
         })
 
     } catch (error) {
-        // Sin err.message en la respuesta (puede filtrar internals de Supabase)
-        console.error("[DirectUnsubscribe Error]", error instanceof Error ? error.message : error)
-        return new Response(JSON.stringify({ success: false, error: 'Error interno al procesar la baja.' }), {
-            status: 500,
+        // Nunca `err.message` en crudo: el detalle se queda en el log
+        const err = toHttpError(error, 'DirectUnsubscribe')
+        return new Response(JSON.stringify({ success: false, error: err.message }), {
+            status: err.status,
             headers: { ...cors, 'Content-Type': 'application/json' },
         })
     }

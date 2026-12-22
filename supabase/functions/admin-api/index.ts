@@ -2,6 +2,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { corsFor } from '../_shared/cors.ts'
 import { verifyToken } from '../_shared/admin-token.ts'
+import { deleteAccount } from '../_shared/delete-account.ts'
+import { HttpError, toHttpError } from '../_shared/errors.ts'
 
 serve(async (req: Request) => {
     const cors = corsFor(req)
@@ -72,56 +74,30 @@ serve(async (req: Request) => {
 
         if (action === 'delete') {
             if (!userId && !targetEmail) {
-                throw new Error("Se requiere userId o targetEmail")
+                throw new HttpError("Se requiere userId o targetEmail", 400)
             }
 
-            let uid = userId
+            // Borrado unificado en _shared/delete-account.ts (perfil primero
+            // → Auth: la FK de public.users.id hacia auth.users no tiene
+            // CASCADE, al revés GoTrue devuelve 23503)
+            const result = await deleteAccount(adminSupabase, { uid: userId, email: targetEmail })
 
-            if (!uid && targetEmail) {
-                const { data: authData } = await adminSupabase.auth.admin.listUsers()
-                const found = authData?.users.find(u => u.email?.toLowerCase() === targetEmail.toLowerCase())
-                if (found) uid = found.id
-            }
-
-            if (uid) {
-                // Primero auth: si esto falla no se borra nada (antes se borraba
-                // primero `public.users` y un fallo posterior devolvía 500 con la
-                // fila ya eliminada). Si después falla el perfil público, el
-                // usuario ya no puede iniciar sesión → se responde éxito con aviso.
-                const { error: delError } = await adminSupabase.auth.admin.deleteUser(uid)
-                if (delError) throw delError
-                const { error: pubDelError } = await adminSupabase.from('users').delete().eq('id', uid)
-                if (pubDelError) {
-                    console.error('[AdminAPI] Usuario eliminado de auth pero no de public.users:', pubDelError.message)
-                    return new Response(JSON.stringify({
-                        success: true,
-                        warning: `Cuenta eliminada, pero el perfil público quedó pendiente de limpieza: ${pubDelError.message}`,
-                    }), {
-                        status: 200,
-                        headers: { ...cors, 'Content-Type': 'application/json' },
-                    })
-                }
-            } else if (targetEmail) {
-                const { error: pubDelError } = await adminSupabase
-                    .from('users')
-                    .delete()
-                    .eq('email', targetEmail.toLowerCase())
-                if (pubDelError) throw pubDelError
-            }
-
-            return new Response(JSON.stringify({ success: true }), {
+            return new Response(JSON.stringify({
+                success: true,
+                ...(result.warning ? { warning: result.warning } : {}),
+            }), {
                 status: 200,
                 headers: { ...cors, 'Content-Type': 'application/json' },
             })
         }
 
-        throw new Error("Acción no reconocida")
+        throw new HttpError("Acción no reconocida", 400)
 
     } catch (error) {
-        const err = error as Error
-        console.error("[AdminAPI Error]", err.message)
+        // Nunca `err.message` en crudo: el detalle se queda en el log
+        const err = toHttpError(error, 'AdminAPI')
         return new Response(JSON.stringify({ success: false, error: err.message }), {
-            status: 500,
+            status: err.status,
             headers: { ...cors, 'Content-Type': 'application/json' },
         })
     }
