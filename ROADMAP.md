@@ -109,12 +109,7 @@
 - ✅ **CORS con lista blanca** (antes: se reflejaba cualquier `Origin` con `Allow-Credentials: true`, y los handlers llevaban `'*'` hardcodeado): solo se emite `Access-Control-Allow-Origin` para `https://alertasmeteo.vercel.app`, `https://www.alertasmeteo.vercel.app`, el propio Worker y `localhost:5173`/`127.0.0.1:5173` (desarrollo), ampliable con la variable de entorno `CORS_ORIGINS` (separada por comas). El wrapper `fetch` es la puerta única: **borra** cualquier cabecera heredada del handler y solo la reinserta si el origen está permitido; `Vary: Origin` va siempre. *Verificado en producción: origen atacante y dominio falso → sin cabecera; permitidos → eco correcto.*
 - ✅ **Rutas de test ya no son públicas** (hallazgo extra de esta revisión): `/test-cron`, `/test-notify-only`, `/test-summary` y `/test-telegram-summary` estaban **exentas de sesión** → cualquiera podía lanzar el cron real (descarga y procesa alertas, notifica a usuarios) o spamear el canal de Telegram. El panel no las llama a pelo: pasa por el proxy `admin-worker`, que autentica contra el Worker con cookie, así que ahora exigen sesión como el resto de rutas.
 - ✅ **Endpoints de push protegidos** *(resuelto el 2026-12-22)*: `/api/push-subscribe` y `/api/push-unsubscribe` exigen **Origin de la lista blanca** (el navegador siempre lo manda en una petición cruzada; sin Origin o con origen ajeno → 403) y tienen **rate-limit por IP** (10/min, persistente en `app_config`, `Retry-After`). Además se valida la forma del payload: `endpoint` debe ser `https://` y `user_id` un UUID → no se cuela basura en `push_subscriptions`.
-- 🔴 **`app_config` con RLS abierto a la clave anónima** *(crítico, requiere SQL en Supabase)*: comprobado el 20-dic-2026 contra producción, la `VITE_SUPABASE_ANON_KEY` (pública, va en el bundle) puede **leer, actualizar y borrar** las 16 filas de `app_config` → incluidas `dashboard_pass` **en claro**, `dashboard_user` y `admin_audit_log`. Es decir: cualquiera podía leer la contraseña del panel, cambiarla por la suya y entrar, o borrar el registro de auditoría. El frontend no usa esa tabla (lo verifican el Worker y las Edge Functions con Service Role, que no se ve afectado por RLS). **Arreglo pendiente** — ejecutar en el SQL Editor de Supabase:
-  ```sql
-  alter table public.app_config enable row level security;
-  revoke all on table public.app_config from anon, authenticated;
-  ```
-  (también documentado en `supabase_schema.sql`, punto 7). *Estado 2026-12-22: **SIGUE ABIERTO** — verificado desde fuera con la clave anónima: `GET /rest/v1/app_config?key=eq.dashboard_pass` → **200** con el valor. El SQL de arriba sigue comentado en `supabase_schema.sql`, así que no se ejecutó nunca. **Pendiente de ti** (2 líneas en el SQL Editor); las líneas de `drop policy` de `public.users` también.*
+- ✅ **`app_config` con RLS abierto a la clave anónima** *(crítico — **resuelto el 2026-12-22**)*: comprobado el 20-dic-2026, la `VITE_SUPABASE_ANON_KEY` (pública, va en el bundle) podía **leer, actualizar y borrar** las 16 filas de `app_config` → incluidas `dashboard_pass` **en claro**, `dashboard_user` y `admin_audit_log` (es decir: cualquiera podía leer la contraseña del panel o cambiarla por la suya). Ejecutado el SQL en el SQL Editor (`enable row level security` + `revoke all ... from anon, authenticated` y el `drop policy` de `public.users`) y **verificado contra producción con la clave pública**: `GET /app_config?key=eq.dashboard_pass` → **401 (42501)**, igual que `PATCH` y `DELETE`; con Service Role sigue en **200**, así que el Worker y las Edge Functions no se ven afectados. `users` con la clave pública devuelve **0 filas**.
 - ✅ **Key de AEMET pública en el frontend** *(resuelto el 2026-12-22)*: la web ya **no llama a AEMET ni lleva la clave** — `getNationalPrediction()` pide `GET /api/national-prediction` al Worker, que descarga el texto con `AEMET_API_KEY` (secret del Worker) y lo cachea **10 min en la Cache API de Cloudflare** (sobrevive entre *isolates*; si AEMET falla sirve el último bueno, `stale`; 30 peticiones/min por IP). Verificado en producción: 1ª llamada ~1 s, siguientes ~200 ms `cached=true`. Verificado en el bundle: **sin `opendata.aemet.es`, sin la clave y sin `axios`** (dependencia eliminada del `package.json`). El test «Conexión AEMET» del panel pasa ahora por el proxy autenticado `admin-worker` (`/test-national-prediction`). *Vercel ya no necesita la variable `VITE_AEMET_API_KEY` (se quitó de `.env`, `.env.example` y la documentación); `debug_aemet.js` (script de depuración obsoleto) se borró.*
 
 ### Robustez — ✅ hechos (2026-12-19/20, Worker v`0de81def`)
@@ -172,7 +167,22 @@ Revisión completa (frontend, Edge Functions, Worker, base de datos y dependenci
 - ⬜ **`err.message` en crudo** en los 500 de `admin-api`, `admin-worker`, `delete-user` (en `send-confirmation` y `direct-unsubscribe` ya se sustituyó por mensaje genérico + log).
 
 **Base de datos**
-- 🔴 **Ejecutar el RLS de `app_config`** (ver arriba: sigue abierto) y el `drop policy` de `public.users`.
+- 🔴 **`push_subscriptions` legible con la clave pública** *(nuevo hallazgo el 2026-12-22, tras cerrar `app_config`)*: `GET .../rest/v1/push_subscriptions` con la clave anónima → **200 con datos** (endpoint del dispositivo + claves `p256dh`/`auth` + `user_id`). Con eso cualquiera podría **enviar notificaciones push a cualquier usuario** de la app. La tabla solo la usa el Worker (Service Role) → cerrarla del todo:
+  ```sql
+  alter table public.push_subscriptions enable row level security;
+  revoke all on table public.push_subscriptions from anon, authenticated;
+  ```
+- 🟠 **`notification_logs` legible con la clave pública** *(ídem)*: `GET .../rest/v1/notification_logs` → **200 con datos** (a quién se le envió qué correo/push y cuándo). Solo la usa el Worker:
+  ```sql
+  alter table public.notification_logs enable row level security;
+  revoke all on table public.notification_logs from anon, authenticated;
+  ```
+- 🟠 **`postal_code_mapping` escribible por cualquiera** *(ídem)*: con la clave pública se pudo **INSERTAR una fila (201)** — es decir, cualquiera puede alterar el mapeo código postal → zona AEMET (romper la app o mandar alertas a la zona equivocada). La web solo **lee** esa tabla (el la upserta el Worker con Service Role); dejar el select y quitar la escritura:
+  ```sql
+  alter table public.postal_code_mapping enable row level security;
+  create policy "lectura publica de zonas" on public.postal_code_mapping for select to anon, authenticated using (true);
+  ```
+  *(sin policy de INSERT/UPDATE/DELETE → quedan denegados; el Service Role no se ve afectado)*
 - ⬜ **`idx_notification_logs_dedup` definida de dos formas incompatibles** con el mismo nombre en `legacy/fix_notification_dedup.sql` y `legacy/update_notification_logs.sql` → con `IF NOT EXISTS` el segundo se salta en silencio y una de las dos deduplicaciones puede no existir en la BD real. Unificar y verificar cuál está viva.
 - ⬜ **Sin carpeta `migrations/`**: el esquema vive en 5 ficheros (`supabase_schema.sql` + `legacy/`), uno con `CREATE TABLE` sin `IF NOT EXISTS` (no reejecutable) y pasos vigentes mezclados con históricos.
 - ⬜ **Índices**: falta índice en `users.postal_code` (si se filtra por CP) y sobra `idx_app_config_key` (redundante con el `UNIQUE` de `key`).
