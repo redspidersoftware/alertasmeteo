@@ -167,22 +167,9 @@ Revisión completa (frontend, Edge Functions, Worker, base de datos y dependenci
 - ⬜ **`err.message` en crudo** en los 500 de `admin-api`, `admin-worker`, `delete-user` (en `send-confirmation` y `direct-unsubscribe` ya se sustituyó por mensaje genérico + log).
 
 **Base de datos**
-- 🔴 **`push_subscriptions` legible con la clave pública** *(nuevo hallazgo el 2026-12-22, tras cerrar `app_config`)*: `GET .../rest/v1/push_subscriptions` con la clave anónima → **200 con datos** (endpoint del dispositivo + claves `p256dh`/`auth` + `user_id`). Con eso cualquiera podría **enviar notificaciones push a cualquier usuario** de la app. La tabla solo la usa el Worker (Service Role) → cerrarla del todo:
-  ```sql
-  alter table public.push_subscriptions enable row level security;
-  revoke all on table public.push_subscriptions from anon, authenticated;
-  ```
-- 🟠 **`notification_logs` legible con la clave pública** *(ídem)*: `GET .../rest/v1/notification_logs` → **200 con datos** (a quién se le envió qué correo/push y cuándo). Solo la usa el Worker:
-  ```sql
-  alter table public.notification_logs enable row level security;
-  revoke all on table public.notification_logs from anon, authenticated;
-  ```
-- 🟠 **`postal_code_mapping` escribible por cualquiera** *(ídem)*: con la clave pública se pudo **INSERTAR una fila (201)** — es decir, cualquiera puede alterar el mapeo código postal → zona AEMET (romper la app o mandar alertas a la zona equivocada). La web solo **lee** esa tabla (el la upserta el Worker con Service Role); dejar el select y quitar la escritura:
-  ```sql
-  alter table public.postal_code_mapping enable row level security;
-  create policy "lectura publica de zonas" on public.postal_code_mapping for select to anon, authenticated using (true);
-  ```
-  *(sin policy de INSERT/UPDATE/DELETE → quedan denegados; el Service Role no se ve afectado)*
+- ✅ **`push_subscriptions` legible con la clave pública** *(hallazgo el 2026-12-22, **cerrado el mismo día**)*: `GET .../rest/v1/push_subscriptions` con la clave anónima devolvía **200 con datos** (endpoint del dispositivo + claves `p256dh`/`auth` + `user_id`) → cualquiera podría enviar notificaciones push a cualquier usuario. Solo la usa el Worker (Service Role). *Ejecutado y verificado: con la clave pública → **401 (42501)**, con Service Role → **200**.*
+- ✅ **`notification_logs` legible con la clave pública** *(ídem, **cerrado el mismo día**)*: devolvía **200 con datos** (a quién se le envió qué correo/push y cuándo). Solo la usa el Worker. *Verificado: anon → **401**, Service Role → **200**.*
+- ✅ **`postal_code_mapping` escribible por cualquiera** *(ídem, **cerrado el mismo día**)*: con la clave pública se podía **INSERTAR (201)** → alterar el mapeo código postal → zona AEMET. La web solo lee esa tabla. *Verificado: anon `SELECT` → **200 con datos** (NuevaPage sigue funcionando), anon `INSERT` → **401**, Service Role → **200**.*
 - ⬜ **`idx_notification_logs_dedup` definida de dos formas incompatibles** con el mismo nombre en `legacy/fix_notification_dedup.sql` y `legacy/update_notification_logs.sql` → con `IF NOT EXISTS` el segundo se salta en silencio y una de las dos deduplicaciones puede no existir en la BD real. Unificar y verificar cuál está viva.
 - ⬜ **Sin carpeta `migrations/`**: el esquema vive en 5 ficheros (`supabase_schema.sql` + `legacy/`), uno con `CREATE TABLE` sin `IF NOT EXISTS` (no reejecutable) y pasos vigentes mezclados con históricos.
 - ⬜ **Índices**: falta índice en `users.postal_code` (si se filtra por CP) y sobra `idx_app_config_key` (redundante con el `UNIQUE` de `key`).
