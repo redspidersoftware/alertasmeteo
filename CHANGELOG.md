@@ -4,7 +4,7 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y el proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [3.1.0] — actual
 
 ### Añadido
 - **`supabase/functions/_shared/`**: los bloques que estaban copiados en las Edge Functions pasan a **3 módulos compartidos** (2026-12-22, mejora «código repetido 4 veces» de la revisión integral):
@@ -83,7 +83,8 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
   - *Borrado de usuario sin protección ni log*: `delete-user` añade **rate-limit por IP** (10 fallos en 10 min → bloqueo de 15 min con `Retry-After`, IP guardada como hash SHA-256) y **cada intento queda en el registro de auditoría del panel** (`admin_audit_log`: rechazos, bloqueos, éxitos y fallos de borrado).
 
 ### Cambiado
-- **Borrado de cuenta unificado en `supabase/functions/_shared/delete-account.ts`** (2026-12-22): las 3 implementaciones que había (`delete-user`, `direct-unsubscribe` y `admin-api action=delete`) pasan a **una sola función compartida**. Al unificar se descubrió que **el orden «Auth primero» de `admin-api` estaba roto en producción**: `public.users.id` tiene clave foránea hacia `auth.users.id` **sin `ON DELETE CASCADE`** (`supabase_schema.sql`), así que GoTrue devolvía **23503 «Database error deleting user»** cada vez que existía el perfil. Orden unificado **perfil → Auth** (el único posible), con **restauración del perfil** si el borrado en Auth falla después (no se deja la cuenta a medias) y **404 → éxito** si la cuenta ya no existía. Verificado en vivo con cuenta de prueba (perfil + suscripción push): `delete-user` → 200, Auth y perfil borrados, reintento → 401 limpio. *Nota: las filas de `push_subscriptions`/`notification_logs` de la cuenta siguen quedando (no tienen FK hacia Auth y antes tampoco se borraban); se puede limpiar aparte si se quiere.*
+- **Clave foránea de `public.users` con `ON DELETE CASCADE`** (2026-12-22, SQL ejecutado en producción): `users_id_fkey` pasa a `FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE`. Con esto, borrar el usuario de Auth **arrastra el perfil automáticamente** (antes devolvía 23503 «Database error deleting user» y el orden del borrado era crítico); el borrado unificado mantiene el orden perfil → Auth por consistencia y por si se revierte el esquema.
+- **Borrado de cuenta unificado en `supabase/functions/_shared/delete-account.ts`** (2026-12-22): las 3 implementaciones que había (`delete-user`, `direct-unsubscribe` y `admin-api action=delete`) pasan a **una sola función compartida**. Al unificar se descubrió que **el orden «Auth primero» de `admin-api` estaba roto en producción**: `public.users.id` tiene clave foránea hacia `auth.users.id` **sin `ON DELETE CASCADE`** (`supabase_schema.sql`), así que GoTrue devolvía **23503 «Database error deleting user»** cada vez que existía el perfil. Orden unificado **perfil → Auth** (el único posible), con **restauración del perfil** si el borrado en Auth falla después (no se deja la cuenta a medias) y **404 → éxito** si la cuenta ya no existía. Verificado en vivo con cuenta de prueba (perfil + suscripción push): `delete-user` → 200, Auth y perfil borrados, reintento → 401 limpio. *Nota (corregida tras revisar el esquema real): `push_subscriptions` **sí** tiene FK con `ON DELETE CASCADE` (sus filas se limpian solas al borrar la cuenta); `notification_logs` no la tiene, y hoy no hay huérfanos en producción (0 de 1.299).*
 - **`axios` eliminado del proyecto** (2026-12-22): era la única dependencia de producción con avisos de seguridad (30+ de ellos) y solo se usaba en `src/services/aemet.ts` → ahora todo va con `fetch` (`getAlerts` y `getNationalPrediction`). Precache de la PWA: **1.296 → 1.259 KiB**. De paso se quitó `VITE_AEMET_API_KEY` de `.env`, `.env.local`, `.env.example` y de la documentación (README, API.md, DEPLOYMENT.md, ENVIRONMENT.md, TROUBLESHOOTING.md) y se borró `debug_aemet.js` (script de depuración que ya ni arrancaba: usaba `axios` y `fast-xml-parser`, que no están instalados).
 - **Predicción nacional con caché que sobrevive a los reinicios del Worker** (2026-12-22): la caché en memoria se perdía en cada *isolate* nuevo y un fallo puntual de AEMET devolvía **502** a la home. Ahora el texto se guarda también en la **Cache API de Cloudflare** (clave interna, 10 min): la 1ª petición tarda ~1 s y las siguientes ~200 ms, y un error de AEMET se tapona con el último texto bueno (`stale`). El caché de módulo queda como respaldo si no hay Cache API (`wrangler dev`).
 - `ROADMAP.md`: los ítems de push y de la key de AEMET pasan a ✅, el de RLS de `app_config` queda documentado como **abierto** (verificado) y se añade la sección **«Revisión integral del proyecto (2026-12-22)»** con las mejoras propuestas (Edge Functions `_shared/`, esquema SQL, partir `NuevaPage`/`AdminPage`, tests, dependencias del Worker).
@@ -107,7 +108,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
 
 ---
 
-## [3.0.6] — actual
+## [3.0.6]
 
 Versión actual en producción (`package.json`).
 

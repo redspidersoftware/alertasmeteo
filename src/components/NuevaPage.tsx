@@ -2627,7 +2627,7 @@ export const NuevaPage = () => {
                                   <span className="material-symbols-outlined text-brand-ink">info</span>
                                   <span className="text-base text-ink">Versión de la App</span>
                                 </div>
-                                <span className="text-ink-700 font-bold">3.0.6</span>
+                                <span className="text-ink-700 font-bold">3.1.0</span>
                               </li>
                               <li onClick={() => setShowSupportModal(true)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowSupportModal(true); } }} role="button" tabIndex={0} className="flex items-center justify-between group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-inset rounded-lg">
                                 <div className="flex items-center gap-3">
