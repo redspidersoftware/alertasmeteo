@@ -15,10 +15,28 @@ import { cfgGet, cfgSet, ALERTS_LOCK_KEY, ALERTS_FAILS_KEY, DAILY_FAILS_KEY, DAI
 import type { SupabaseRT } from './config';
 import { getActiveAlertsMapUrl, fetchWithRetry, fetchAemetFullPrediction } from './maps';
 import { sendTelegramSummary, sendUserNotifications } from './notifications';
-import { corsHeadersFor, requireSessionSecret, timingSafeEqualStr, sleep, createSessionToken, verifySessionToken, hashPassword, verifyPassword, loginLockMinutes, registerLoginFailure, clearLoginFailures, SESSION_NOT_BEFORE_KEY, SESSION_TTL_SECONDS, PASS_HASH_PREFIX, LOGIN_FAIL_USER_PREFIX, LOGIN_FAIL_IP_PREFIX, LOGIN_MAX_USER_FAILS, LOGIN_MAX_IP_FAILS, LOGIN_FAIL_DELAY_MS } from './auth';
+import { corsHeadersFor, requireSessionSecret, timingSafeEqualStr, sleep, createSessionToken, verifySessionToken, hashPassword, verifyPassword, loginLockMinutes, registerLoginFailure, clearLoginFailures, rateLimitHit, isAllowedOrigin, SESSION_NOT_BEFORE_KEY, SESSION_TTL_SECONDS, PASS_HASH_PREFIX, LOGIN_FAIL_USER_PREFIX, LOGIN_FAIL_IP_PREFIX, LOGIN_MAX_USER_FAILS, LOGIN_MAX_IP_FAILS, LOGIN_FAIL_DELAY_MS } from './auth';
 
 // OAuth 1.0a implemented natively via Web Crypto API (compatible_with Cloudflare Workers)
 export type { Env } from './env';
+
+/* Caché en memoria de la predicción nacional (AEMET) para `/api/national-prediction`:
+   la pide la home en cada visita y AEMET tiene cupo de llamadas. Caduca a los
+   10 min; si AEMET falla se sirve el último texto bueno (marcado `stale`).
+   El primario es la Cache API de Cloudflare (sobrevive entre isolates); este
+   caché de módulo es el respaldo si no hay Cache API disponible. */
+const NATIONAL_PREDICTION_TTL_MS = 10 * 60 * 1000;
+const NATIONAL_PREDICTION_CACHE_URL = 'https://cache.internal/api/national-prediction';
+let nationalPredictionCache: { text: string; at: number } | null = null;
+
+/* Tipado mínimo de la Cache API del runtime (el proyecto no incluye
+   @cloudflare/workers-types): `caches.default` existe en producción. */
+declare const caches: {
+    default: {
+        match(key: Request): Promise<Response | undefined>;
+        put(key: Request, response: Response): Promise<void>;
+    };
+};
 
 /* Robustez del cron (lock + contadores): ver src/config.ts. */
 
@@ -654,13 +672,45 @@ export default {
         }
 
         const isPushRoute = pathname === '/api/push-public-key' || pathname === '/api/push-subscribe' || pathname === '/api/push-unsubscribe';
+        const isPushMutation = pathname === '/api/push-subscribe' || pathname === '/api/push-unsubscribe';
+        // Predicción nacional: la pide la home (la app no tiene sesión aquí)
+        const isPublicRead = pathname === '/api/national-prediction';
+
+        /* ── Rutas públicas: solo desde orígenes de la lista blanca ──
+           El navegador siempre envía Origin en una petición cruzada, así que
+           una página ajena (o un cliente sin Origin en las rutas que cambian
+           datos) queda fuera. Además, cada IP tiene techo de peticiones por
+           minuto (persistente en app_config) para que nadie pueda martillear
+           el Worker ni agotar las llamadas a AEMET. */
+        if (isPushMutation || isPublicRead) {
+            const reqOrigin = request.headers.get('Origin');
+            const originOk = reqOrigin ? isAllowedOrigin(reqOrigin, env) : !isPushMutation;
+            if (!originOk) {
+                log.warn('security', 'public route rejected: origin not allowed', { path: pathname, origin: reqOrigin || 'ninguno' });
+                return new Response(JSON.stringify({ success: false, message: 'Origen no permitido' }), {
+                    status: 403, headers: { 'Content-Type': 'application/json', ...corsHeaders },
+                });
+            }
+
+            const clientIp = (request.headers.get('CF-Connecting-IP') || 'desconocida').slice(0, 64);
+            const ipKey = (prefix: string) => (prefix + clientIp.replace(/[^0-9a-z.:[\]-]/gi, '')).slice(0, 96);
+            const supabaseForLimit = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+            const max = isPushMutation ? 10 : 30; // por minuto e IP
+            const retryAfter = await rateLimitHit(supabaseForLimit, ipKey(isPushMutation ? 'push_req_ip_' : 'pred_req_ip_'), max);
+            if (retryAfter > 0) {
+                log.warn('security', 'public route rate limited', { path: pathname, ip: clientIp, retryAfter });
+                return new Response(JSON.stringify({ success: false, message: 'Demasiadas peticiones. Inténtalo de nuevo en unos segundos.' }), {
+                    status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': String(retryAfter), ...corsHeaders },
+                });
+            }
+        }
 
         // Nota: antes había aquí una lista `isTestRoute` que dejaba sin sesión
         // /test-cron, /test-notify-only, /test-summary y /test-telegram-summary
         // (cualquiera podía lanzar el cron real o enviar el resumen al canal de
         // Telegram). El panel pasa por el proxy admin-worker, que sí autentica
         // contra el Worker, así que ahora también exigen sesión.
-        if (!isAuthed && pathname !== '/map-image.png' && pathname !== '/api/telegram-webhook' && !isPushRoute) {
+        if (!isAuthed && pathname !== '/map-image.png' && pathname !== '/api/telegram-webhook' && !isPushRoute && !isPublicRead) {
             if (origin !== '*') {
                 return new Response(JSON.stringify({ success: false, message: 'Unauthenticated' }), {
                     status: 401,
@@ -1080,6 +1130,47 @@ export default {
             }
         }
 
+        // --- Predicción nacional para la home (ruta pública) ---
+        // Deuda técnica «key de AEMET en el frontend»: la web ya no llama a AEMET
+        // desde el navegador, pide el texto aquí y la clave se queda en el Worker.
+        if (pathname === '/api/national-prediction' && request.method === 'GET') {
+            const ok = (body: Record<string, unknown>, status = 200) => new Response(JSON.stringify(body), {
+                status, headers: { 'Content-Type': 'application/json', ...corsHeaders },
+            });
+            const cacheKey = new Request(NATIONAL_PREDICTION_CACHE_URL, { method: 'GET' });
+
+            // 1) Cache API de Cloudflare: vive entre isolates → un fallo
+            //    puntual de AEMET no deja a la home sin predicción.
+            try {
+                const hit = await caches.default.match(cacheKey);
+                if (hit) return ok({ success: true, text: await hit.text(), cached: true });
+            } catch { /* sin Cache API (p. ej. wrangler dev) → siguiente nivel */ }
+
+            // 2) Caché de este isolate
+            if (nationalPredictionCache && Date.now() - nationalPredictionCache.at < NATIONAL_PREDICTION_TTL_MS) {
+                return ok({ success: true, text: nationalPredictionCache.text, cached: true });
+            }
+
+            try {
+                const text = await fetchAemetFullPrediction(env);
+                nationalPredictionCache = { text, at: Date.now() };
+                try {
+                    ctx.waitUntil(caches.default.put(cacheKey, new Response(text, {
+                        headers: { 'Cache-Control': 'public, max-age=600' },
+                    })).catch(() => { /* no crítico */ }));
+                } catch { /* sin Cache API */ }
+                return ok({ success: true, text });
+            } catch (err) {
+                // Sin texto previo: error real. Con texto previo: se sirve ese
+                // (caducado) para no dejar la home sin predicción por un fallo puntual.
+                if (nationalPredictionCache) {
+                    log.warn('aemet', 'national prediction failed, serving stale cache', { error: err?.message });
+                    return ok({ success: true, text: nationalPredictionCache.text, stale: true });
+                }
+                return ok({ success: false, message: err.message }, 502);
+            }
+        }
+
         if (pathname === '/test-image') {
             const mapUrl = await getActiveAlertsMapUrl(env);
             return new Response(JSON.stringify({ success: true, url: mapUrl }), { headers: { 'Content-Type': 'application/json' } });
@@ -1342,6 +1433,13 @@ export default {
                 const { endpoint, p256dh, auth, user_id } = body;
                 if (!endpoint || !p256dh || !auth || !user_id) {
                     return new Response(JSON.stringify({ success: false, message: 'Missing fields' }), {
+                        status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders }
+                    });
+                }
+                // Validaciones básicas: endpoint https y user_id con forma de UUID
+                // (el origen ya se comprobó antes; esto evita basura en la tabla).
+                if (!/^https:\/\//.test(endpoint) || endpoint.length > 512 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user_id)) {
+                    return new Response(JSON.stringify({ success: false, message: 'Invalid payload' }), {
                         status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders }
                     });
                 }

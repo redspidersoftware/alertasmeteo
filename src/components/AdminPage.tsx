@@ -854,53 +854,31 @@ export const AdminPage = () => {
         }
     };
 
+    /* La comprobación de AEMET pasa por el Worker (clave del servidor):
+       la clave ya no vive en el bundle del navegador (deuda técnica cerrada). */
     const runAemetConnTest = async () => {
-        setTestResult(prev => ({ ...prev, 'aemet-conn': { loading: true, msg: 'Consultando API OpenData de AEMET...' } }));
+        setTestResult(prev => ({ ...prev, 'aemet-conn': { loading: true, msg: 'Consultando API OpenData de AEMET (desde el Worker)...' } }));
         try {
-            const apiKey = import.meta.env.VITE_AEMET_API_KEY || '';
-            if (!apiKey) {
+            const data = await callWorker({ action: 'run-test', path: '/test-national-prediction' });
+            const inner = data?.data as { success?: boolean; text?: string; message?: string } | undefined;
+            const text = (inner && typeof inner.text === 'string' && inner.text) || (typeof data?.text === 'string' ? data.text : '');
+            const failed = !data?.success || (inner && inner.success === false) || !text;
+            if (failed) {
+                const detail = (inner && inner.message) || data?.text || `Respuesta inesperada (HTTP ${data?.status ?? 's/d'})`;
                 setTestResult(prev => ({
                     ...prev,
-                    'aemet-conn': {
-                        loading: false,
-                        ok: false,
-                        msg: 'VITE_AEMET_API_KEY no está configurada en las variables de entorno.',
-                    },
+                    'aemet-conn': { loading: false, ok: false, msg: `AEMET no respondió correctamente:\n\n${detail}` },
                 }));
                 return;
             }
-            const res = await fetch(`https://opendata.aemet.es/opendata/api/prediccion/nacional/hoy?api_key=${encodeURIComponent(apiKey)}`, {
-                headers: { Accept: 'application/json' },
-            });
-            const data = await res.json();
-            if (res.status === 200 && data.estado === 200) {
-                setTestResult(prev => ({
-                    ...prev,
-                    'aemet-conn': {
-                        loading: false,
-                        ok: true,
-                        msg: `Conexión con AEMET OK (HTTP 200)\n\n• Clave API: Válida\n• URL de datos: ${data.datos ? 'Generada' : 'N/A'}\n• Descripción: ${data.descripcion || 'OK'}`,
-                    },
-                }));
-            } else if (res.status === 401 || data.estado === 401) {
-                setTestResult(prev => ({
-                    ...prev,
-                    'aemet-conn': {
-                        loading: false,
-                        ok: false,
-                        msg: `AEMET API Key expirada o no autorizada (HTTP ${res.status}):\n\n"${data.descripcion || 'Credencial no autorizada'}"\n\nAcción requerida: Renovar la credencial en opendata.aemet.es y actualizar VITE_AEMET_API_KEY en Vercel.`,
-                    },
-                }));
-            } else {
-                setTestResult(prev => ({
-                    ...prev,
-                    'aemet-conn': {
-                        loading: false,
-                        ok: false,
-                        msg: `Respuesta de AEMET: Estado ${data.estado || res.status} — ${data.descripcion || 'Error en la petición'}`,
-                    },
-                }));
-            }
+            setTestResult(prev => ({
+                ...prev,
+                'aemet-conn': {
+                    loading: false,
+                    ok: true,
+                    msg: `Conexión con AEMET OK (vía Worker, clave en el servidor)\n\n• Clave API: válida\n• Predicción nacional descargada: ${text.length} caracteres`,
+                },
+            }));
         } catch (err) {
             setTestResult(prev => ({
                 ...prev,

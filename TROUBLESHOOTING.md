@@ -9,7 +9,7 @@
 ## Errores de entorno y despliegue
 
 ### "Failed to fetch" / la app no conecta con Supabase
-1. Ve a Vercel → proyecto `alertasmeteo` → **Settings → Environment Variables** y verifica las 3 variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_AEMET_API_KEY` (opcional).
+1. Ve a Vercel → proyecto `alertasmeteo` → **Settings → Environment Variables** y verifica las 2 variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (la API key de AEMET ya no es una variable de Vercel: vive en los secrets del Worker).
 2. Marca las 3 entornos: Production, Preview, Development. **NO pulses "Add" hasta completar todos los campos.**
 3. **Redeploy obligatorio** tras cambiar variables (si no, no se inyectan en el build): usa el botón **"Redeploy"** del banner amarillo *"To apply these changes, redeploy your project"* que aparece en Environment Variables (más fiable que el de Deployments).
 4. Verifica en **Build Logs** del deployment que aparezcan líneas `VITE_SUPABASE_URL=https://...`. Si no aparecen, las variables no se están inyectando.

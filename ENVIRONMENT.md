@@ -10,7 +10,6 @@ Se configuran en el archivo local `.env` (desarrollo) y en el dashboard de Verce
 
 | Variable | Obligatoria | Ejemplo / Defecto | Descripción |
 |---|---|---|---|
-| `VITE_AEMET_API_KEY` | No (si usas mock) | `tu_api_key` | Clave de AEMET OpenData. Se usa en modo no-mock. |
 | `VITE_USE_MOCK` | Sí | `true` (dev) / `false` (prod) | Si es `true`, la app usa datos de ejemplo (`getMockAlerts`) en lugar de llamadas reales. |
 | `VITE_SUPABASE_URL` | Sí | `https://xxxx.supabase.co` | URL del proyecto Supabase. |
 | `VITE_SUPABASE_ANON_KEY` | Sí | `eyJhbGciOi...` | Clave anónima pública de Supabase. |
@@ -19,8 +18,7 @@ Se configuran en el archivo local `.env` (desarrollo) y en el dashboard de Verce
 ### Archivo `.env.example`
 
 ```
-# AEMET API Configuration
-VITE_AEMET_API_KEY=your_aemet_api_key_here
+# Modo de datos (la API key de AEMET ya NO va en el frontend: vive en el Worker)
 VITE_USE_MOCK=true
 
 # Supabase Configuration
@@ -109,9 +107,9 @@ El Worker `aemet-supabase-service` gestiona: ingesta de AEMET (cron), emails, Te
 ### Producción (Vercel)
 - [ ] `VITE_SUPABASE_URL` ✅
 - [ ] `VITE_SUPABASE_ANON_KEY` ✅
-- [ ] `VITE_AEMET_API_KEY` ✅
 - [ ] `VITE_USE_MOCK=false` ✅
 - [ ] Redeploy tras cualquier cambio de variables
+- [ ] *(La API key de AEMET ya **no** es una variable de Vercel: vive en los secrets del Worker, `AEMET_API_KEY`)*
 
 ### Supabase (Edge Functions)
 - [ ] Secrets de `admin-auth` configurados y coincidentes en `admin-api` y `admin-worker`

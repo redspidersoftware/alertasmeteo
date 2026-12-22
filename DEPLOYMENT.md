@@ -34,10 +34,10 @@ Esto crea una compilación optimizada para producción en la carpeta `dist/`.
 2. Haz clic en "Add New Project"
 3. Importa tu repositorio Git (primero sube tu código a GitHub)
 4. Configura las variables de entorno en el panel de Vercel:
-   - `VITE_AEMET_API_KEY` = Tu API Key de AEMET
    - `VITE_USE_MOCK` = `false` (para producción)
    - `VITE_SUPABASE_URL` = `https://ewfbpmlcbmkvedgbqfgj.supabase.co`
    - `VITE_SUPABASE_ANON_KEY` = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...` (tu clave completa)
+   - *La API key de AEMET ya **no** es una variable del frontend: va en los secrets del Worker.*
 5. Haz clic en "Deploy"
 
 ## Paso 3: Verificar el despliegue

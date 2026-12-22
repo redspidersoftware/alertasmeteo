@@ -175,3 +175,29 @@ export async function clearLoginFailures(supabase: SupabaseRT, keys: string[]): 
         await cfgSet(supabase, key, '0.0', 'Intentos fallidos de login; se bloquea al llegar al máximo');
     }
 }
+
+/* ── Rate-limit genérico por ventana (mismo esquema que el login) ──
+   Valor en app_config: `${contador}:${inicioVentanaMs}`. Devuelve los
+   segundos a esperar (0 = petición permitida). Se usa en las rutas
+   públicas que no tienen sesión (push, predicción nacional). */
+export const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+
+export async function rateLimitHit(
+    supabase: SupabaseRT,
+    key: string,
+    max: number,
+    windowMs: number = RATE_LIMIT_WINDOW_MS,
+): Promise<number> {
+    const raw = await cfgGet(supabase, key);
+    const [countStr, startStr] = (raw || '0:0').split(':');
+    let count = parseInt(countStr, 10) || 0;
+    let start = parseInt(startStr, 10) || 0;
+    if (!start || Date.now() - start > windowMs) {
+        count = 0;
+        start = Date.now();
+    }
+    count += 1;
+    await cfgSet(supabase, key, `${count}:${start}`, 'Contador de peticiones de una ruta pública (n:inicio de ventana en ms)');
+    if (count <= max) return 0;
+    return Math.ceil((start + windowMs - Date.now()) / 1000);
+}

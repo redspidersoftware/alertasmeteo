@@ -108,14 +108,14 @@
 - ✅ **Contraseña del dashboard con hash** (antes: texto plano en `app_config`, legible desde cualquier query): se guarda como `hmac-sha256$<salt>$<hash>` (HMAC-SHA256 con `SESSION_SECRET` como clave y salt aleatorio de 16 bytes). **Auto-migración**: en el primer login correcto el valor en claro se reescribe solo como hash, sin tocar nada a mano. Se eligió HMAC en vez de bcrypt/PBKDF2 por el límite de **CPU por request** de Workers (60 000 iteraciones de PBKDF2 ≈ 29 ms > los 10 ms del plan gratuito). *Si algún día rotas `SESSION_SECRET`, restablece la contraseña dejando el valor nuevo en claro en `app_config.dashboard_pass`: se volverá a hashear en el siguiente login.*
 - ✅ **CORS con lista blanca** (antes: se reflejaba cualquier `Origin` con `Allow-Credentials: true`, y los handlers llevaban `'*'` hardcodeado): solo se emite `Access-Control-Allow-Origin` para `https://alertasmeteo.vercel.app`, `https://www.alertasmeteo.vercel.app`, el propio Worker y `localhost:5173`/`127.0.0.1:5173` (desarrollo), ampliable con la variable de entorno `CORS_ORIGINS` (separada por comas). El wrapper `fetch` es la puerta única: **borra** cualquier cabecera heredada del handler y solo la reinserta si el origen está permitido; `Vary: Origin` va siempre. *Verificado en producción: origen atacante y dominio falso → sin cabecera; permitidos → eco correcto.*
 - ✅ **Rutas de test ya no son públicas** (hallazgo extra de esta revisión): `/test-cron`, `/test-notify-only`, `/test-summary` y `/test-telegram-summary` estaban **exentas de sesión** → cualquiera podía lanzar el cron real (descarga y procesa alertas, notifica a usuarios) o spamear el canal de Telegram. El panel no las llama a pelo: pasa por el proxy `admin-worker`, que autentica contra el Worker con cookie, así que ahora exigen sesión como el resto de rutas.
-- ⬜ **Endpoints de push sin autenticación**: `/api/push-subscribe` y `/api/push-unsubscribe` siguen públicos (los usa la app desde el navegador) → restringirlos a orígenes permitidos o protegerlos con una clave de aplicación para evitar darse de baja (o dar de alta) suscripciones ajenas.
+- ✅ **Endpoints de push protegidos** *(resuelto el 2026-12-22)*: `/api/push-subscribe` y `/api/push-unsubscribe` exigen **Origin de la lista blanca** (el navegador siempre lo manda en una petición cruzada; sin Origin o con origen ajeno → 403) y tienen **rate-limit por IP** (10/min, persistente en `app_config`, `Retry-After`). Además se valida la forma del payload: `endpoint` debe ser `https://` y `user_id` un UUID → no se cuela basura en `push_subscriptions`.
 - 🔴 **`app_config` con RLS abierto a la clave anónima** *(crítico, requiere SQL en Supabase)*: comprobado el 20-dic-2026 contra producción, la `VITE_SUPABASE_ANON_KEY` (pública, va en el bundle) puede **leer, actualizar y borrar** las 16 filas de `app_config` → incluidas `dashboard_pass` **en claro**, `dashboard_user` y `admin_audit_log`. Es decir: cualquiera podía leer la contraseña del panel, cambiarla por la suya y entrar, o borrar el registro de auditoría. El frontend no usa esa tabla (lo verifican el Worker y las Edge Functions con Service Role, que no se ve afectado por RLS). **Arreglo pendiente** — ejecutar en el SQL Editor de Supabase:
   ```sql
   alter table public.app_config enable row level security;
   revoke all on table public.app_config from anon, authenticated;
   ```
-  (también documentado en `supabase_schema.sql`, punto 7). *Hecho en el mismo día: leer/anónimo y escritura/borrado verificados antes de cerrarlo.*
-- ⬜ **Key de AEMET pública en el frontend**: `VITE_AEMET_API_KEY` va metida en el bundle del navegador (cualquiera puede leerla en las herramientas de desarrollo), igual que la clave anónima de Supabase. No es un agujero de acceso, pero si alguien la usa mal AEMET puede revocarla y **el cron dejaría de funcionar** (así falló el 20-dic-2026: `AEMET API error: Unauthorized`). → Mover las llamadas a AEMET al servidor (Worker o Edge Function) y dejar la key solo en un secret; la web pasaría a pedir los datos a través de ellas.
+  (también documentado en `supabase_schema.sql`, punto 7). *Estado 2026-12-22: **SIGUE ABIERTO** — verificado desde fuera con la clave anónima: `GET /rest/v1/app_config?key=eq.dashboard_pass` → **200** con el valor. El SQL de arriba sigue comentado en `supabase_schema.sql`, así que no se ejecutó nunca. **Pendiente de ti** (2 líneas en el SQL Editor); las líneas de `drop policy` de `public.users` también.*
+- ✅ **Key de AEMET pública en el frontend** *(resuelto el 2026-12-22)*: la web ya **no llama a AEMET ni lleva la clave** — `getNationalPrediction()` pide `GET /api/national-prediction` al Worker, que descarga el texto con `AEMET_API_KEY` (secret del Worker) y lo cachea **10 min** en memoria (si AEMET falla sirve el último bueno, marcado `stale`; 30 peticiones/min por IP). Verificado en el bundle: **sin `opendata.aemet.es`, sin la clave y sin `axios`** (dependencia eliminada del `package.json`). El test «Conexión AEMET» del panel pasa ahora por el proxy autenticado `admin-worker` (`/test-national-prediction`). *Vercel ya no necesita la variable `VITE_AEMET_API_KEY` (se quitó de `.env`, `.env.example` y la documentación); `debug_aemet.js` (script de depuración obsoleto) se borró.*
 
 ### Robustez — ✅ hechos (2026-12-19/20, Worker v`0de81def`)
 
@@ -155,6 +155,41 @@
 | **Seguridad: login admin sin rate-limit** | ~~`admin-auth/index.ts` solo tiene 500 ms de delay fijo: sin contador de intentos ni lockout; CORS `*`~~ → **resuelto el 2026-12-21**: contador persistente en `app_config` (**5 fallos en 15 min → bloqueo de 15 min** con `Retry-After`, reset al acertar, delay de 500 ms) y **CORS con lista blanca** (app + localhost + `CORS_ORIGINS`), igual que el Worker. |
 | **Seguridad: token sin revocación** | ~~El token HMAC (12 h) no se puede invalidar antes de tiempo, ni al pulsar "Salir"~~ → **resuelto el 2026-12-21**: "Salir" llama a `admin-auth` con `action:'logout'`, que escribe `admin_token_not_before` en `app_config`; `admin-api` y `admin-worker` invalidan los tokens emitidos antes de esa fecha (caché de 30 s por isolado). *Los tokens emitidos tras el logout vuelven a valer.* |
 | **Seguridad: borrado de usuario** | ~~`delete-user` sin protección propia ni log de intentos (solo la password de Supabase)~~ → **resuelto el 2026-12-21**: rate-limit por IP (**10 fallos en 10 min → bloqueo de 15 min** con `Retry-After`, IP guardada como hash) y **cada intento queda en el registro de auditoría** del panel (`admin_audit_log`: rechazos, bloqueos, éxitos y fallos de borrado). |
+| **Seguridad: correo abierto** | ~~`send-confirmation` enviaba un correo a **cualquier dirección** sin identificarse, y su `GET` disparaba un correo de prueba sin pedir nada~~ → **resuelto el 2026-12-22**: los correos de preferencias solo se envían al **correo del usuario autenticado** (JWT de la sesión + comparación con el destino, 401/403 si no coincide), el `GET` de prueba exige `Authorization: Bearer <ADMIN_PASS>`, **rate-limit de 6 envíos/min por IP** (429 + `Retry-After`), CORS con lista blanca y los 500 ya no devuelven `err.message`. |
+| **Seguridad: enlaces de baja eternos** | ~~`direct-unsubscribe` aceptaba los tokens antiguos (sin caducidad) **para siempre**, comparados con `===`~~ → **resuelto el 2026-12-22**: comparación a tiempo constante, CORS con lista blanca y los tokens antiguos solo se aceptan **hasta el 2027-03-21** (90 días de margen para los correos ya enviados); después → 401. |
+
+---
+
+## Revisión integral del proyecto (2026-12-22)
+
+Revisión completa (frontend, Edge Functions, Worker, base de datos y dependencias). Lo **cerrado en esta tanda** está en la tabla de arriba y en *Seguridad*; esto es lo que queda.
+
+### ⬜ Mejoras propuestas — pendientes
+
+**Edge Functions (`supabase/functions/`)**
+- ⬜ **Código repetido 4 veces**: `ALLOWED_ORIGINS` + `corsFor()` está copiado en `admin-auth`, `admin-api`, `admin-worker` y `delete-user`; `verifyToken` + revocación + caché son **idénticos línea por línea** en `admin-api` y `admin-worker`; `cfgGet`/`cfgSet` en 2. → Extraer a `supabase/functions/_shared/` (~250-300 líneas menos y un solo sitio que tocar).
+- ⬜ **3 implementaciones del borrado de cuenta** (`delete-user`, `direct-unsubscribe`, `admin-api action=delete`) con ordenes de borrado distintos → unificar.
+- ⬜ **`err.message` en crudo** en los 500 de `admin-api`, `admin-worker`, `delete-user` (en `send-confirmation` y `direct-unsubscribe` ya se sustituyó por mensaje genérico + log).
+
+**Base de datos**
+- 🔴 **Ejecutar el RLS de `app_config`** (ver arriba: sigue abierto) y el `drop policy` de `public.users`.
+- ⬜ **`idx_notification_logs_dedup` definida de dos formas incompatibles** con el mismo nombre en `legacy/fix_notification_dedup.sql` y `legacy/update_notification_logs.sql` → con `IF NOT EXISTS` el segundo se salta en silencio y una de las dos deduplicaciones puede no existir en la BD real. Unificar y verificar cuál está viva.
+- ⬜ **Sin carpeta `migrations/`**: el esquema vive en 5 ficheros (`supabase_schema.sql` + `legacy/`), uno con `CREATE TABLE` sin `IF NOT EXISTS` (no reejecutable) y pasos vigentes mezclados con históricos.
+- ⬜ **Índices**: falta índice en `users.postal_code` (si se filtra por CP) y sobra `idx_app_config_key` (redundante con el `UNIQUE` de `key`).
+- ⬜ **`app_config.value` es JSONB pero se guardan strings** → casi todo el mundo hace `String(v).replace(/^"|"$/g,'')` a mano en 3 sitios (doble codificación, origen de bugs).
+
+**Frontend (`src/`)**
+- ⬜ **Partir `NuevaPage.tsx` (3.234 líneas) y `AdminPage.tsx` (3.193)** = 44 % de `src/`. La home además se carga eager y tiene 27 `useState` con un reloj que la re-renderiza cada minuto.
+- ⬜ **Tests donde más falta**: `useAlertDynamics` (caducidad de alertas, lógica pura), `AuthContext` (login/Google/reset), `UnsubscribePage` (baja de cuenta), `NuevaPage` y `services/aemet.ts`. Hoy: 116 tests, 15 ficheros, ninguno sobre esas piezas.
+- ⬜ **Duplicación**: etiquetas de severidad copiadas **5 veces** en vez de `theme/severity.ts`; **5 formas** de formatear fechas; reloj `now` duplicado en `NuevaPage:155` (ya existe `useNow`); `err instanceof Error ? ...` **17 veces** en `AdminPage`; `extractFnError` solo vive en `admin/helpers.ts`.
+- ⬜ **Sin `React.memo`** en ningún sitio: cada `AlertCard` tiene su propio intervalo de 1 minuto (N tarjetas → N relojes).
+- ⬜ **5 exports muertos**: `formatRemaining`, `validateEmail`, `sevRank`, `PHENOMENA_KEYWORDS`, `SEVERITY_HEX`.
+
+**Dependencias y robustez**
+- ⬜ **`nodemailer ^8` en el Worker: 9 avisos de seguridad (4 críticos)** → subir a v10 o migrar al envío con **`resend`** (ya instalado, 1 uso) y quitarse nodemailer de encima.
+- ⬜ **`npm audit fix`** en la raíz (32 avisos, casi todos de desarrollo) y en `worker/`.
+- ⬜ **Dependencias muertas del Worker**: `crypto-js`, `oauth-1.0a`, `nodemailer-smtp-transport` → **0 imports** (la firma OAuth se hace ya con Web Crypto).
+- ⬜ **`tsconfig`**: falta `noUncheckedIndexedAccess` y `exactOptionalPropertyTypes` (los dos últimos grados de rigurosidad).
 
 ---
 

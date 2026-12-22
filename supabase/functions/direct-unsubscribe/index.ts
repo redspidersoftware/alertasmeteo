@@ -3,10 +3,44 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const UNSUBSCRIBE_SECRET = Deno.env.get('UNSUBSCRIBE_SECRET')
 
-const corsHeaders = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+/* ── CORS con lista blanca (deuda técnica: antes `*`): solo la app, localhost
+   y los orígenes extra declarados en `CORS_ORIGINS` (separados por coma). */
+const ALLOWED_ORIGINS = new Set([
+    'https://alertasmeteo.vercel.app',
+    'https://www.alertasmeteo.vercel.app',
+    'https://aemet-supabase-service.alertasmeteo.workers.dev',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+])
+
+function corsFor(req: Request): Record<string, string> {
+    const headers: Record<string, string> = {
+        'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Vary': 'Origin',
+    }
+    const origin = req.headers.get('Origin') || ''
+    const extra = (Deno.env.get('CORS_ORIGINS') || '').split(',').map(s => s.trim()).filter(Boolean)
+    if (origin && (ALLOWED_ORIGINS.has(origin) || extra.includes(origin))) {
+        headers['Access-Control-Allow-Origin'] = origin
+    }
+    return headers
 }
+
+// Comparación a tiempo constante (deuda técnica: antes `===`)
+function timingSafeEqual(a: string, b: string): boolean {
+    if (a.length !== b.length) return false
+    let result = 0
+    for (let i = 0; i < a.length; i++) {
+        result |= a.charCodeAt(i) ^ b.charCodeAt(i)
+    }
+    return result === 0
+}
+
+/* Los enlaces ANTIGUOS (sin caducidad, formato `<hex>` puro) se aceptan solo
+   hasta esta fecha: quien recibió un correo antes del 2026-12-20 tiene margen
+   para darse de baja, pero el enlace no vale para siempre. Después → 401. */
+const LEGACY_ACCEPT_UNTIL = Date.parse('2027-03-21T00:00:00Z')
 
 async function verifyToken(email: string, token: string): Promise<boolean> {
     if (!UNSUBSCRIBE_SECRET) return false
@@ -30,17 +64,19 @@ async function verifyToken(email: string, token: string): Promise<boolean> {
     if (dot !== -1) {
         const exp = Number(token.slice(dot + 1))
         if (!Number.isFinite(exp) || exp * 1000 < Date.now()) return false
-        return (await sign(`${norm}|${exp}`)) === token.slice(0, dot)
+        return timingSafeEqual(await sign(`${norm}|${exp}`), token.slice(0, dot))
     }
 
-    // Formato antiguo (sin caducidad): HMAC del email solo. Se sigue
-    // aceptando por compatibilidad con los correos ya enviados.
-    return (await sign(norm)) === token
+    // Formato antiguo (sin caducidad): solo por compatibilidad con los correos
+    // ya enviados y hasta LEGACY_ACCEPT_UNTIL; después se rechaza.
+    if (Date.now() > LEGACY_ACCEPT_UNTIL) return false
+    return timingSafeEqual(await sign(norm), token)
 }
 
 serve(async (req: Request) => {
+    const cors = corsFor(req)
     if (req.method === 'OPTIONS') {
-        return new Response('ok', { headers: corsHeaders })
+        return new Response('ok', { headers: cors })
     }
 
     try {
@@ -54,7 +90,7 @@ serve(async (req: Request) => {
         if (!valid) {
             return new Response(JSON.stringify({ success: false, error: 'Token inválido o caducado.' }), {
                 status: 401,
-                headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+                headers: { ...cors, 'Content-Type': 'application/json' },
             })
         }
 
@@ -90,15 +126,15 @@ serve(async (req: Request) => {
 
         return new Response(JSON.stringify({ success: true }), {
             status: 200,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            headers: { ...cors, 'Content-Type': 'application/json' },
         })
 
     } catch (error) {
-        const err = error as Error
-        console.error("[DirectUnsubscribe Error]", err.message)
-        return new Response(JSON.stringify({ success: false, error: err.message }), {
+        // Sin err.message en la respuesta (puede filtrar internals de Supabase)
+        console.error("[DirectUnsubscribe Error]", error instanceof Error ? error.message : error)
+        return new Response(JSON.stringify({ success: false, error: 'Error interno al procesar la baja.' }), {
             status: 500,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            headers: { ...cors, 'Content-Type': 'application/json' },
         })
     }
 })

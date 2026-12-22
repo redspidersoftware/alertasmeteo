@@ -56,10 +56,10 @@ cp .env.example .env
 
 Edita `.env` con tus credenciales:
 ```
-VITE_AEMET_API_KEY=tu_api_key_aemet
 VITE_SUPABASE_URL=tu_url_supabase
 VITE_SUPABASE_ANON_KEY=tu_clave_anon_supabase
 ```
+(La API key de AEMET **no va aquí**: vive en los secrets del Worker; la web pide la predicción al endpoint `/api/national-prediction`.)
 
 4. Configura la base de datos de Supabase
    - Ejecuta el SQL de `supabase_schema.sql` en el SQL Editor de Supabase

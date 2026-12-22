@@ -1,7 +1,6 @@
-import axios from 'axios';
-import type { WeatherAlert, CapInfo, AemetApiResponse, NationalPrediction } from '../types';
+import type { WeatherAlert, CapInfo, NationalPrediction } from '../types';
 
-const API_KEY = import.meta.env.VITE_AEMET_API_KEY;
+const WORKER_BASE_URL = 'https://aemet-supabase-service.alertasmeteo.workers.dev';
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
 
 // ─── Tipos de Supabase ───────────────────────────────────────────────────────
@@ -77,17 +76,19 @@ export const getAlerts = async (): Promise<WeatherAlert[]> => {
     }
 
     try {
-        const response = await axios.get<{ success: boolean; alerts: SupabaseWeatherAlert[] }>(
-            'https://aemet-supabase-service.alertasmeteo.workers.dev/api/alerts'
-        );
+        const response = await fetch(`${WORKER_BASE_URL}/api/alerts`);
+        if (!response.ok) {
+            throw new Error(`El servidor de alertas respondió HTTP ${response.status}`);
+        }
+        const data = await response.json() as { success: boolean; alerts: SupabaseWeatherAlert[] };
 
         // Lanza en vez de devolver []: el llamante debe distinguir
         // "no hay alertas" de "no se pudo consultar" (fallback a caché offline)
-        if (!response.data.success || !response.data.alerts) {
+        if (!data.success || !data.alerts) {
             throw new Error('El servidor de alertas devolvió una respuesta inválida');
         }
 
-        return response.data.alerts.map(mapDbAlertToWeatherAlert);
+        return data.alerts.map(mapDbAlertToWeatherAlert);
     } catch (error) {
         console.error("Failed to fetch alerts:", error);
         throw error;
@@ -95,32 +96,21 @@ export const getAlerts = async (): Promise<WeatherAlert[]> => {
 };
 
 
-
+/* Deuda técnica «key de AEMET en el frontend»: la predicción nacional ya no
+   se pide a AEMET desde el navegador (ahí cabía la clave en el bundle), sino
+   al Worker, que la descarga con su clave de servidor y la cachea 10 min. */
 export const getNationalPrediction = async (): Promise<NationalPrediction | null> => {
     if (USE_MOCK) {
         return getMockNationalPrediction();
     }
 
     try {
-        const initResponse = await axios.get<AemetApiResponse>(
-            'https://opendata.aemet.es/opendata/api/prediccion/nacional/hoy',
-            {
-                params: { api_key: API_KEY },
-                headers: { 'Accept': 'application/json' }
-            }
-        );
-
-        if (initResponse.data.estado !== 200) {
-            throw new Error(`AEMET API Error: ${initResponse.data.descripcion}`);
+        const res = await fetch(`${WORKER_BASE_URL}/api/national-prediction`);
+        const data = await res.json() as { success: boolean; text?: string; message?: string };
+        if (!res.ok || !data.success || typeof data.text !== 'string') {
+            throw new Error(data.message || `Error del servidor de predicciones (HTTP ${res.status})`);
         }
-
-        const textResponse = await axios.get(initResponse.data.datos, {
-            responseType: 'text',
-            headers: { 'Accept': 'text/plain; charset=iso-8859-15' }
-        });
-
-        return parseNationalPrediction(textResponse.data);
-
+        return parseNationalPrediction(data.text);
     } catch (error) {
         console.error("Failed to fetch national prediction:", error);
         return null;

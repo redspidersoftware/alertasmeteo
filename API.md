@@ -17,8 +17,8 @@
 
 - **Web**: https://opendata.aemet.es/
 - **Uso**: obtención de avisos meteorológicos (CAP) y predicciones para España.
-- **Clave**: `VITE_AEMET_API_KEY` → https://opendata.aemet.es/clinorecusrv/api/registro/delegate
-- **Cliente**: `src/services/aemet.ts`
+- **Clave**: vive en los **secrets del Worker** (`AEMET_API_KEY`) — ya no se envía al navegador. Registro: https://opendata.aemet.es/clinorecusrv/api/registro/delegate
+- **Cliente**: el Worker (`worker/src/maps.ts` → `fetchAemetFullPrediction`); el frontend solo llama a `GET /api/national-prediction` y a `GET /api/alerts` del Worker.
 
 ### Notas importantes
 

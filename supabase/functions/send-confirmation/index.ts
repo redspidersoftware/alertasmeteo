@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import nodemailer from "npm:nodemailer"
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const SMTP_USER = Deno.env.get('SMTP_USER')
 const SMTP_PASS = Deno.env.get('SMTP_PASS')
@@ -8,6 +9,7 @@ const SUPPORT_EMAIL = Deno.env.get('SUPPORT_EMAIL') || 'ochentainueve@gmail.com'
 const WORKER_URL = (Deno.env.get('WORKER_URL') || 'https://aemet-supabase-service.alertasmeteo.workers.dev').replace(/\/$/, '')
 const WORKER_USER = Deno.env.get('WORKER_USER')
 const WORKER_PASS = Deno.env.get('WORKER_PASS')
+const ADMIN_PASS = Deno.env.get('ADMIN_PASS')
 
 // Destino de los formularios de contacto: la clave 'support_email' de la
 // configuración del dashboard (editable desde el panel admin) tiene
@@ -40,9 +42,73 @@ async function resolveSupportEmail(): Promise<string> {
     return SUPPORT_EMAIL
 }
 
-const corsHeaders = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+/* ── CORS con lista blanca (antes `*`): solo la app, localhost y los
+   orígenes extra declarados en `CORS_ORIGINS` (separados por coma). */
+const ALLOWED_ORIGINS = new Set([
+    'https://alertasmeteo.vercel.app',
+    'https://www.alertasmeteo.vercel.app',
+    'https://aemet-supabase-service.alertasmeteo.workers.dev',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+])
+
+function corsFor(req: Request): Record<string, string> {
+    const headers: Record<string, string> = {
+        'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Vary': 'Origin',
+    }
+    const origin = req.headers.get('Origin') || ''
+    const extra = (Deno.env.get('CORS_ORIGINS') || '').split(',').map(s => s.trim()).filter(Boolean)
+    if (origin && (ALLOWED_ORIGINS.has(origin) || extra.includes(origin))) {
+        headers['Access-Control-Allow-Origin'] = origin
+    }
+    return headers
+}
+
+// Comparación a tiempo constante
+function timingSafeEqual(a: string, b: string): boolean {
+    if (a.length !== b.length) return false
+    let result = 0
+    for (let i = 0; i < a.length; i++) {
+        result |= a.charCodeAt(i) ^ b.charCodeAt(i)
+    }
+    return result === 0
+}
+
+/* ── Rate-limit por IP (deuda técnica: «enviar un correo a cualquier
+   dirección»). Mismo esquema que el resto del proyecto: contador en
+   `app_config`, ventana de 1 min, techo de 6 envíos por minuto e IP.
+   Si Supabase no responde se deja pasar (no queremos cortar el correo
+   legítimo por una caída de la BD). */
+const EMAIL_MAX_PER_MINUTE = 6
+const EMAIL_WINDOW_MS = 60 * 1000
+
+function serviceClient() {
+    return createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
+        auth: { autoRefreshToken: false, persistSession: false },
+    })
+}
+
+async function rateLimitEmail(admin: ReturnType<typeof serviceClient>, ip: string): Promise<number> {
+    try {
+        const key = 'sendmail_req_ip_' + ip.replace(/[^0-9a-z.:[\]-]/gi, '').slice(0, 64)
+        const { data } = await admin.from('app_config').select('value').eq('key', key).maybeSingle()
+        const raw = String((data as { value?: unknown } | null)?.value ?? '').replace(/^"|"$/g, '')
+        const [countStr, startStr] = (raw || '0:0').split(':')
+        let count = parseInt(countStr, 10) || 0
+        let start = parseInt(startStr, 10) || 0
+        if (!start || Date.now() - start > EMAIL_WINDOW_MS) { count = 0; start = Date.now() }
+        count += 1
+        await admin.from('app_config').upsert(
+            { key, value: `${count}:${start}`, description: 'Peticiones de envío de correo por IP (n:inicio de ventana en ms)' },
+            { onConflict: 'key' },
+        )
+        if (count <= EMAIL_MAX_PER_MINUTE) return 0
+        return Math.ceil((start + EMAIL_WINDOW_MS - Date.now()) / 1000)
+    } catch {
+        return 0
+    }
 }
 
 const UNSUB_TTL_SECONDS = 90 * 24 * 60 * 60 // 90 días: el enlace caduca
@@ -307,8 +373,12 @@ function preferencesHtml(opts: {
 
 serve(async (req: Request) => {
     if (req.method === 'OPTIONS') {
-        return new Response('ok', { headers: corsHeaders })
+        return new Response('ok', { headers: corsFor(req) })
     }
+
+    const cors = corsFor(req)
+    const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
+        new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json', ...extra } })
 
     try {
         const isTest = req.method === 'GET'
@@ -318,6 +388,23 @@ serve(async (req: Request) => {
         }
         if (!UNSUBSCRIBE_SECRET) {
             throw new Error("UNSUBSCRIBE_SECRET secret is not set in Supabase project settings.")
+        }
+
+        const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown'
+
+        // Deuda técnica «envío de correo abierto»: primero el techo por IP.
+        const retryAfter = await rateLimitEmail(serviceClient(), ip)
+        if (retryAfter > 0) {
+            return json({ success: false, error: 'Demasiadas peticiones. Inténtalo de nuevo en unos segundos.' }, 429, { 'Retry-After': String(retryAfter) })
+        }
+
+        // El GET de prueba enviaba un correo a SMTP_USER sin pedir nada:
+        // ahora exige la contraseña del panel (cabecera Authorization).
+        if (isTest) {
+            const auth = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
+            if (!ADMIN_PASS || !timingSafeEqual(auth, ADMIN_PASS)) {
+                return json({ success: false, error: 'No autorizado.' }, 401)
+            }
         }
 
         let email: string, subject: string, html: string;
@@ -343,7 +430,23 @@ serve(async (req: Request) => {
                 })
                 email = await resolveSupportEmail()
             } else {
-                email = payload.email
+                /* Deuda técnica «enviar un correo a cualquier dirección»: el
+                   destino tiene que ser el correo del USUARIO AUTENTICADO.
+                   `supabase.functions.invoke` manda el JWT de la sesión en la
+                   cabecera Authorization; sin sesión (o con un correo que no es
+                   el suyo) no se envía nada. */
+                const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
+                const anon = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '')
+                const { data: userData, error: userError } = await anon.auth.getUser(jwt)
+                const target = String(payload.email || '').trim().toLowerCase()
+                if (userError || !userData?.user) {
+                    return json({ success: false, error: 'Sesión no válida: inicia sesión para recibir este correo.' }, 401)
+                }
+                if (!target || userData.user.email?.toLowerCase() !== target) {
+                    console.warn('[SendConfirmation] Rechazado: el destino no es el usuario autenticado.')
+                    return json({ success: false, error: 'El destino del correo no coincide con la sesión activa.' }, 403)
+                }
+                email = target
                 const preferences = payload.preferences || {}
 
                 const severities: string[] = preferences.preferredSeverities?.length
@@ -385,15 +488,12 @@ serve(async (req: Request) => {
             html: html,
         });
 
-        return new Response(JSON.stringify({ success: true }), {
-            status: 200,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        })
+        return json({ success: true })
 
     } catch (error) {
-        return new Response(JSON.stringify({ success: false, error: error.message }), {
-            status: 500,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        })
+        // Sin err.message en la respuesta: puede filtrar detalles internos
+        // de Supabase o del SMTP. El detalle va al log, no al cliente.
+        console.error('[SendConfirmation] Error:', error instanceof Error ? error.message : error)
+        return json({ success: false, error: 'Error interno al enviar el correo. Inténtalo de nuevo.' }, 500)
     }
 })
