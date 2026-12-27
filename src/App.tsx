@@ -6,6 +6,7 @@ import { NuevaPage } from './components/NuevaPage';
 import { DonationSection } from './components/DonationSection';
 import { AppShellSkeleton } from './components/Skeleton';
 import { MotionConfig } from 'framer-motion';
+import { Landing3D } from './components/Landing3D.tsx';
 
 const EulaPage = lazy(() =>
   import('./components/EulaPage').then((m) => ({ default: m.EulaPage }))
@@ -73,6 +74,8 @@ function App() {
           <Route path="/" element={<Home />} />
           {/* Deep-link del OAuth de Google (AuthContext usa /nueva como redirectTo) */}
           <Route path="/nueva" element={<Home />} />
+          {/* Landing page con efecto 3D */}
+          <Route path="/landing-3d" element={<Landing3D />} />
           {/* Cualquier otra URL → home (antes mostraba la home sin redirigir) */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

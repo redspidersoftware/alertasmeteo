@@ -1027,7 +1027,7 @@ export default {
 
         if (pathname === '/test-telegram-summary') {
             const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
-            const { data: finalAlerts, error } = await supabase.from('alerts').select('*');
+            const { data: finalAlerts, error } = await supabase.from('weather_alerts').select('*');
             if (error || !finalAlerts) return new Response(`Error fetching alerts: ${error?.message}`, { status: 500 });
             
             const { data: config } = await supabase.from('app_config').select('key, value').in('key', ['telegram_summary_levels']);
