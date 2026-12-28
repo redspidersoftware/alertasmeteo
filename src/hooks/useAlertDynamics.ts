@@ -35,7 +35,7 @@ export interface AlertTiming {
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
-export function formatRemaining(ms: number): string {
+function formatRemaining(ms: number): string {
   const totalMin = Math.floor(Math.abs(ms) / 60_000);
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;

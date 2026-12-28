@@ -47,3 +47,7 @@ Thumbs.db
 
 .vercel
 .env*.local
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/config.toml.bak

@@ -13,7 +13,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { useModalFocus } from '../hooks/useModalFocus';
-import { getAlertTiming } from '../hooks/useAlertDynamics';
+import { getAlertTiming, useNow } from '../hooks/useAlertDynamics';
 import { Countdown, VigenciaBar, NuevaBadge } from './AlertDynamics';
 import { AppHeader } from './AppHeader';
 import { EmptyState } from './EmptyState';
@@ -152,7 +152,8 @@ export const NuevaPage = () => {
   const [alertsError, setAlertsError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
-  const [now, setNow] = useState(() => Date.now());
+  // Reloj compartido (hook useNow): actualiza cada 60 s el "hace X min" y la cuenta atrás
+  const now = useNow(60_000);
   // Alerts in the user's own postal code zone
   const [userZoneAlerts, setUserZoneAlerts] = useState<WeatherAlert[]>([]);
 
@@ -190,12 +191,6 @@ export const NuevaPage = () => {
 
   // Fonts & Material Symbols are loaded globally from index.html
 
-  // Reloj para el "actualizado hace X min"
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(id);
-  }, []);
-
   // Fetch real AEMET alerts (exclude green/Minor and non-Spanish).
   // Si falla (sin conexión, worker caído) se usa la última copia guardada.
   const loadAlerts = useCallback(async () => {
@@ -204,9 +199,7 @@ export const NuevaPage = () => {
       const relevant = data.filter(a => a.severity !== 'green' && a.language.startsWith('es'));
       setAlerts(relevant);
       setAlertsError(false);
-      const updatedAt = Date.now();
-      setLastUpdatedAt(updatedAt);
-      setNow(updatedAt);
+      setLastUpdatedAt(Date.now());
       saveAlertsCache(relevant);
     } catch (error) {
       console.error('[Alerts] No se pudieron cargar las alertas:', error);

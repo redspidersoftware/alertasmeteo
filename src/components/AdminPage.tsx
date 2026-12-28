@@ -22,7 +22,7 @@ import { TOKEN_KEY, ADMIN_USER_KEY, ADMIN_TS_KEY, ADMIN_WARNED_KEY, GAPS_SNAPSHO
 import {
     parseV, fmtDT, fmtD, rel, expiresSoon, parseHours, parseLevels, parseAudit,
     dayKey, weekStart, downloadCsv, sev, ch, normalizeZone, alertZoneKeys, extractFnError,
-    gapZones, newGapKeys, orphanZones,
+    gapZones, newGapKeys, orphanZones, errMsg,
 } from './admin/helpers';
 import {
     BTN, inputCls, StatCard, Card, Loading, Empty, SearchBox, Field, StatChip, ConfigBlock,
@@ -387,7 +387,7 @@ export const AdminPage = () => {
             if (al.status === 'fulfilled') setAlerts(al.value.alerts || []);
             if (lg.status === 'fulfilled') setLogs(lg.value.logs || []);
             markLoaded('usuarios');
-        } catch (err) { setUsersError(err instanceof Error ? err.message : 'Error cargando usuarios'); }
+        } catch (err) { setUsersError(errMsg(err, 'Error cargando usuarios')); }
         finally { setUsersLoading(false); endLoad('usuarios'); }
     };
 
@@ -406,7 +406,7 @@ export const AdminPage = () => {
             if (selUser?.id === u.id) setSelUser(null);
             if (res && typeof res.warning === 'string' && res.warning) notify('err', res.warning);
             else notify('ok', `${u.email} eliminado`);
-        } catch (err) { notify('err', err instanceof Error ? err.message : 'Error al eliminar'); }
+        } catch (err) { notify('err', errMsg(err, 'Error al eliminar')); }
     };
 
     /* ── ALERTAS ── */
@@ -425,7 +425,7 @@ export const AdminPage = () => {
             setWStats(data.stats || { extreme: 0, severe: 0, moderate: 0, minor: 0, total: 0 });
             markLoaded('alertas');
         } catch (err) {
-            const msg = err instanceof Error ? err.message : 'Error cargando alertas';
+            const msg = errMsg(err, 'Error cargando alertas');
             setWeatherError(msg); notify('err', msg);
         }
         finally { setAlertsLoading(false); endLoad('alertas'); }
@@ -447,7 +447,7 @@ export const AdminPage = () => {
             setLStats(data.stats || { email: 0, telegram: 0, push: 0, total: 0 });
             markLoaded('logs');
         } catch (err) {
-            const msg = err instanceof Error ? err.message : 'Error cargando notificaciones';
+            const msg = errMsg(err, 'Error cargando notificaciones');
             setLogsError(msg); notify('err', msg);
         }
         finally { setLogsLoading(false); endLoad('logs'); }
@@ -511,7 +511,7 @@ export const AdminPage = () => {
             else notify('err', 'No se pudo cargar el histórico de alertas: el inventario de zonas puede estar incompleto');
             markLoaded('zonagaps');
         } catch (err) {
-            const msg = err instanceof Error ? err.message : 'Error cargando el inventario de zonas sin CP';
+            const msg = errMsg(err, 'Error cargando el inventario de zonas sin CP');
             setGapsError(msg); notify('err', msg);
         } finally { setGapsLoading(false); endLoad('zonagaps'); }
     };
@@ -546,7 +546,7 @@ export const AdminPage = () => {
             setPostalModal(null);
             logAudit(`CP ${cp} ${postalModal.isNew ? 'creado' : 'actualizado'} → ${zone} (${prov})`);
             notify('ok', `Código ${cp} guardado`);
-        } catch (err) { notify('err', err instanceof Error ? err.message : 'Error al guardar'); }
+        } catch (err) { notify('err', errMsg(err, 'Error al guardar')); }
         finally { setPostalSaving(false); }
     };
 
@@ -558,7 +558,7 @@ export const AdminPage = () => {
             setPostal(prev => prev.filter(p => p.postal_code !== cp));
             logAudit(`CP ${cp} eliminado`);
             notify('ok', `Código ${cp} eliminado`);
-        } catch (err) { notify('err', err instanceof Error ? err.message : 'Error al eliminar'); }
+        } catch (err) { notify('err', errMsg(err, 'Error al eliminar')); }
     };
 
     /* ── MAPA ── */
@@ -575,7 +575,7 @@ export const AdminPage = () => {
             // TTL) → el auto-refresco del mapa no vuelve a bajar las 38 páginas
             if (!loaded.current.has('postal')) await loadPostalCodes();
         } catch (err) {
-            const msg = err instanceof Error ? err.message : 'Error cargando el mapa';
+            const msg = errMsg(err, 'Error cargando el mapa');
             setMapError(msg); notify('err', msg);
         }
         finally { setMapLoading(false); endLoad('mapa'); }
@@ -624,7 +624,7 @@ export const AdminPage = () => {
             if (!dirtyRef.current) syncCfgDraft(data.config || {});
             markLoaded('config');
         } catch (err) {
-            const msg = err instanceof Error ? err.message : 'Error cargando configuración';
+            const msg = errMsg(err, 'Error cargando configuración');
             setCfgError(msg); notify('err', msg);
         }
         finally { setCfgLoading(false); endLoad('config'); }
@@ -637,7 +637,7 @@ export const AdminPage = () => {
             setCfg(prev => ({ ...prev, [key]: value }));
             return true;
         } catch (err) {
-            notify('err', `No se pudo guardar "${key}": ${err instanceof Error ? err.message : 'error de conexión'}`);
+            notify('err', `No se pudo guardar "${key}": ${errMsg(err, 'error de conexión')}`);
             return false;
         }
     };
@@ -691,7 +691,7 @@ export const AdminPage = () => {
                 } catch { /* sin red no hay rollback: se avisa abajo */ }
             }
             const saved = written.length > 0 ? ` Se revirtieron ${written.length} cambio${written.length > 1 ? 's' : ''}.` : '';
-            notify('err', `${err instanceof Error ? err.message : 'Error al guardar'}.${saved}`);
+            notify('err', `${errMsg(err, 'Error al guardar')}.${saved}`);
             return false;
         } finally {
             if (block) setSavingBlock(null);
@@ -765,7 +765,7 @@ export const AdminPage = () => {
                 markLoaded('tests');
             }
         } catch (err) {
-            setWorkerError(err instanceof Error ? err.message : 'Error cargando los datos de tests');
+            setWorkerError(errMsg(err, 'Error cargando los datos de tests'));
         } finally { setWorkerLoading(false); endLoad('tests'); }
     };
 
@@ -796,7 +796,7 @@ export const AdminPage = () => {
                 setTestResult(prev => ({ ...prev, [id]: { loading: false, ok: isSuccess, msg: pretty } }));
             }
         } catch (err) {
-            setTestResult(prev => ({ ...prev, [id]: { loading: false, ok: false, msg: err instanceof Error ? err.message : 'Error' } }));
+            setTestResult(prev => ({ ...prev, [id]: { loading: false, ok: false, msg: errMsg(err, 'Error') } }));
         }
     };
 
@@ -822,7 +822,7 @@ export const AdminPage = () => {
             }
         } catch (err) {
             popup?.close();
-            setTestResult(prev => ({ ...prev, twitter: { loading: false, ok: false, msg: err instanceof Error ? err.message : 'Error' } }));
+            setTestResult(prev => ({ ...prev, twitter: { loading: false, ok: false, msg: errMsg(err, 'Error') } }));
         }
     };
 
@@ -848,7 +848,7 @@ export const AdminPage = () => {
                 'supabase-conn': {
                     loading: false,
                     ok: false,
-                    msg: `Fallo de conexión con Supabase: ${err instanceof Error ? err.message : 'Error desconocido'}`,
+                    msg: `Fallo de conexión con Supabase: ${errMsg(err, 'Error desconocido')}`,
                 },
             }));
         }
@@ -885,7 +885,7 @@ export const AdminPage = () => {
                 'aemet-conn': {
                     loading: false,
                     ok: false,
-                    msg: `Error al conectar con AEMET: ${err instanceof Error ? err.message : 'Error de red'}`,
+                    msg: `Error al conectar con AEMET: ${errMsg(err, 'Error de red')}`,
                 },
             }));
         }
@@ -1014,7 +1014,7 @@ export const AdminPage = () => {
             sessionStorage.setItem(ADMIN_TS_KEY, String(Date.now()));
             sessionStorage.removeItem(ADMIN_WARNED_KEY);
             setToken(data.token);
-        } catch (err) { setLoginError(err instanceof Error ? err.message : 'Error de autenticación'); }
+        } catch (err) { setLoginError(errMsg(err, 'Error de autenticación')); }
         finally { setLoginLoading(false); }
     };
 

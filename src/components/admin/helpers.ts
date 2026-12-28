@@ -3,6 +3,10 @@ import { AEMET_SEV, AEMET_SEV_FALLBACK, ADMIN_HEX } from '../../theme/admin';
 
 /* ══════════════ HELPERS PUROS ══════════════ */
 
+/** Mensaje legible de cualquier error capturado, con fallback si no es `Error`. */
+export const errMsg = (err: unknown, fallback: string): string =>
+    err instanceof Error ? err.message : fallback;
+
 export const parseV = (v: unknown): Date | null => {
     if (v === null || v === undefined || v === '') return null;
     if (typeof v === 'number') { const d = new Date(v); return isNaN(d.getTime()) ? null : d; }

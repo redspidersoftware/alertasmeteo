@@ -14,9 +14,10 @@
 -- (if not exists / drop policy if exists): seguro sobre la BD actual y
 -- suficiente para restaurar desde cero si se pierde la BD.
 --
--- ⚠ Reconstrucción «best-effort» a partir del uso del código (Worker,
---   Edge Functions, web): verificar contra el esquema real antes de
---   considerarla copia de restauración (ver supabase/migrations/README.md).
+-- ✅ Ejecutado en producción el 2026-12-28 y contrastado con el esquema real
+--   (information_schema.columns + pg_indexes): tipos, defaults y nulabilidad
+--   corregidos para reflejar producción (weather_alerts usa timestamptz,
+--   event/severity/area_desc son nullable, users.daily_forecast default true).
 -- RLS: reproduce lo ya aplicado en producción el 2026-12-22; no abre nada.
 -- ═══════════════════════════════════════════════════════════════════════════
 
@@ -38,7 +39,7 @@ create table if not exists public.users (
   preferred_severities  text[] default '{ "yellow", "orange", "red" }',
   preferred_event_types text[] default '{}',
   telegram_chat_id      text,               -- vínculo con el bot @alertasMeteoBot (Worker)
-  daily_forecast        boolean default false, -- informe diario por email (Worker)
+  daily_forecast        boolean default true,  -- informe diario por email (Worker)
   created_at            timestamptz default timezone('utc'::text, now()) not null
 );
 
@@ -127,6 +128,7 @@ alter table public.postal_code_mapping enable row level security;
 revoke all on public.postal_code_mapping from anon, authenticated;
 grant select on public.postal_code_mapping to anon, authenticated;
 drop policy if exists "Lectura pública del mapeo CP" on public.postal_code_mapping;
+drop policy if exists "lectura publica de zonas" on public.postal_code_mapping;
 create policy "Lectura pública del mapeo CP"
   on public.postal_code_mapping for select using (true);
 
@@ -150,22 +152,22 @@ revoke all on public.push_subscriptions from anon, authenticated; -- cerrado 202
 -- Tabla huérfana: el history/cron del Worker guarda aquí las alertas del feed
 -- CAP de AEMET (upsert con onConflict 'aemet_id'). Columnas según
 -- worker/src/types.ts (AlertRow) y los select del panel.
--- ⚠ effective/expires se modelan como text (son strings ISO en AlertRow);
---   si en producción son timestamptz, ajusta aquí antes de una restauración.
+-- Tipos confirmados contra producción el 2026-12-28: sent/effective/expires
+-- son timestamptz; event/severity/area_desc admiten null.
 create table if not exists public.weather_alerts (
   id          uuid primary key default gen_random_uuid(),
   aemet_id    text not null unique,
-  sent        text,
+  sent        timestamptz,
   status      text,
   msg_type    text,
-  event       text not null,
-  severity    text not null,
-  effective   text,
-  expires     text,
+  event       text,
+  severity    text,
+  effective   timestamptz,
+  expires     timestamptz,
   headline    text,
   description text,
   instruction text,
-  area_desc   text not null,
+  area_desc   text,
   raw_json    jsonb,                       -- polígonos AEMET ya extraídos
   created_at  timestamptz default now()
 );

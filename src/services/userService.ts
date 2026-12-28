@@ -4,10 +4,6 @@ export type { UserData };
 
 
 // Validation logic remains the same
-export const validateEmail = (email: string): boolean => {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-};
-
 export const validatePostalCode = (cp: string): boolean => {
     if (!/^\d{5}$/.test(cp)) return false;
     const province = parseInt(cp.substring(0, 2), 10);

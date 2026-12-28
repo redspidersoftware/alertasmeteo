@@ -4,6 +4,25 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y el proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
+## [No publicado] — 2026-12-28
+
+### Eliminado
+- **Landing 3D (`Landing3D.tsx` y ruta `/landing-3d`)**: era un experimento sin enlaces desde la app que además cargaba `three` en el bundle principal de forma eager y filtraba el bucle `requestAnimationFrame`/geometrías al desmontar. El chunk principal baja de **738 KB a 200 KB** (188 → 54 KB gzip) y el precache PWA de 1,78 MB a 1,26 MB. Dependencias `three` y `@types/three` eliminadas.
+
+### Base de datos
+- **Migraciones `0001`–`0004` ejecutadas y verificadas en producción** (ver [supabase/migrations/README.md](supabase/migrations/README.md)):
+  - `0001`: baseline contrastado con el esquema real; corregidos `weather_alerts` (`sent`/`effective`/`expires` son `timestamptz`, `event`/`severity`/`area_desc` nullable), `users.daily_forecast` default `true`, y eliminada la política duplicada `lectura publica de zonas` en `postal_code_mapping`. RLS verificada con la clave anónima: `app_config`, `notification_logs`, `push_subscriptions` y `weather_alerts` → 401; `postal_code_mapping` SELECT → 200 e INSERT → 401.
+  - `0002`: el índice vivo ya era la forma canónica `(user_id, type, alert_id)`; se añadió `idx_notification_logs_dedup_sin_usuario` para las filas sin `user_id`.
+  - `0003`: creado `idx_users_postal_code` y eliminado `idx_app_config_key`.
+  - `0004`: `app_config.value` convertida de `jsonb` a `text`; 25 filas, 0 con comillas envolventes (2 valores doblemente codificados normalizados). El script ahora usa `btrim` al convertir y añade un `UPDATE` idempotente para futuras ejecuciones.
+
+### Cambiado
+- **Refactors de calidad**: helper `errMsg()` en `admin/helpers.ts` (sustituye los 17 `err instanceof Error ? …` de `AdminPage`), `AlertCard` envuelto en `React.memo`, el reloj de `NuevaPage` reutiliza `useNow`, y se retiraron de la API pública `formatRemaining` (interno) y `validateEmail` (código muerto y sus 2 tests). `PHENOMENA_KEYWORDS`, `SEVERITY_HEX` y `sevRank` se mantienen exportados porque los usan las propias pantallas y sus tests.
+- **Tests**: nuevos `useAlertDynamics.test.ts` (7) y `AuthContext.test.tsx` (8); total **129 tests** en 17 archivos.
+- **CI (`.github/workflows/ci.yml`)**: concurrencia con cancelación, `permissions: contents: read`, timeouts de 15 min, lint con `--max-warnings=0`, auditoría de dependencias (`npm audit --omit=dev --audit-level=high` en raíz y `npm audit --audit-level=high` en el Worker) y pasos con nombre.
+- **Dependencias**: `npm audit fix` en raíz (0 vulnerabilidades en producción; quedan 12 avisos de desarrollo documentados en el roadmap) y en el Worker (0 vulnerabilidades). Eliminadas del Worker `crypto-js`, `oauth-1.0a`, `nodemailer-smtp-transport` y `@types/crypto-js`; `nodemailer` actualizado de `^8` a `^11.4.1`.
+- **Documentación**: [README.md](README.md) reescrito en español y con el roadmap como referencia principal; corregidas las afirmaciones obsoletas (bilingüe, AEMET directo, Node 18, `supabase_schema.sql`). [ROADMAP.md](ROADMAP.md) reorganizado en prioridades P0–P3 y deuda técnica abierta. `supabase/.temp/` añadido a `.gitignore`.
+
 ## [3.1.0] — actual
 
 ### Añadido

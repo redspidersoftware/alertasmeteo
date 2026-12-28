@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import type { WeatherAlert } from '../types';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { getAlertTiming, useNow } from '../hooks/useAlertDynamics';
 import { Countdown, VigenciaBar, NuevaBadge } from './AlertDynamics';
@@ -127,7 +127,7 @@ const WeatherEffects = ({ type, isTooltip }: { type: string | null, isTooltip?: 
     );
 };
 
-export const AlertCard = ({ alert, isTooltip = false }: AlertCardProps) => {
+export const AlertCard = memo(function AlertCard({ alert, isTooltip = false }: AlertCardProps) {
     const [expanded, setExpanded] = useState(false);
     const { t } = useLanguage();
     const styles = severityStyles[alert.severity] || severityStyles.unknown;
@@ -298,4 +298,4 @@ export const AlertCard = ({ alert, isTooltip = false }: AlertCardProps) => {
             </div>
         </motion.div>
     );
-};
+});

@@ -1,22 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateEmail, validatePostalCode } from './userService';
-
-describe('validateEmail', () => {
-    it('acepta emails válidos', () => {
-        expect(validateEmail('user@example.com')).toBe(true);
-        expect(validateEmail('a.b+c@sub.dominio.es')).toBe(true);
-        expect(validateEmail('ñandú@correo.gob.es')).toBe(true);
-    });
-
-    it('rechaza emails mal formados', () => {
-        expect(validateEmail('')).toBe(false);
-        expect(validateEmail('no-arroba.com')).toBe(false);
-        expect(validateEmail('user@')).toBe(false);
-        expect(validateEmail('@dominio.com')).toBe(false);
-        expect(validateEmail('user dominio.com')).toBe(false);
-        expect(validateEmail('user@dominio')).toBe(false);
-    });
-});
+import { validatePostalCode } from './userService';
 
 describe('validatePostalCode', () => {
     it('acepta códigos postales españoles (provincias 01-52)', () => {

@@ -34,13 +34,22 @@ begin
   elsif t = 'jsonb' then
     -- #>> '{}' extrae el escalar sin las comillas del JSON: cada valor queda
     -- como texto plano, que es como todos los lectores lo tratan hoy.
-    execute 'alter table public.app_config alter column value type text using value #>> ''{}''';
+    -- btrim extra limpia las comillas de los valores doblemente codificados
+    -- (p. ej. jsonb '"\"2026-12-27\""' → text '2026-12-27').
+    execute 'alter table public.app_config alter column value type text using btrim(value #>> ''{}'', ''"'')';
     get diagnostics affected = row_count;
     raise notice 'app_config.value: convertida de jsonb a text (columna completa, % filas en la tabla)', affected;
   else
     raise notice 'app_config.value: ya es %; nada que hacer', t;
   end if;
 end $$;
+
+-- Normalización idempotente de valores doblemente codificados que hubieran
+-- quedado con comillas envolventes tras ejecutar el bloque anterior.
+update public.app_config
+   set value = btrim(value, '"')
+ where length(value) >= 2
+   and left(value, 1) = '"' and right(value, 1) = '"';
 
 -- Verificación posterior: en el Table Editor los valores deben verse SIN
 -- comillas envolventes, y en el panel admin (pestaña Configuración) guardar
