@@ -14,7 +14,7 @@
 | Build | Chunk principal **200 KB** (54 KB gzip); precache PWA 1,26 MB |
 | Auditoría de dependencias | Raíz (`--omit=dev`): **0** · Worker: **0** · Raíz dev: 12 avisos sin breaking fix |
 | Base de datos | `supabase/migrations/` **0001–0004 ejecutados y verificados** en producción (2026-12-28) |
-| Producción | Frontend en Vercel · Edge Functions desplegadas · **Worker pendiente de desplegar** con el fix de `/test-telegram-summary` |
+| Producción | Frontend en Vercel (bundle `index-C847d7fp.js`) · Edge Functions desplegadas · Worker desplegado el 2026-12-28 (versión `3927574d`) |
 
 ### Cerrado en la revisión del 2026-12-28
 
@@ -34,7 +34,7 @@ El detalle de los cierres anteriores (revisión del user flow del 17-dic y revis
 
 ### P0 — Hacer ya (operación y verificación)
 
-- ⬜ **Desplegar el Worker** desde `worker/` (`npm run deploy`). Incluye el fix de `/test-telegram-summary` (`alerts` → `weather_alerts`), la subida de `nodemailer` y la limpieza de dependencias. *Criterio de hecho*: `wrangler deploy` OK y la TestCard «Resumen Telegram» responde 200 en el panel.
+- ✅ **Desplegar el Worker** *(hecho 2026-12-28, versión `3927574d`)*: incluye el fix de `/test-telegram-summary` (`alerts` → `weather_alerts`), la subida de `nodemailer` y la limpieza de dependencias. `wrangler deploy` OK; `/api/alerts` y `/api/national-prediction` responden 200 en producción. *Queda como verificación manual*: la TestCard «Resumen Telegram» en el panel.
 - ⬜ **Smoke test del panel tras `0004`** en producción: abrir Configuración, guardar un valor y releerlo (verifica que el Worker y las Edge Functions siguen leyendo `app_config.value` como `text`). *Criterio*: guardar/cancelar sin error y valor visible sin comillas.
 - ✅ **Migraciones SQL 0001–0004** *(hecho 2026-12-28; ver [supabase/migrations/README.md](supabase/migrations/README.md))*.
 
@@ -75,7 +75,7 @@ El detalle de los cierres anteriores (revisión del user flow del 17-dic y revis
 
 | Ítem | Detalle | Prioridad |
 |---|---|---|
-| Worker sin desplegar | El fix de `/test-telegram-summary` y las dependencias actualizadas están en el repo pero no en Cloudflare (`npm run deploy`). | P0 |
+| Smoke test del panel tras `0004` | Falta abrir Configuración en producción, guardar y releer un valor; y probar la TestCard «Resumen Telegram». | P0 |
 | Baseline `0001` no es `pg_dump` | Verificado contra producción (columnas, tipos, defaults, índices, RLS), pero sin prueba de restauración completa desde cero. | P2 |
 | `0002` índice dedup | Canónico `(user_id, type, alert_id)` + complementario `sin_usuario`; verificado en producción. | ✅ |
 | Auditoría dev raíz | 12 avisos con fix solo vía `--force` (breaking). | P1 |

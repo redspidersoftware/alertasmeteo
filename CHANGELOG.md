@@ -21,6 +21,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
 - **Tests**: nuevos `useAlertDynamics.test.ts` (7) y `AuthContext.test.tsx` (8); total **129 tests** en 17 archivos.
 - **CI (`.github/workflows/ci.yml`)**: concurrencia con cancelación, `permissions: contents: read`, timeouts de 15 min, lint con `--max-warnings=0`, auditoría de dependencias (`npm audit --omit=dev --audit-level=high` en raíz y `npm audit --audit-level=high` en el Worker) y pasos con nombre.
 - **Dependencias**: `npm audit fix` en raíz (0 vulnerabilidades en producción; quedan 12 avisos de desarrollo documentados en el roadmap) y en el Worker (0 vulnerabilidades). Eliminadas del Worker `crypto-js`, `oauth-1.0a`, `nodemailer-smtp-transport` y `@types/crypto-js`; `nodemailer` actualizado de `^8` a `^11.4.1`.
+- **Despliegue a producción (2026-12-28)**: commit `73f3bca` publicado en `main`; CI de GitHub Actions en verde (`ci` y `worker`); Vercel sirve el bundle nuevo; Worker desplegado en Cloudflare (versión `3927574d`, `wrangler deploy` OK, `/api/alerts` y `/api/national-prediction` → 200).
 - **Documentación**: [README.md](README.md) reescrito en español y con el roadmap como referencia principal; corregidas las afirmaciones obsoletas (bilingüe, AEMET directo, Node 18, `supabase_schema.sql`). [ROADMAP.md](ROADMAP.md) reorganizado en prioridades P0–P3 y deuda técnica abierta. `supabase/.temp/` añadido a `.gitignore`.
 
 ## [3.1.0] — actual
