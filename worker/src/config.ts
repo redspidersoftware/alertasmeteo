@@ -16,7 +16,6 @@ export const ALERTS_LOCK_KEY = 'alerts_check_lock_until';
 export const ALERTS_FAILS_KEY = 'alerts_check_fail_count';
 export const DAILY_FAILS_KEY = 'daily_forecast_fail_count';
 export const DAILY_SUMMARY_FAILS_KEY = 'daily_summary_fail_count';
-export const TWITTER_FAILS_KEY = 'twitter_fail_count';
 export const ALERTS_LOCK_TTL_MS = 10 * 60 * 1000; // 10 min: lock autoliberable
 export const FAIL_ALERT_THRESHOLD = 3;            // primer aviso a los 3 fallos seguidos
 export const FAIL_ALERT_EVERY = 12;               // y después cada 12 fallos

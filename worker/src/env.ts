@@ -22,9 +22,4 @@ export interface Env {
     SESSION_SECRET?: string;
     UNSUBSCRIBE_SECRET?: string; // Firma de los links de baja de los correos
     CORS_ORIGINS?: string; // Orígenes extra permitidos en CORS, separados por coma
-    TWITTER_API_KEY?: string;
-    TWITTER_API_SECRET?: string;
-    TWITTER_ACCESS_TOKEN?: string;
-    TWITTER_ACCESS_SECRET?: string;
-    TWEET_WEBHOOK_URL?: string; // Webhook URL for posting to X/Twitter (Make.com, n8n, Pipedream, etc.)
 }

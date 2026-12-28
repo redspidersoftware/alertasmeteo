@@ -57,7 +57,6 @@ export default {
           email: '#0ea5e9',
           telegram: '#0088cc',
           push: '#5e35b1',
-          x: '#475569',
         },
       },
       fontFamily: {

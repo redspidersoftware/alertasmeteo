@@ -175,7 +175,7 @@ export const AdminPage = () => {
 
     // C2 · borrador editable de la configuración (sin getElementById)
     const [cfgDraft, setCfgDraft] = useState({
-        tgHours: '', tgLevels: ['red', 'orange'] as string[], twHours: '',
+        tgHours: '', tgLevels: ['red', 'orange'] as string[],
         aemetInterval: '15', aemetRetry: '2',
         dailyTime: '', supportEmail: '',
     });
@@ -187,7 +187,6 @@ export const AdminPage = () => {
     const syncCfgDraft = (c: Record<string, string>) => setCfgDraft({
         tgHours: parseHours(c.telegram_summary_hours, [9, 17]).join(', '),
         tgLevels: parseLevels(c.telegram_summary_levels),
-        twHours: parseHours(c.twitter_forecast_hours, [8, 20]).join(', '),
         aemetInterval: String(c.aemet_check_interval_minutes || '15'),
         aemetRetry: String(c.aemet_retry_delay_seconds || '2'),
         dailyTime: c.daily_forecast_time || '',
@@ -800,32 +799,6 @@ export const AdminPage = () => {
         }
     };
 
-    const runTwitterIntent = async () => {
-        setTestResult(prev => ({ ...prev, twitter: { loading: true, msg: 'Preparando...' } }));
-        // Se abre la ventana de forma síncrona (mismo gesto del clic): si se hace
-        // tras el await, los navegadores la bloquean como popup no solicitado
-        const popup = window.open('about:blank', '_blank');
-        try {
-            const data = await callWorker({ action: 'run-test', path: '/test-twitter' });
-            const text = data.data?.text;
-            if (text) {
-                if (popup) {
-                    popup.location.href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text);
-                    setTestResult(prev => ({ ...prev, twitter: { loading: false, ok: true, msg: `Ventana de publicación abierta con texto:\n\n"${text}"` } }));
-                } else {
-                    // Popup bloqueado: se muestra el texto para copiarlo a mano
-                    setTestResult(prev => ({ ...prev, twitter: { loading: false, ok: false, msg: `El navegador bloqueó la ventana. Texto para publicar:\n\n"${text}"` } }));
-                }
-            } else {
-                popup?.close();
-                setTestResult(prev => ({ ...prev, twitter: { loading: false, ok: false, msg: data.text || 'Error al generar el texto' } }));
-            }
-        } catch (err) {
-            popup?.close();
-            setTestResult(prev => ({ ...prev, twitter: { loading: false, ok: false, msg: errMsg(err, 'Error') } }));
-        }
-    };
-
     const runSupabaseConnTest = async () => {
         setTestResult(prev => ({ ...prev, 'supabase-conn': { loading: true, msg: 'Probando conexión con Supabase...' } }));
         try {
@@ -911,7 +884,7 @@ export const AdminPage = () => {
         setAlerts([]); setWStats({ extreme: 0, severe: 0, moderate: 0, minor: 0, total: 0 });
         setLogs([]); setLStats({ email: 0, telegram: 0, push: 0, total: 0 }); setLogs30([]);
         setMapAlerts([]); setPostal([]); setPostalFailed(0); setPostalSearch('');
-        setCfg({}); setCfgDraft({ tgHours: '', tgLevels: ['red', 'orange'], twHours: '', aemetInterval: '15', aemetRetry: '2', dailyTime: '', supportEmail: '' });
+        setCfg({}); setCfgDraft({ tgHours: '', tgLevels: ['red', 'orange'], aemetInterval: '15', aemetRetry: '2', dailyTime: '', supportEmail: '' });
         setDirtyFields(new Set()); setSavingBlock(null); setPanelError(null);
         setTestResult({}); setWorkerAlerts([]); setWorkerUsers([]); setNationalPrediction('Cargando...');
         setSelUser(null); setGSearch(''); setGOpen(false); setPreviewAlert(null); setPostalModal(null);
@@ -1101,19 +1074,6 @@ export const AdminPage = () => {
             state: sentToday ? 'ok' : pastSched ? 'down' : 'ok',
             hint: sentToday ? `enviada hoy a las ${sched}` : `programada a las ${sched}`,
             test: { id: 'svc-daily', path: '/test-daily-forecast-telegram', confirm: 'Esto enviará la previsión diaria a los suscritos por Telegram. ¿Continuar?' },
-        });
-
-        // Twitter/X: puede que el Worker no registre última publicación
-        const twLast = parseV(cfg.last_tweet_time || cfg.last_twitter_post_time || cfg.last_auto_tweet_time || cfg.twitter_last_time);
-        const twAge = age(twLast);
-        items.push({
-            id: 'twitter', label: 'Twitter / X',
-            desc: 'Publica automáticamente la predicción nacional en X (Twitter) a las horas configuradas, sin intervención manual.',
-            icon: 'alternate_email', color: SERVICE_HEX.twitter,
-            last: twLast,
-            state: !twLast ? 'unknown' : twAge > 26 * 3600e3 ? 'down' : twAge > 22 * 3600e3 ? 'warn' : 'ok',
-            hint: `horas: ${parseHours(cfg.twitter_forecast_hours, [8, 20]).map(h => `${h}h`).join(' · ')}`,
-            test: { id: 'svc-twitter', path: '/test-twitter' },
         });
 
         return items;
@@ -1344,10 +1304,6 @@ export const AdminPage = () => {
         if (svc.test.confirm) {
             const ok = await askConfirm('Ejecutar test con envío real', svc.test.confirm, { confirmLabel: 'Ejecutar' });
             if (!ok) return;
-        }
-        if (svc.id === 'twitter') {
-            void runTwitterIntent();
-            return;
         }
         void runTest(svc.test.id, svc.test.path);
     };
@@ -2427,26 +2383,6 @@ export const AdminPage = () => {
                         </button>
                     </ConfigBlock>
 
-                    <ConfigBlock title="Autoposting Twitter/X" icon="alternate_email">
-                        <p className="text-xs text-ink-500 mb-3">Horas (0-23, separadas por coma) en las que se publica la previsión nacional automáticamente.</p>
-                        <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
-                            <div className="flex-1">
-                                <Field label="Horas de envío (ej: 8, 20)">
-                                    <input type="text" value={cfgDraft.twHours}
-                                        onChange={e => { setCfgDraft(p => ({ ...p, twHours: e.target.value })); markDirty('twHours'); }}
-                                        placeholder="8, 20" className={inputCls} />
-                                </Field>
-                            </div>
-                            <button onClick={() => {
-                                const arr = cfgDraft.twHours.split(',').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n) && n >= 0 && n <= 23);
-                                void saveConfigValues([['twitter_forecast_hours', JSON.stringify(arr)]], 'Configuración de Twitter guardada', 'tw', ['twHours']);
-                            }} disabled={savingBlock !== null}
-                                className={`${BTN} h-11 px-5 bg-channel-x text-white shadow hover:brightness-110 disabled:opacity-60`}>
-                                {savingBlock === 'tw' ? 'Guardando…' : 'Guardar Twitter'}
-                            </button>
-                        </div>
-                    </ConfigBlock>
-
                     <ConfigBlock title="Frecuencia y Rendimiento AEMET" icon="network_check">
                         <p className="text-xs text-ink-500 mb-3">Ajusta la frecuencia de descarga de alertas para evitar bloqueos por límite de peticiones (429).</p>
                         <div className="grid sm:grid-cols-2 gap-4">
@@ -2653,7 +2589,7 @@ export const AdminPage = () => {
                         () => runTest('summary', '/test-summary'))} result={testResult.summary} />
             </TestSection>
 
-            <TestSection icon="send" title="Telegram y Twitter / X" sub="Pruebas de envío de previsiones y resúmenes">
+            <TestSection icon="send" title="Telegram" sub="Pruebas de envío de previsiones y resúmenes">
                 <TestCard badge="TELEGRAM" badgeClass="bg-cyan-100 text-cyan-700" title="Previsión Diaria"
                     desc="Fuerza el envío de la previsión meteorológica a todos los suscritos por Telegram."
                     btnClass="bg-cyan-500" label="Forzar Envío"
@@ -2664,10 +2600,6 @@ export const AdminPage = () => {
                     btnClass="bg-cyan-500" label="Forzar Resumen"
                     onClick={() => void askThenRun('Se enviará el resumen de alertas al canal real de Telegram. ¿Continuar?',
                         () => runTest('tgsum', '/test-telegram-summary'))} result={testResult.tgsum} />
-                <TestCard badge="X / TWITTER" badgeClass="bg-slate-200 text-slate-700" title="Publicar en X"
-                    desc="Prepara y abre X (Twitter) con la predicción nacional lista para publicar."
-                    btnClass="bg-channel-x" label="Preparar Post en X"
-                    onClick={runTwitterIntent} result={testResult.twitter} />
             </TestSection>
 
             <TestSection icon="notifications_active" title="Notificaciones Push" sub="Envío manual de push a dispositivos registrados">

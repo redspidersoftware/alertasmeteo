@@ -175,7 +175,6 @@ export function getDashboardHtml(): string {
         .badge-aemet { background: rgba(251,146,60,.15); color: #fb923c; border: 1px solid rgba(251,146,60,.3); }
         .badge-email { background: rgba(56,189,248,.15); color: #38bdf8; border: 1px solid rgba(56,189,248,.3); }
         .badge-tg   { background: rgba(34,211,238,.15); color: #22d3ee; border: 1px solid rgba(34,211,238,.3); }
-        .badge-x    { background: rgba(148,163,184,.15); color: #94a3b8; border: 1px solid rgba(148,163,184,.3); }
         .test-btn {
             width: 100%;
             padding: 10px 14px;
@@ -193,7 +192,6 @@ export function getDashboardHtml(): string {
         .btn-aemet { background: linear-gradient(135deg, #f97316, #fb923c); color: #fff; }
         .btn-email { background: linear-gradient(135deg, #0ea5e9, #38bdf8); color: #fff; }
         .btn-tg    { background: linear-gradient(135deg, #06b6d4, #22d3ee); color: #fff; }
-        .btn-x     { background: linear-gradient(135deg, #475569, #64748b); color: #fff; }
         .card {
             background: var(--card);
             padding: 24px;
@@ -419,17 +417,6 @@ export function getDashboardHtml(): string {
                 <button onclick="saveTelegramConfig(this)">Guardar Config. Telegram</button>
                 <div class="result" id="tg-config-result" style="margin-top: 15px;"></div>
 
-                <h2 style="margin-top: 30px; border-top: 1px solid #e2e8f0; padding-top: 20px;">Autoposting Twitter/X</h2>
-                <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 15px;">Configura las horas (0-23, separadas por coma) en las que publicar la previsión nacional automáticamente.</p>
-                
-                <div class="input-group">
-                    <label>Horas de envío (ej: 8, 20)</label>
-                    <input type="text" id="config-twitter-hours" placeholder="8, 20">
-                </div>
-                
-                <button onclick="saveTwitterConfig(this)">Guardar Config. Twitter</button>
-                <div class="result" id="twitter-config-result" style="margin-top: 15px;"></div>
-
                 <h2 style="margin-top: 30px; border-top: 1px solid #e2e8f0; padding-top: 20px;">Frecuencia y Rendimiento AEMET</h2>
                 <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 15px;">Ajusta la frecuencia con la que el sistema descarga alertas de AEMET para evitar bloqueos por límite de peticiones (429).</p>
                 
@@ -588,17 +575,6 @@ export function getDashboardHtml(): string {
                         <button class="test-btn btn-tg" onclick="runTest('/test-telegram-summary', this)">⚡ Forzar Resumen</button>
                         <div class="result"></div>
                     </div>
-
-                    <!-- TWITTER -->
-                    <div class="test-card">
-                        <div class="test-card-header">
-                            <span class="test-badge badge-x">X / TWITTER</span>
-                            <span class="test-card-title">Publicar en X</span>
-                        </div>
-                        <p class="test-card-desc">Prepara y abre X (Twitter) con la predicción nacional lista para publicar.</p>
-                        <button class="test-btn btn-x" onclick="runTwitterIntent(this)">🐦 Preparar Post en X</button>
-                        <div class="result"></div>
-                    </div>
                 </div>
             </div>
 
@@ -724,15 +700,6 @@ export function getDashboardHtml(): string {
                         document.getElementById('lvl-yellow').checked = false;
                     }
 
-                    if (data.config.twitter_forecast_hours) {
-                        try {
-                            const hours = JSON.parse(data.config.twitter_forecast_hours);
-                            if (Array.isArray(hours)) document.getElementById('config-twitter-hours').value = hours.join(', ');
-                        } catch(e){}
-                    } else {
-                        document.getElementById('config-twitter-hours').value = "8, 20";
-                    }
-
                     document.getElementById('config-aemet-interval').value = data.config.aemet_check_interval_minutes || "15";
                     document.getElementById('config-aemet-retry').value = data.config.aemet_retry_delay_seconds || "2";
                 }
@@ -794,39 +761,6 @@ export function getDashboardHtml(): string {
                 resultDiv.textContent = 'Error: ' + err.message;
             } finally {
                 btn.disabled = false;
-            }
-        }
-
-        async function saveTwitterConfig(btn) {
-            const val = document.getElementById('config-twitter-hours').value;
-            const resultDiv = document.getElementById('twitter-config-result');
-            btn.disabled = true;
-            resultDiv.className = 'result loading';
-            resultDiv.textContent = 'Guardando...';
-
-            const hoursArr = val.split(',')
-                .map(s => parseInt(s.trim(), 10))
-                .filter(n => !isNaN(n) && n >= 0 && n <= 23);
-
-            try {
-                const resp = await fetch('/api/save-config', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ key: 'twitter_forecast_hours', value: JSON.stringify(hoursArr) })
-                });
-                const data = await resp.json();
-                if (data.success) {
-                    resultDiv.className = 'result success';
-                    resultDiv.textContent = 'Configuración de Twitter guardada!';
-                } else {
-                    throw new Error(data.message);
-                }
-            } catch (err) {
-                resultDiv.className = 'result error';
-                resultDiv.textContent = 'Error: ' + err.message;
-            } finally {
-                btn.disabled = false;
-                setTimeout(function() { resultDiv.style.display = 'none'; }, 3000);
             }
         }
 
@@ -1006,33 +940,6 @@ export function getDashboardHtml(): string {
             } catch (err) {
                 resultDiv.className = 'result error';
                 resultDiv.textContent = 'Error: ' + err.message;
-            } finally {
-                btn.disabled = false;
-            }
-        }
-
-        async function runTwitterIntent(btn) {
-            const res = btn.parentElement.querySelector('.result');
-            btn.disabled = true;
-            res.style.display = 'block';
-            res.className = 'result loading';
-            res.textContent = 'Preparando...';
-
-            try {
-                const textResp = await fetch('/test-twitter');
-                const data = await textResp.json();
-                if (data.success) {
-                    const intentUrl = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(data.text);
-                    window.open(intentUrl, '_blank');
-                    res.className = 'result success';
-                    res.textContent = 'Ventana abierta!';
-                } else {
-                    res.className = 'result error';
-                    res.textContent = 'Error: ' + data.message;
-                }
-            } catch (err) {
-                res.className = 'result error';
-                res.textContent = 'Error: ' + err.message;
             } finally {
                 btn.disabled = false;
             }

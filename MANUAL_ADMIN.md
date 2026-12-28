@@ -108,8 +108,8 @@ altas), *Notificaciones* (reparto telegram/email/push, 30 días) y *Previsión d
 **Columna izquierda**
 
 - **Alertas activas** — últimas 6 filas; pulsa una fila o **"Ver todas"** para detalle.
-- **Servicios automatizados** — 4 tiles (*Alertas AEMET*, *Resumen Telegram*, *Previsión
-  diaria*, *Twitter / X*) con: badge de salud (**OK / Atrasado / Caído / Sin dato**), última
+- **Servicios automatizados** — 3 tiles (*Alertas AEMET*, *Resumen Telegram*, *Previsión
+  diaria*) con: badge de salud (**OK / Atrasado / Caído / Sin dato**), última
   ejecución, horario, botón **"Probar ahora"** y el resultado inline (✓/✗).
   > Los tests que envían mensajes reales (Telegram, previsión) piden confirmación antes.
 - **Tendencias** — notificaciones de 30 días y altas de usuarios por semana.
@@ -272,7 +272,6 @@ se revierten los cambios ya escritos.
 |---|---|
 | **Previsión Diaria** | Hora de envío (HH:mm) + último envío registrado |
 | **Resumen Telegram** | Horas (ej. `9, 17`) y niveles (Rojo/Naranja/Amarillo) del resumen |
-| **Autoposting Twitter/X** | Horas de publicación (ej. `8, 20`) |
 | **Frecuencia y Rendimiento AEMET** | Intervalo de comprobación (min) y retraso tras error/429 (s) |
 | **Soporte y Contacto** | Email de destino de los formularios de contacto (con validación) |
 | **Actividad del panel** | Auditoría de las últimas 100 acciones + botón **"Borrar registro"** (con confirmación) |
@@ -312,7 +311,7 @@ El resultado sale **inline** en la tarjeta: cabecera **"✓ Resultado"** / **"�
 | **Conectividad y Salud** | Cloudflare Worker (`/health`), Base de Datos (Supabase), API OpenData AEMET | El de AEMET distingue clave caducada vs. variable no configurada |
 | **Procesamiento de Alertas AEMET** | **Ejecutar Cron** (pide confirmación), Generar Mapa (muestra la imagen), Consultar Alerta (select de alerta) | Sin alertas → *"Ejecuta primero el Cron de AEMET"* |
 | **Notificaciones por Email** | Enviar Alerta (select alerta + destinatario), Mapa por Email, Informe Diario | Piden confirmación; necesitan usuarios/alertas en la BD |
-| **Telegram y Twitter/X** | Previsión Diaria (Forzar Envío), Resumen de Alertas (Forzar Resumen), Publicar en X | Los dos primeros envían al canal real; X abre la ventana de publicación (si el navegador bloquea el popup, se ofrece el texto para copiar) |
+| **Telegram** | Previsión Diaria (Forzar Envío), Resumen de Alertas (Forzar Resumen) | Envían al canal real de Telegram |
 | **Notificaciones Push** | Push de Alerta (select usuario + alerta) | Envío real → confirmación |
 | **Predicción Nacional** | Texto en vivo + **"Actualizar predicción"** | Estados: "Cargando...", "Sin datos" o "Error cargando la predicción nacional" |
 

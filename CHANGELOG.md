@@ -7,6 +7,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
 ## [No publicado] — 2026-12-28
 
 ### Eliminado
+- **Autoposting en Twitter/X**: retirada toda la funcionalidad de publicación automática en X. Se eliminan del Worker el cron de tweets y su contador de fallos (`twitter_fail_count`), los endpoints `/test-twitter` y `/test-twitter-debug`, las funciones de generación de texto y envío (webhook de Make.com y API de X con OAuth 1.0a) y los secrets asociados (`TWITTER_*`, `TWEET_WEBHOOK_URL`); del panel admin desaparecen el tile de servicio, la tarjeta de configuración «Autoposting Twitter/X» y la tarjeta de test «Publicar en X», tanto en la SPA como en el dashboard del Worker. Sin dependencias nuevas; los enlaces al perfil de X en la web pública se mantienen.
 - **Landing 3D (`Landing3D.tsx` y ruta `/landing-3d`)**: era un experimento sin enlaces desde la app que además cargaba `three` en el bundle principal de forma eager y filtraba el bucle `requestAnimationFrame`/geometrías al desmontar. El chunk principal baja de **738 KB a 200 KB** (188 → 54 KB gzip) y el precache PWA de 1,78 MB a 1,26 MB. Dependencias `three` y `@types/three` eliminadas.
 
 ### Base de datos

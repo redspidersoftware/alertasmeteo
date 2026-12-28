@@ -64,5 +64,4 @@ export const SERVICE_HEX = {
     aemet: '#f97316',
     telegram: '#0088cc',
     daily: '#7c3aed',
-    twitter: '#475569',
 } as const;

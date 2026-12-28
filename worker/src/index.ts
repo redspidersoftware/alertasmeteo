@@ -11,13 +11,12 @@ import type { Env } from './env';
 import type { AlertRow, UserLiteRow, WorkerCtx, EmailBody, LoginBody, ConfigBody, PostalMappingBody, PostalCodeBody, DailyForecastBody, PushSubscribeBody, PushUnsubscribeBody, TelegramUpdate, AemetMetaResponse, ScheduledEvent } from './types';
 import { getMailTransport, maPage, maEscape, maPill, maButton, MA_FONT, getGroupedAlertsHtml } from './emails';
 import { log } from './log';
-import { cfgGet, cfgSet, ALERTS_LOCK_KEY, ALERTS_FAILS_KEY, DAILY_FAILS_KEY, DAILY_SUMMARY_FAILS_KEY, TWITTER_FAILS_KEY, ALERTS_LOCK_TTL_MS, FAIL_ALERT_THRESHOLD, FAIL_ALERT_EVERY } from './config';
+import { cfgGet, cfgSet, ALERTS_LOCK_KEY, ALERTS_FAILS_KEY, DAILY_FAILS_KEY, DAILY_SUMMARY_FAILS_KEY, ALERTS_LOCK_TTL_MS, FAIL_ALERT_THRESHOLD, FAIL_ALERT_EVERY } from './config';
 import type { SupabaseRT } from './config';
 import { getActiveAlertsMapUrl, fetchWithRetry, fetchAemetFullPrediction } from './maps';
 import { sendTelegramSummary, sendUserNotifications } from './notifications';
 import { corsHeadersFor, requireSessionSecret, timingSafeEqualStr, sleep, createSessionToken, verifySessionToken, hashPassword, verifyPassword, loginLockMinutes, registerLoginFailure, clearLoginFailures, rateLimitHit, isAllowedOrigin, SESSION_NOT_BEFORE_KEY, SESSION_TTL_SECONDS, PASS_HASH_PREFIX, LOGIN_FAIL_USER_PREFIX, LOGIN_FAIL_IP_PREFIX, LOGIN_MAX_USER_FAILS, LOGIN_MAX_IP_FAILS, LOGIN_FAIL_DELAY_MS } from './auth';
 
-// OAuth 1.0a implemented natively via Web Crypto API (compatible_with Cloudflare Workers)
 export type { Env } from './env';
 
 /* Caché en memoria de la predicción nacional (AEMET) para `/api/national-prediction`:
@@ -211,71 +210,6 @@ export default {
                     })());
                 }
 
-                // 3. Dynamic Twitter Forecast Check
-                const twitterHoursConf = config?.find(r => r.key === 'twitter_forecast_hours')?.value;
-                let twitterHours = [8, 20]; // Por defecto 8h y 20h
-                if (twitterHoursConf) {
-                    try { twitterHours = JSON.parse(twitterHoursConf); } catch(_e) {}
-                }
-                const lastTwitterSentId = (config?.find(r => r.key === 'last_twitter_sent_id')?.value || '').toString().replace(/^"|"$/g, '');
-                
-                const madridHourNum = parseInt(hour || '0', 10);
-                const currentTwitterTargetId = `${currentDateStr} H${madridHourNum}`;
-
-                if (twitterHours.includes(madridHourNum) && lastTwitterSentId !== currentTwitterTargetId) {
-                    log.info('cron', 'twitter forecast due', { hour: madridHourNum });
-                    ctx.waitUntil((async () => {
-                        const hasChannel = !!(env.TWEET_WEBHOOK_URL || (env.TWITTER_API_KEY && env.TWITTER_ACCESS_TOKEN));
-                        let posted = false;
-                        let failMsg: string | undefined;
-                        try {
-                            const result = await getTwitterPredictionText(env, 'https://alertasmeteo.vercel.app');
-                            if (result.success && result.text) {
-                                // Prefer Make.com webhook (free)
-                                if (env.TWEET_WEBHOOK_URL) {
-                                    const makeResult = await postTweetViaWebhook(result.text, env.TWEET_WEBHOOK_URL);
-                                    if (makeResult.success) {
-                                        posted = true;
-                                        log.info('cron', 'tweet posted', { via: 'make.com' });
-                                    } else {
-                                        failMsg = `make.com: ${makeResult.error}`;
-                                        log.error('cron', 'tweet failed', { via: 'make.com', error: makeResult.error });
-                                    }
-                                }
-                                // Fallback: direct Twitter API
-                                if (!posted && env.TWITTER_API_KEY && env.TWITTER_ACCESS_TOKEN) {
-                                    const postResult = await postTweetToX(result.text, env);
-                                    if (postResult.success) {
-                                        posted = true;
-                                        log.info('cron', 'tweet posted', { via: 'api', id: postResult.tweetId });
-                                    } else {
-                                        failMsg = `api: ${postResult.error}`;
-                                        log.error('cron', 'tweet failed', { via: 'api', error: postResult.error });
-                                    }
-                                }
-                                if (posted) {
-                                    await supabase.from('app_config').upsert({ key: 'last_twitter_sent_id', value: currentTwitterTargetId }, { onConflict: 'key' });
-                                    log.info('cron', 'twitter last_sent_id updated', { id: currentTwitterTargetId });
-                                }
-                            } else if (hasChannel) {
-                                failMsg = result.message || 'getTwitterPredictionText no devolvió texto';
-                            }
-                        } catch (e) {
-                            failMsg = e?.message || String(e);
-                            log.error('cron', 'twitter forecast failed', { error: failMsg });
-                        }
-                        // Contador de fallos (solo si hay canal configurado; si no,
-                        // no es un fallo, simplemente no se publica nada).
-                        if (hasChannel) {
-                            await recordCronResult(supabase, env, {
-                                scope: 'twitter',
-                                counterKey: TWITTER_FAILS_KEY,
-                                ok: posted,
-                                error: posted ? undefined : failMsg || 'no se pudo publicar el tweet',
-                            });
-                        }
-                    })());
-                }
             }
         } catch (err) {
             log.error('cron', 'scheduled run failed', { error: err?.message || String(err) });
@@ -1069,56 +1003,6 @@ export default {
             const email = url.searchParams.get('email') || "ochentainueve@gmail.com";
             const result = await sendTestMapEmail(email, url.origin, env);
             return new Response(result.success ? "Success: Map email sent" : `Error: ${result.message}`);
-        }
-
-        if (pathname === '/test-twitter') {
-            try {
-                const result = await getTwitterPredictionText(env, url.origin);
-                if (!result.success || !result.text) {
-                    throw new Error(result.message || "Failed to generate prediction text");
-                }
-
-                // Route 1: Make.com webhook (preferred free option)
-                if (env.TWEET_WEBHOOK_URL) {
-                    const makeResult = await postTweetViaWebhook(result.text, env.TWEET_WEBHOOK_URL);
-                    if (makeResult.success) {
-                        return new Response(JSON.stringify({ success: true, text: result.text, via: 'webhook' }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
-                    } else {
-                        return new Response(JSON.stringify({ success: false, message: `Webhook error: ${makeResult.error}` }), { status: 500, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
-                    }
-                }
-
-                // Route 2: Direct Twitter API (requires paid plan)
-                if (env.TWITTER_API_KEY && env.TWITTER_API_SECRET && env.TWITTER_ACCESS_TOKEN && env.TWITTER_ACCESS_SECRET) {
-                    const postResult = await postTweetToX(result.text, env);
-                    if (postResult.success) {
-                        return new Response(JSON.stringify({ success: true, text: result.text, via: 'direct', tweetId: postResult.tweetId }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
-                    } else {
-                        return new Response(JSON.stringify({ success: false, message: `Failed to post tweet: ${postResult.error}` }), { status: 500, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
-                    }
-                }
-
-                // Route 3: No credentials configured - return text only
-                return new Response(JSON.stringify({ success: true, text: result.text, via: 'none', message: 'No posting credentials configured. Set TWEET_WEBHOOK_URL to enable auto-posting.' }), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
-
-            } catch (err) {
-                return new Response(JSON.stringify({ success: false, message: err.message }), { status: 500, headers: { 'Content-Type': 'application/json', ...corsHeaders } });
-            }
-        }
-
-        if (pathname === '/test-twitter-debug') {
-            const apiKey = env.TWITTER_API_KEY || '';
-            const apiSecret = env.TWITTER_API_SECRET || '';
-            const accessToken = env.TWITTER_ACCESS_TOKEN || '';
-            const accessSecret = env.TWITTER_ACCESS_SECRET || '';
-            const authHeader = await buildOAuthHeader('POST', 'https://api.twitter.com/2/tweets', apiKey, apiSecret, accessToken, accessSecret);
-            return new Response(JSON.stringify({
-                TWITTER_API_KEY: { len: apiKey.length, preview: apiKey.slice(0,4)+'...'+apiKey.slice(-4) },
-                TWITTER_API_SECRET: { len: apiSecret.length, preview: apiSecret.slice(0,4)+'...'+apiSecret.slice(-4) },
-                TWITTER_ACCESS_TOKEN: { len: accessToken.length, preview: accessToken.slice(0,8)+'...'+accessToken.slice(-4) },
-                TWITTER_ACCESS_SECRET: { len: accessSecret.length, preview: accessSecret.slice(0,4)+'...'+accessSecret.slice(-4) },
-                authHeader
-            }, null, 2), { headers: { 'Content-Type': 'application/json', ...corsHeaders } });
         }
 
         if (pathname === '/test-national-prediction') {
@@ -2334,157 +2218,5 @@ async function sendTestMapEmail(testEmail: string, origin: string, env: Env): Pr
         return { success: true, message: "Map email sent." };
     } catch (err) {
         return { success: false, message: `SMTP error: ${err.message}` };
-    }
-}
-
-
-
-
-async function getTwitterPredictionText(env: Env, _baseUrl: string): Promise<{ success: boolean, text?: string, message?: string }> {
-    try {
-        const fullText = await fetchAemetFullPrediction(env);
-
-        // Extract Section A
-        const aStartMatch = fullText.match(/A\.- FENÃ“MENOS SIGNIFICATIVOS/i);
-        let fenomenos = "";
-        if (aStartMatch && aStartMatch.index !== undefined) {
-            const relevantPart = fullText.slice(aStartMatch.index);
-            const bPartSplit = relevantPart.split(/B\.- PREDICCIÃ“N/i);
-            fenomenos = bPartSplit[0].replace(/^A\.- FENÃ“MENOS SIGNIFICATIVOS\s*/i, '').trim().replace(/\s+/g, ' ');
-        } else {
-            fenomenos = fullText.slice(0, 200).replace(/\s+/g, ' ') + "...";
-        }
-
-        const dateStr = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
-
-        const header = `Fecha: ${dateStr}\n\n`;
-        const footer = `\n\n#AEMET #EspaÃ±a`;
-        const link = `\nðŸŒ alertasmeteo.vercel.app`;
-
-        const reservedLen = header.length + footer.length + link.length + 5;
-        const maxContent = 280 - (reservedLen + 23); // Links consume 23 chars in Twitter
-
-        let finalText = fenomenos;
-        if (finalText.length > maxContent) {
-            finalText = finalText.slice(0, maxContent) + "...";
-        }
-
-        const finalTweet = header + finalText + footer + link;
-        return { success: true, text: finalTweet };
-
-
-    } catch (err) {
-        return { success: false, message: err.message };
-    }
-}
-
-// --- Native OAuth 1.0a implementation using Web Crypto API (Cloudflare Workers compatible) ---
-
-function oauthPercentEncode(str: string): string {
-    return encodeURIComponent(str)
-        .replace(/!/g, '%21').replace(/'/g, '%27').replace(/\(/g, '%28')
-        .replace(/\)/g, '%29').replace(/\*/g, '%2A');
-}
-
-async function oauthHmacSha1(key: string, data: string): Promise<string> {
-    const enc = new TextEncoder();
-    const cryptoKey = await crypto.subtle.importKey(
-        'raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']
-    );
-    const signature = await crypto.subtle.sign('HMAC', cryptoKey, enc.encode(data));
-    return btoa(String.fromCharCode(...new Uint8Array(signature)));
-}
-
-async function buildOAuthHeader(
-    method: string, url: string, consumerKey: string, consumerSecret: string,
-    accessToken: string, accessTokenSecret: string
-): Promise<string> {
-    const oauthParams: Record<string, string> = {
-        oauth_consumer_key: consumerKey,
-        oauth_nonce: crypto.randomUUID().replace(/-/g, ''),
-        oauth_signature_method: 'HMAC-SHA1',
-        oauth_timestamp: Math.floor(Date.now() / 1000).toString(),
-        oauth_token: accessToken,
-        oauth_version: '1.0'
-    };
-
-    // Build parameter string (sorted alphabetically)
-    const paramStr = Object.keys(oauthParams)
-        .sort()
-        .map(k => `${oauthPercentEncode(k)}=${oauthPercentEncode(oauthParams[k])}`)
-        .join('&');
-
-    // Build signature base string
-    const signingKey = `${oauthPercentEncode(consumerSecret)}&${oauthPercentEncode(accessTokenSecret)}`;
-    const baseStr = `${method.toUpperCase()}&${oauthPercentEncode(url)}&${oauthPercentEncode(paramStr)}`;
-
-    const signature = await oauthHmacSha1(signingKey, baseStr);
-    oauthParams['oauth_signature'] = signature;
-
-    // Build Authorization header
-    const headerValue = 'OAuth ' + Object.keys(oauthParams)
-        .sort()
-        .map(k => `${oauthPercentEncode(k)}="${oauthPercentEncode(oauthParams[k])}"`)
-        .join(', ');
-
-    return headerValue;
-}
-
-async function postTweetToX(text: string, env: Env): Promise<{ success: boolean, tweetId?: string, error?: string }> {
-    try {
-        const url = 'https://api.twitter.com/2/tweets';
-        const method = 'POST';
-
-        const authHeader = await buildOAuthHeader(
-            method, url,
-            env.TWITTER_API_KEY || '',
-            env.TWITTER_API_SECRET || '',
-            env.TWITTER_ACCESS_TOKEN || '',
-            env.TWITTER_ACCESS_SECRET || ''
-        );
-
-        const response = await fetch(url, {
-            method,
-            headers: {
-                'Authorization': authHeader,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ text })
-        });
-
-        if (response.ok) {
-            const result = await response.json() as { data?: { id?: string } };
-            return { success: true, tweetId: result?.data?.id };
-        } else {
-            const errText = await response.text();
-            console.error(`[X-API] Error response ${response.status}: ${errText}`);
-            return { success: false, error: `API status ${response.status}: ${errText}` };
-        }
-    } catch (e) {
-        console.error(`[X-API] Exception: ${e.message}`);
-        return { success: false, error: e.message };
-    }
-}
-
-// --- Make.com webhook posting (free alternative to direct Twitter API) ---
-async function postTweetViaWebhook(text: string, webhookUrl: string): Promise<{ success: boolean, error?: string }> {
-    try {
-        const response = await fetch(webhookUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text })
-        });
-
-        if (response.ok) {
-            console.log(`[Make.com] Tweet sent via webhook successfully`);
-            return { success: true };
-        } else {
-            const errText = await response.text();
-            console.error(`[Make.com] Webhook error ${response.status}: ${errText}`);
-            return { success: false, error: `HTTP ${response.status}: ${errText}` };
-        }
-    } catch (e) {
-        console.error(`[Make.com] Exception: ${e.message}`);
-        return { success: false, error: e.message };
     }
 }

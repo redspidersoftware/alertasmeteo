@@ -94,7 +94,7 @@ El link de baja que genera tiene la forma: `/unsubscribe?email=...&token=...`
 
 ## Cloudflare Worker (fuera de este repo)
 
-El Worker `aemet-supabase-service` gestiona: ingesta de AEMET (cron), emails, Telegram, X (Twitter), push y tests de servicios. Sus credenciales (usuario/contraseña del login) se guardan como secrets del Worker y se consumen desde `WORKER_USER`/`WORKER_PASS` en las Edge Functions.
+El Worker `aemet-supabase-service` gestiona: ingesta de AEMET (cron), emails, Telegram, push y tests de servicios. Sus credenciales (usuario/contraseña del login) se guardan como secrets del Worker y se consumen desde `WORKER_USER`/`WORKER_PASS` en las Edge Functions.
 
 ---
 

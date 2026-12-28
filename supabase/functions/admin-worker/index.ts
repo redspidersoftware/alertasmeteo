@@ -20,7 +20,6 @@ const ALLOWED_TESTS = new Set([
     '/test-telegram-summary',
     '/test-push-notification',
     '/test-national-prediction',
-    '/test-twitter',
     '/health',
     '/api/health',
 ])
