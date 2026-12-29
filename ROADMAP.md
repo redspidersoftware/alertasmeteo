@@ -14,7 +14,7 @@
 | Build | Chunk principal **203 KB** (57 KB gzip); precache PWA 1,28 MB |
 | Auditoría de dependencias | Raíz (`--omit=dev`): **0** · Worker: **0** · Raíz dev: 12 avisos sin breaking fix |
 | Base de datos | `supabase/migrations/` **0001–0004 ejecutados y verificados** en producción (2026-12-28) |
-| Producción | Frontend en Vercel (bundle `index-C847d7fp.js`) · Edge Functions desplegadas · Worker desplegado el 2026-12-28 (versión `3927574d`) |
+| Producción | Frontend en Vercel (bundle `index-DYC9YdMF.js`) · Edge Functions desplegadas · Worker desplegado el 2026-12-29 (versión `cf1ceff7`) |
 
 ### Cerrado en la revisión del 2026-12-29
 
