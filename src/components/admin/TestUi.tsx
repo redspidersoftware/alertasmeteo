@@ -36,11 +36,11 @@ interface TestCardProps {
     btnClass: string;
     label: string;
     onClick: () => void;
-    result?: TestResult;
+    result?: TestResult | undefined;
     /** Dos selects controlados (sin ids del DOM) */
-    select?: SelectField;
-    select2?: SelectField;
-    isImage?: boolean;
+    select?: SelectField | undefined;
+    select2?: SelectField | undefined;
+    isImage?: boolean | undefined;
 }
 
 export const TestCard = ({ badge, badgeClass, title, desc, btnClass, label, onClick, result, select, select2, isImage }: TestCardProps) => {

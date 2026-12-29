@@ -6,6 +6,7 @@ import { geocodePostalCodes } from '../services/cpGeocode';
 import type { CpCoords } from '../services/cpGeocode';
 import { MapControls } from './MapControls';
 import { AEMET_SEV, AEMET_SEV_FALLBACK, AEMET_SEV_ORDER } from '../theme/admin';
+import { fmtDT, expiresSoon } from '../utils/date';
 import 'leaflet/dist/leaflet.css';
 
 /* ══════════════ TIPOS ══════════════ */
@@ -46,28 +47,6 @@ const maxSeverity = (alerts: MapAlert[]): string =>
 
 /* ══════════════ HELPERS ══════════════ */
 
-const parseV = (v?: string): Date | null => {
-    if (!v) return null;
-    const s = String(v).trim();
-    const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[\s,]+(\d{1,2}):(\d{1,2}))?$/);
-    if (dmy) {
-        const d = new Date(Date.UTC(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]), Number(dmy[4] || 0), Number(dmy[5] || 0)));
-        return isNaN(d.getTime()) ? null : d;
-    }
-    const d = new Date(s);
-    return isNaN(d.getTime()) ? null : d;
-};
-
-const fmtDT = (v?: string): string => {
-    const d = parseV(v);
-    return d ? d.toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
-};
-
-const expiresSoon = (v?: string): boolean => {
-    const d = parseV(v);
-    return !!d && d.getTime() - Date.now() < 3 * 3600 * 1000;
-};
-
 const cpIcon = (color: string, active: boolean): L.DivIcon => L.divIcon({
     className: '',
     html: `<div style="
@@ -103,7 +82,10 @@ export const AdminMap = ({ points, loading, onEditCp, onNewCp }: AdminMapProps) 
     const withCoords = useMemo(() => points.filter(p => coords[p.postalCode]), [points, coords]);
 
     const positions = useMemo<LatLngTuple[]>(
-        () => withCoords.map(p => [coords[p.postalCode].lat, coords[p.postalCode].lng] as LatLngTuple),
+        () => withCoords.flatMap(p => {
+            const c = coords[p.postalCode];
+            return c ? [[c.lat, c.lng] as LatLngTuple] : [];
+        }),
         [withCoords, coords],
     );
 
@@ -215,6 +197,7 @@ export const AdminMap = ({ points, loading, onEditCp, onNewCp }: AdminMapProps) 
                         <FitBounds positions={positions} />
                         {withCoords.map(p => {
                             const c = coords[p.postalCode];
+                            if (!c) return null;
                             const color = sevMeta(maxSeverity(p.alerts)).hex;
                             const active = selectedCp === p.postalCode;
                             return (

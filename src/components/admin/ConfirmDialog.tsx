@@ -7,9 +7,9 @@ import { useModalFocus } from '../../hooks/useModalFocus';
 export interface ConfirmRequest {
     title: string;
     message: string;
-    confirmLabel?: string;
+    confirmLabel?: string | undefined;
     /** true → botón de peligro en rojo (por defecto) */
-    danger?: boolean;
+    danger?: boolean | undefined;
     /** Resuelve la promesa devuelta por askConfirm (true = confirmado) */
     resolve: (ok: boolean) => void;
 }

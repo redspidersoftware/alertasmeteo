@@ -44,8 +44,8 @@ export function useModalFocus(
                 return;
             }
 
-            const first = focusables[0];
-            const last = focusables[focusables.length - 1];
+            const first = focusables[0]!;
+            const last = focusables[focusables.length - 1]!;
             const active = document.activeElement;
 
             if (event.shiftKey) {

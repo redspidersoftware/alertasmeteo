@@ -79,9 +79,10 @@ const loadCi = async (): Promise<CiState> => {
     const runsRes = await gh(`${API}?per_page=6`) as { workflow_runs?: CiRun[] };
     const runs = runsRes.workflow_runs ?? [];
     let jobs: CiJob[] = [];
-    if (runs.length > 0) {
+    const firstRun = runs[0];
+    if (firstRun) {
         try {
-            const jobsRes = await gh(`${API}/${runs[0].id}/jobs?per_page=5`) as { jobs?: CiJob[] };
+            const jobsRes = await gh(`${API}/${firstRun.id}/jobs?per_page=5`) as { jobs?: CiJob[] };
             jobs = jobsRes.jobs ?? [];
         } catch { /* sin steps no bloqueamos el resto */ }
     }

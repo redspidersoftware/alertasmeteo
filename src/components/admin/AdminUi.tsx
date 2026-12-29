@@ -28,7 +28,7 @@ export const StatCard = ({ icon, color, label, value, hint, spark, sparkColor }:
     </div>
 );
 
-export const Card = ({ icon, title, sub, action, children, pad = true }: { icon: string; title: string; sub?: string; action?: ReactNode; children: ReactNode; pad?: boolean }) => (
+export const Card = ({ icon, title, sub, action, children, pad = true }: { icon: string; title: string; sub?: string | undefined; action?: ReactNode; children: ReactNode; pad?: boolean }) => (
     <section className="bg-surface rounded-2xl border border-line/30 shadow-sm overflow-hidden">
         <header className="px-5 py-4 border-b border-line/30 flex items-center gap-3 flex-wrap">
             <div className="w-9 h-9 rounded-lg bg-brand/15 flex items-center justify-center flex-shrink-0">
@@ -69,7 +69,7 @@ export const Loading = ({ text = 'Cargando...', rows = 0 }: { text?: string; row
     );
 };
 
-export const Empty = ({ icon, title, sub }: { icon: string; title: string; sub?: string }) => (
+export const Empty = ({ icon, title, sub }: { icon: string; title: string; sub?: string | undefined }) => (
     <div className="py-12 text-center">
         <div className="w-14 h-14 rounded-2xl bg-surface-3 flex items-center justify-center mx-auto mb-3">
             <span className="material-symbols-outlined text-ink-500" style={{ fontSize: 28 }}>{icon}</span>

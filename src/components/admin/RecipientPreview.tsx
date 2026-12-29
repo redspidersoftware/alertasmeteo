@@ -107,7 +107,7 @@ export const RecipientPreview = ({ alert, postal, users, loadingPostal, onMapCp 
                     </p>
                     <p className="text-[11px] text-[var(--err-ink)] mt-1">Nadie recibiría esta alerta en: {uncovered.map(g => g.zoneLabel).join(' · ')}</p>
                     {onMapCp && (
-                        <button onClick={() => onMapCp(uncovered[0].zoneLabel)}
+                        <button onClick={() => onMapCp(uncovered[0]?.zoneLabel ?? '')}
                             className={`${'inline-flex items-center gap-1.5 mt-2 px-3 py-1.5 rounded-xl text-xs font-bold bg-surface border border-[var(--err-border)] text-[var(--err-ink)] hover:brightness-95 dark:hover:brightness-125 transition-all active:scale-[.97]'}`}>
                             <span className="material-symbols-outlined" style={{ fontSize: 14 }}>add_location</span>Mapear zona
                         </button>

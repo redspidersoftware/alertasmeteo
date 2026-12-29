@@ -2,28 +2,15 @@ import { motion, AnimatePresence } from 'framer-motion';
 import type { WeatherAlert } from '../types';
 import { memo, useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
-import { getAlertTiming, useNow } from '../hooks/useAlertDynamics';
+import { getAlertTiming, useSharedNow } from '../hooks/useAlertDynamics';
 import { Countdown, VigenciaBar, NuevaBadge } from './AlertDynamics';
-import { SEVERITY_LABEL } from '../theme/severity';
+import { severityCard, severityKey, severityLabel as labelForSeverity } from '../theme/severity';
+import { fmtDT, formatClockTime } from '../utils/date';
 
 interface AlertCardProps {
     alert: WeatherAlert;
     isTooltip?: boolean;
 }
-
-// Chips de severidad "autocontenidos": fondo sólido + texto con contraste,
-// legibles sobre cualquier superficie (mapa claro u oscuro, tarjeta clara u oscura).
-// Los valores viven en las variables --sev-* de src/index.css (y su gemela
-// para JS en src/theme/severity.ts); no deben tokenizarse como marca.
-const severityStyles: Record<string, { chip: string; accent: string; icon: string }> = {
-    red: { chip: 'text-white bg-[var(--sev-red)]', accent: 'bg-[var(--sev-red)]', icon: 'text-[var(--sev-red)]' },
-    orange: { chip: 'text-white bg-[var(--sev-orange)]', accent: 'bg-[var(--sev-orange)]', icon: 'text-[var(--sev-orange)]' },
-    yellow: { chip: 'text-[var(--sev-yellow-ink)] bg-[var(--sev-yellow-tint)]', accent: 'bg-[var(--sev-yellow)]', icon: 'text-[var(--sev-yellow)]' },
-    green: { chip: 'text-white bg-[var(--sev-green)]', accent: 'bg-[var(--sev-green)]', icon: 'text-[var(--sev-green)]' },
-    unknown: { chip: 'text-ink-700 bg-surface-2', accent: 'bg-ink-300', icon: 'text-ink-500' },
-};
-
-const severityLabels: Record<string, string> = SEVERITY_LABEL;
 
 const detectWeatherType = (eventName: string, headline: string = '') => {
     const text = (eventName + ' ' + headline).toLowerCase();
@@ -130,29 +117,13 @@ const WeatherEffects = ({ type, isTooltip }: { type: string | null, isTooltip?: 
 export const AlertCard = memo(function AlertCard({ alert, isTooltip = false }: AlertCardProps) {
     const [expanded, setExpanded] = useState(false);
     const { t } = useLanguage();
-    const styles = severityStyles[alert.severity] || severityStyles.unknown;
-    const severityLabel = severityLabels[alert.severity] || severityLabels.unknown;
+    const styles = severityCard(alert.severity);
+    const sevKey = severityKey(alert.severity);
+    const severityLabel = labelForSeverity(alert.severity);
     // Tarjeta "viva": cuenta atrás, urgencia, estado nueva y vigencia
-    const now = useNow();
+    // (un único reloj compartido para toda la lista si hay NowContext)
+    const now = useSharedNow();
     const timing = getAlertTiming(alert.sent, alert.expires, now);
-
-    const formatTime = (dateString: string) => {
-        try {
-            const date = new Date(dateString);
-            return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-        } catch {
-            return dateString;
-        }
-    };
-
-    const formatExpires = (dateString: string) => {
-        try {
-            const date = new Date(dateString);
-            return date.toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
-        } catch {
-            return dateString;
-        }
-    };
 
     const handleClick = () => {
         if (!isTooltip) {
@@ -168,21 +139,21 @@ export const AlertCard = memo(function AlertCard({ alert, isTooltip = false }: A
             initial={isTooltip ? { opacity: 0, scale: 0.95 } : { opacity: 0, y: 30, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.2 } }}
-            whileHover={!isTooltip ? { y: -4, transition: { duration: 0.2 } } : undefined}
+            {...(!isTooltip ? { whileHover: { y: -4, transition: { duration: 0.2 } } } : {})}
             className={`group relative overflow-hidden bg-surface border border-line/40 shadow-lg text-ink ${isTooltip ? 'rounded-2xl w-72' : 'rounded-2xl cursor-pointer hover:shadow-xl transition-shadow'}`}
             onClick={handleClick}
         >
             <WeatherEffects type={detectWeatherType(alert.event, alert.headline)} isTooltip={isTooltip} />
 
             {/* Barra de acento de severidad (pulsa si la alerta es urgente) */}
-            <div className={`absolute left-0 top-0 h-full w-1.5 ${styles.accent} ${timing.urgent ? 'urgent-bar-pulse' : ''}`} aria-hidden="true" />
+            <div className={`absolute left-0 top-0 h-full w-1.5 ${styles.bar} ${timing.urgent ? 'urgent-bar-pulse' : ''}`} aria-hidden="true" />
 
             {/* Aro de severidad al pasar el ratón (solo tarjeta, no tooltip) */}
             {!isTooltip && (
                 <div
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-0 rounded-2xl border-2 opacity-0 group-hover:opacity-90 transition-opacity duration-200"
-                    style={{ borderColor: `var(--sev-${alert.severity in severityStyles ? alert.severity : 'unknown'})` }}
+                    style={{ borderColor: `var(--sev-${sevKey})` }}
                 />
             )}
 
@@ -200,7 +171,7 @@ export const AlertCard = memo(function AlertCard({ alert, isTooltip = false }: A
                             {timing.isNew && <NuevaBadge />}
                         </div>
                         <span className="text-[11px] font-bold text-ink-500 whitespace-nowrap tabular-nums">
-                            {formatTime(alert.sent)}
+                            {formatClockTime(alert.sent)}
                         </span>
                     </div>
 
@@ -263,7 +234,7 @@ export const AlertCard = memo(function AlertCard({ alert, isTooltip = false }: A
                                             <div className="flex items-center gap-2 text-[11px] font-bold text-ink-500 bg-surface-2 px-3 py-1.5 rounded-full">
                                                 <span className="material-symbols-outlined text-[14px] text-brand-ink">schedule</span>
                                                 <span className="uppercase tracking-wider">{t('alert.expires')}</span>
-                                                {formatExpires(alert.expires)}
+                                                {fmtDT(alert.expires)}
                                             </div>
 
                                             <button

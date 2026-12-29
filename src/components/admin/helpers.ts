@@ -1,62 +1,16 @@
 import type { AuditEntry, PostalMapping, WeatherAlert, ZoneGap } from './types';
 import { AEMET_SEV, AEMET_SEV_FALLBACK, ADMIN_HEX } from '../../theme/admin';
+import { parseV } from '../../utils/date';
+
+// Fechas: implementación única en src/utils/date.ts; se reexportan aquí para
+// no romper los imports existentes del panel admin.
+export { parseV, fmtDT, fmtD, rel, expiresSoon, dayKey, weekStart } from '../../utils/date';
 
 /* ══════════════ HELPERS PUROS ══════════════ */
 
 /** Mensaje legible de cualquier error capturado, con fallback si no es `Error`. */
 export const errMsg = (err: unknown, fallback: string): string =>
     err instanceof Error ? err.message : fallback;
-
-export const parseV = (v: unknown): Date | null => {
-    if (v === null || v === undefined || v === '') return null;
-    if (typeof v === 'number') { const d = new Date(v); return isNaN(d.getTime()) ? null : d; }
-    const s = String(v).trim();
-    if (/^\d{10,}$/.test(s)) { const d = new Date(Number(s)); return isNaN(d.getTime()) ? null : d; }
-    // Formato YYYYMMDD (8 dígitos, ej: 20261101)
-    const ymd8 = s.match(/^(\d{4})(\d{2})(\d{2})$/);
-    if (ymd8) {
-        const d = new Date(Date.UTC(Number(ymd8[1]), Number(ymd8[2]) - 1, Number(ymd8[3])));
-        return isNaN(d.getTime()) ? null : d;
-    }
-    // Formato español dd/MM/yyyy (opcionalmente con hora) → interpretado en UTC para no desplazar el día
-    const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[\s,]+(\d{1,2}):(\d{1,2}))?$/);
-    if (dmy) {
-        const d = new Date(Date.UTC(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]), Number(dmy[4] || 0), Number(dmy[5] || 0)));
-        return isNaN(d.getTime()) ? null : d;
-    }
-    // Formato que contiene fecha ISO (ej: forecast-2026-11-01)
-    const isoSub = s.match(/(\d{4})-(\d{2})-(\d{2})/);
-    if (isoSub && isNaN(new Date(s).getTime())) {
-        const d = new Date(Date.UTC(Number(isoSub[1]), Number(isoSub[2]) - 1, Number(isoSub[3])));
-        return isNaN(d.getTime()) ? null : d;
-    }
-    const d = new Date(s);
-    return isNaN(d.getTime()) ? null : d;
-};
-
-export const fmtDT = (v: unknown): string => {
-    const d = parseV(v);
-    return d ? d.toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
-};
-
-export const fmtD = (v: unknown): string => {
-    const d = parseV(v);
-    return d ? d.toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: 'short', year: 'numeric' }) : '—';
-};
-
-export const rel = (v: unknown): string => {
-    const d = parseV(v);
-    if (!d) return '—';
-    const s = Math.round((Date.now() - d.getTime()) / 1000);
-    const fut = s < 0; const a = Math.abs(s);
-    const str = a < 60 ? `${a} s` : a < 3600 ? `${Math.round(a / 60)} min` : a < 86400 ? `${Math.round(a / 3600)} h` : `${Math.round(a / 86400)} d`;
-    return fut ? `en ${str}` : `hace ${str}`;
-};
-
-export const expiresSoon = (v?: string): boolean => {
-    const d = parseV(v);
-    return !!d && d.getTime() - Date.now() < 3 * 3600 * 1000;
-};
 
 export const parseHours = (raw: string, fallback: number[]): number[] => {
     if (!raw) return fallback;
@@ -74,22 +28,6 @@ export const parseAudit = (raw?: string): AuditEntry[] => {
     if (!raw) return [];
     try { const p = JSON.parse(raw); if (Array.isArray(p)) return p.filter(e => e && typeof e.t === 'string' && typeof e.what === 'string'); } catch { /* ignore */ }
     return [];
-};
-
-export const dayKey = (v: string): string => {
-    const d = parseV(v);
-    if (!d) return '—';
-    return new Intl.DateTimeFormat('sv-SE', {
-        timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
-    }).format(d);
-};
-
-export const weekStart = (d: Date): Date => {
-    const x = new Date(d);
-    const dow = (x.getDay() + 6) % 7;
-    x.setDate(x.getDate() - dow);
-    x.setHours(0, 0, 0, 0);
-    return x;
 };
 
 export const downloadCsv = (filename: string, rows: (string | number)[][]) => {

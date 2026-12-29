@@ -19,7 +19,7 @@ describe('alertsCache', () => {
     const cached = loadAlertsCache();
     expect(cached).not.toBeNull();
     expect(cached!.alerts).toHaveLength(2);
-    expect(cached!.alerts[0].id).toBe('a1');
+    expect(cached!.alerts[0]!.id).toBe('a1');
     expect(typeof cached!.savedAt).toBe('number');
     expect(cached!.savedAt).toBeLessThanOrEqual(Date.now());
   });
@@ -46,6 +46,6 @@ describe('alertsCache', () => {
 
     const cached = loadAlertsCache();
     expect(cached!.alerts).toHaveLength(2);
-    expect(cached!.alerts[0].id).toBe('new1');
+    expect(cached!.alerts[0]!.id).toBe('new1');
   });
 });

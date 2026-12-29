@@ -30,7 +30,7 @@ interface DataTableProps<T> {
     onRowClick?: (row: T) => void;
     emptyIcon?: string;
     emptyTitle?: string;
-    emptySub?: string;
+    emptySub?: string | undefined;
 }
 
 export function DataTable<T>({

@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
+import { NowContext } from '../context/nowContext';
+import { formatClockTime } from '../utils/date';
 
 /**
  * Lógica de "tarjetas vivas" para alertas (sin JSX — ver AlertDynamics.tsx
  * para las piezas visuales: Countdown, VigenciaBar y NuevaBadge).
- *  - useNow: reloj compartido (un intervalo por componente, 60 s por defecto)
+ *  - useNow: reloj local con su propio intervalo (60 s por defecto)
+ *  - useSharedNow: lee el reloj de NowContext y solo crea intervalo si no hay
+ *    proveedor (N tarjetas con un único intervalo en toda la lista)
  *  - getAlertTiming: cuenta atrás, urgencia, estado "nueva" y vigencia consumida
  */
 
@@ -16,6 +20,19 @@ export function useNow(tickMs = 60_000): number {
   }, [tickMs]);
 
   return now;
+}
+
+export function useSharedNow(tickMs = 60_000): number {
+  const shared = useContext(NowContext);
+  const [local, setLocal] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (shared !== null) return;
+    const id = setInterval(() => setLocal(Date.now()), tickMs);
+    return () => clearInterval(id);
+  }, [shared, tickMs]);
+
+  return shared ?? local;
 }
 
 export interface AlertTiming {
@@ -62,8 +79,6 @@ export function getAlertTiming(sent?: string, expires?: string, now = Date.now()
     urgent,
     isNew,
     progress: !valid ? 0 : expired ? 1 : clamp01((now - sentMs) / totalMs),
-    expiresAt: isNaN(expMs)
-      ? ''
-      : new Date(expMs).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+    expiresAt: isNaN(expMs) ? '' : formatClockTime(new Date(expMs)),
   };
 }

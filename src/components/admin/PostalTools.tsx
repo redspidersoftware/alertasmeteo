@@ -18,15 +18,17 @@ interface Props {
 const parseCsv = (text: string): PostalMapping[] => {
     const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     if (lines.length === 0) return [];
-    const sep = lines[0].includes(';') ? ';' : ',';
+    const sep = (lines[0] ?? '').includes(';') ? ';' : ',';
     const out: PostalMapping[] = [];
     for (const line of lines) {
         const cells = line.split(sep).map(c => c.trim().replace(/^"|"$/g, ''));
         if (cells.length < 2) continue;
         // Detecta y descarta la cabecera
-        const first = cells[0].toLowerCase();
+        const first = (cells[0] ?? '').toLowerCase();
         if (first === 'postal_code' || first === 'codigo' || first === 'código' || first === 'cp') continue;
-        const [pc, zone, province] = cells;
+        const pc = cells[0] ?? '';
+        const zone = cells[1] ?? '';
+        const province = cells[2] ?? '';
         if (!/^\d{5}$/.test(pc)) continue;
         if (!zone) continue;
         out.push({ postal_code: pc, aemet_zone_name: zone, province: province || '' });

@@ -4,7 +4,7 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y el proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
-## [No publicado] — 2026-12-28
+## [No publicado] — 2026-12-29
 
 ### Eliminado
 - **Autoposting en Twitter/X**: retirada toda la funcionalidad de publicación automática en X. Se eliminan del Worker el cron de tweets y su contador de fallos (`twitter_fail_count`), los endpoints `/test-twitter` y `/test-twitter-debug`, las funciones de generación de texto y envío (webhook de Make.com y API de X con OAuth 1.0a) y los secrets asociados (`TWITTER_*`, `TWEET_WEBHOOK_URL`); del panel admin desaparecen el tile de servicio, la tarjeta de configuración «Autoposting Twitter/X» y la tarjeta de test «Publicar en X», tanto en la SPA como en el dashboard del Worker. Sin dependencias nuevas; los enlaces al perfil de X en la web pública se mantienen.
@@ -18,6 +18,13 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
   - `0004`: `app_config.value` convertida de `jsonb` a `text`; 25 filas, 0 con comillas envolventes (2 valores doblemente codificados normalizados). El script ahora usa `btrim` al convertir y añade un `UPDATE` idempotente para futuras ejecuciones.
 
 ### Cambiado
+- **Limpieza P1 (2026-12-29)**:
+  - **Archivos gigantes partidos sin cambiar comportamiento**: `NuevaPage.tsx` → `NuevaPage.tsx` + `components/nueva/*` + `useNuevaState` (511 líneas); `AdminPage.tsx` → `AdminPage.tsx` (320) + `components/admin/*` (contexto, login, buscador global, drawer de usuario y 8 pestañas) + `useAdminState` (1.357, solo lógica); `worker/src/index.ts` (2.222) → `index.ts` (280) + `routes/{auth,telegram,tests,api}.ts` + `alerts-check.ts`, `senders.ts`, `daily.ts`. Ningún componente `.tsx` supera 600 líneas (máximo 393).
+  - **Un reloj compartido**: `NowContext` + `useSharedNow` (`hooks/useAlertDynamics.ts`); `NuevaPage` publica el `now` de `useNow` y `AlertCard`/`MapView` lo consumen, así que N tarjetas comparten un solo intervalo en lugar de abrir uno cada una.
+  - **Fechas y severidad unificadas**: `src/utils/date.ts` es la única implementación de parseo/formato (los helpers del panel la reexportan); `src/theme/severity.ts` añade `severityName` y concentra las etiquetas (`severityKey`, `severityRank`, `severityLabel`, `severityShortLabel`, `severityName`, `severityCard`). `extractFnError` permanece en `admin/helpers.ts` porque no tiene otros consumidores.
+  - **TypeScript más estricto**: activados `noUncheckedIndexedAccess` y `exactOptionalPropertyTypes` con `tsc -b` limpio.
+  - **Presupuesto de rendimiento en CI**: `scripts/check-budget.mjs` + `npm run budget` en `.github/workflows/ci.yml` (falla si el chunk principal > 350 KB o el precache > 1,5 MB).
+  - **Tests**: nuevos `utils/date.test.ts` (9), `context/nowContext.test.tsx` (2) y helpers de severidad ampliados en `theme/severity.test.ts`; total **147 tests** en 19 archivos (+ 21 del Worker).
 - **Refactors de calidad**: helper `errMsg()` en `admin/helpers.ts` (sustituye los 17 `err instanceof Error ? …` de `AdminPage`), `AlertCard` envuelto en `React.memo`, el reloj de `NuevaPage` reutiliza `useNow`, y se retiraron de la API pública `formatRemaining` (interno) y `validateEmail` (código muerto y sus 2 tests). `PHENOMENA_KEYWORDS`, `SEVERITY_HEX` y `sevRank` se mantienen exportados porque los usan las propias pantallas y sus tests.
 - **Tests**: nuevos `useAlertDynamics.test.ts` (7) y `AuthContext.test.tsx` (8); total **129 tests** en 17 archivos.
 - **CI (`.github/workflows/ci.yml`)**: concurrencia con cancelación, `permissions: contents: read`, timeouts de 15 min, lint con `--max-warnings=0`, auditoría de dependencias (`npm audit --omit=dev --audit-level=high` en raíz y `npm audit --audit-level=high` en el Worker) y pasos con nombre.

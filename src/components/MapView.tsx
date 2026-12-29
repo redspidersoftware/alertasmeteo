@@ -6,8 +6,8 @@ import { divIcon } from 'leaflet';
 import type { WeatherAlert, CapArea } from '../types';
 import { AlertCard } from './AlertCard';
 import { MapControls } from './MapControls';
-import { severityHex, SEVERITY_RANK, SEVERITY_LABEL } from '../theme/severity';
-import { getAlertTiming } from '../hooks/useAlertDynamics';
+import { severityHex, severityKey, severityLabel, severityRank } from '../theme/severity';
+import { getAlertTiming, useSharedNow } from '../hooks/useAlertDynamics';
 import 'leaflet/dist/leaflet.css';
 
 interface MapViewProps {
@@ -45,7 +45,8 @@ const parseSingleRing = (ringStr: string): LatLngTuple[] => {
     const points = coords.map(coord => {
         const parts = coord.split(',');
         if (parts.length < 2) return null;
-        const [lat, lon] = parts.map(Number);
+        const lat = Number(parts[0]);
+        const lon = Number(parts[1]);
         if (isNaN(lat) || isNaN(lon)) return null;
         return [lat, lon] as LatLngTuple;
     }).filter((p): p is LatLngTuple => p !== null && (p[0] !== 0 || p[1] !== 0));
@@ -111,10 +112,7 @@ const collectPoints = (alerts: WeatherAlert[]): AlertPoint[] => {
     return points;
 };
 
-const severityVar = (severity?: string) => {
-    const key = severity && SEVERITY_RANK[severity] !== undefined ? severity : 'unknown';
-    return `var(--sev-${key})`;
-};
+const severityVar = (severity?: string) => `var(--sev-${severityKey(severity)})`;
 
 /** Punto con halo del color de severidad; pulsa si alguna alerta es urgente. */
 const pinIcon = (severity: string, pulse: boolean) =>
@@ -136,12 +134,12 @@ const clusterIcon = (severity: string, count: number) =>
 
 const topSeverityOf = (alerts: WeatherAlert[]): string =>
     [...alerts]
-        .sort((a, b) => (SEVERITY_RANK[b.severity] ?? 0) - (SEVERITY_RANK[a.severity] ?? 0))[0]?.severity ??
+        .sort((a, b) => severityRank(b.severity) - severityRank(a.severity))[0]?.severity ??
     'unknown';
 
 interface AlertMarkersProps {
     points: AlertPoint[];
-    onSelectAlert?: (alert: WeatherAlert) => void;
+    onSelectAlert?: ((alert: WeatherAlert) => void) | undefined;
 }
 
 /**
@@ -151,6 +149,7 @@ interface AlertMarkersProps {
  */
 const AlertMarkers = ({ points, onSelectAlert }: AlertMarkersProps) => {
     const map = useMap();
+    const now = useSharedNow();
     const [zoom, setZoom] = useState(() => map.getZoom());
     useMapEvents({
         zoomend: () => setZoom(map.getZoom()),
@@ -176,10 +175,12 @@ const AlertMarkers = ({ points, onSelectAlert }: AlertMarkersProps) => {
     return clusters.map((cluster, i) => {
         const isCluster = cluster.items.length > 1;
         const groupAlerts = cluster.items.map((p) => p.alert);
+        const first = groupAlerts[0];
+        if (!first) return null;
         const severity = topSeverityOf(groupAlerts);
         const urgent =
             !isCluster &&
-            getAlertTiming(groupAlerts[0].sent, groupAlerts[0].expires).urgent;
+            getAlertTiming(first.sent, first.expires, now).urgent;
 
         const icon = isCluster
             ? clusterIcon(severity, cluster.items.length)
@@ -197,7 +198,7 @@ const AlertMarkers = ({ points, onSelectAlert }: AlertMarkersProps) => {
                                 duration: 0.5,
                             });
                         } else {
-                            onSelectAlert?.(groupAlerts[0]);
+                            onSelectAlert?.(first);
                         }
                     },
                 }}
@@ -207,8 +208,8 @@ const AlertMarkers = ({ points, onSelectAlert }: AlertMarkersProps) => {
 };
 
 /** Popup coherente con el design system (chip de severidad + CTA de detalle). */
-const StyledPopup = ({ alert, onSelectAlert }: { alert: WeatherAlert; onSelectAlert?: (a: WeatherAlert) => void }) => {
-    const sev = SEVERITY_RANK[alert.severity] !== undefined ? alert.severity : 'unknown';
+const StyledPopup = ({ alert, onSelectAlert }: { alert: WeatherAlert; onSelectAlert?: ((a: WeatherAlert) => void) | undefined }) => {
+    const sev = severityKey(alert.severity);
     return (
         <div className="min-w-[220px] max-w-[280px] space-y-2">
             <span
@@ -218,7 +219,7 @@ const StyledPopup = ({ alert, onSelectAlert }: { alert: WeatherAlert; onSelectAl
                     color: sev === 'yellow' || sev === 'unknown' ? `var(--sev-${sev}-ink)` : '#fff',
                 }}
             >
-                {SEVERITY_LABEL[alert.severity] || SEVERITY_LABEL.unknown}
+                {severityLabel(alert.severity)}
             </span>
             <p className="text-[13px] font-extrabold leading-snug" style={{ color: 'var(--text)' }}>
                 {alert.headline}

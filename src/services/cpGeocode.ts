@@ -24,7 +24,7 @@ const saveCache = () => {
 };
 
 const geocodeOne = async (cp: string, signal?: AbortSignal): Promise<CpCoords | null> => {
-    const res = await fetch(`https://api.zippopotam.us/es/${encodeURIComponent(cp)}`, { signal });
+    const res = await fetch(`https://api.zippopotam.us/es/${encodeURIComponent(cp)}`, signal ? { signal } : undefined);
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json() as { places?: { latitude?: string; longitude?: string }[] };
@@ -62,6 +62,7 @@ export const geocodePostalCodes = async (
         while (next < pending.length) {
             if (signal?.aborted) return;
             const cp = pending[next++];
+            if (!cp) break;
             try {
                 const coords = await geocodeOne(cp, signal);
                 if (coords) { result[cp] = coords; store[cp] = coords; }

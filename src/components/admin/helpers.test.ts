@@ -156,7 +156,7 @@ describe('parseHours / parseLevels / parseAudit', () => {
         ]);
         const out = parseAudit(valid);
         expect(out).toHaveLength(2);
-        expect(out[0].what).toBe('login');
+        expect(out[0]!.what).toBe('login');
     });
 });
 
@@ -324,12 +324,12 @@ describe('gapZones (zonas AEMET sin CP)', () => {
         );
         // "Girona" tiene CP y "España" se ignora → solo la brecha, con el nombre original
         expect(gaps).toHaveLength(1);
-        expect(gaps[0].zone).toBe('Costa - Ampurdán');
-        expect(gaps[0].key).toBe('costa ampurdan');
-        expect(gaps[0].active).toBe(1);
-        expect(gaps[0].severity).toBe('Extreme');
-        expect(gaps[0].event).toBe('Lluvia fuerte');
-        expect(gaps[0].lastSeen).toBe('2026-12-01T10:00:00Z');
+        expect(gaps[0]!.zone).toBe('Costa - Ampurdán');
+        expect(gaps[0]!.key).toBe('costa ampurdan');
+        expect(gaps[0]!.active).toBe(1);
+        expect(gaps[0]!.severity).toBe('Extreme');
+        expect(gaps[0]!.event).toBe('Lluvia fuerte');
+        expect(gaps[0]!.lastSeen).toBe('2026-12-01T10:00:00Z');
     });
 
     it('las zonas solo archivadas no cuentan como activas y usan la fecha más reciente', () => {
@@ -338,9 +338,9 @@ describe('gapZones (zonas AEMET sin CP)', () => {
             A({ id: '2', event: 'Nieve', severity: 'Minor', area_desc: 'Levante', created_at: '2026-11-20T00:00:00Z' }),
         ]);
         expect(gaps).toHaveLength(1);
-        expect(gaps[0].active).toBe(0);
-        expect(gaps[0].severity).toBe('');
-        expect(gaps[0].lastSeen).toBe('2026-11-20T00:00:00Z');
+        expect(gaps[0]!.active).toBe(0);
+        expect(gaps[0]!.severity).toBe('');
+        expect(gaps[0]!.lastSeen).toBe('2026-11-20T00:00:00Z');
     });
 
     it('ordena: primero con alertas activas, luego por severidad y recencia', () => {
@@ -361,9 +361,9 @@ describe('gapZones (zonas AEMET sin CP)', () => {
             A({ id: '2', area_desc: 'Levante;Levante', severity: 'Severe' }),
         ], []);
         expect(gaps).toHaveLength(1);
-        expect(gaps[0].active).toBe(2);
+        expect(gaps[0]!.active).toBe(2);
         // La más severa manda para el chip
-        expect(gaps[0].severity).toBe('Severe');
+        expect(gaps[0]!.severity).toBe('Severe');
     });
 
     it('devuelve vacío si todas las zonas del catálogo tienen CP', () => {

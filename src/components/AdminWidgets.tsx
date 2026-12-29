@@ -28,7 +28,7 @@ export const HealthBadge = ({ state, text }: { state: HealthState; text?: string
 
 /* ══════════════ SPARKLINE ══════════════ */
 
-export const SparkLine = ({ data, color = ADMIN_HEX.brand, height = 34 }: { data: number[]; color?: string; height?: number }) => {
+export const SparkLine = ({ data, color = ADMIN_HEX.brand, height = 34 }: { data: number[]; color?: string | undefined; height?: number }) => {
     if (data.length < 2 || data.every(v => v === 0)) return null;
     const w = 100;
     const max = Math.max(...data, 1);
@@ -39,7 +39,7 @@ export const SparkLine = ({ data, color = ADMIN_HEX.brand, height = 34 }: { data
     });
     const line = pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
     const area = `${line} L${w},${height} L0,${height} Z`;
-    const last = pts[pts.length - 1];
+    const last = pts[pts.length - 1]!;
     return (
         <svg viewBox={`0 0 ${w} ${height}`} preserveAspectRatio="none" className="w-full block" style={{ height }}
             aria-hidden="true" focusable="false">
@@ -53,7 +53,7 @@ export const SparkLine = ({ data, color = ADMIN_HEX.brand, height = 34 }: { data
 /* ══════════════ BARRAS (divs, sin dependencias) ══════════════ */
 
 export const BarChart = ({ data, color = ADMIN_HEX.brand, height = 110, empty = 'Sin datos en el periodo' }: {
-    data: BarPoint[]; color?: string; height?: number; empty?: string;
+    data: BarPoint[]; color?: string | undefined; height?: number; empty?: string;
 }) => {
     if (data.length === 0 || data.every(d => d.value === 0)) {
         return (
@@ -85,8 +85,8 @@ export const BarChart = ({ data, color = ADMIN_HEX.brand, height = 110, empty = 
                 })}
             </div>
             <div className="flex justify-between mt-1.5 text-xs font-bold uppercase tracking-wide text-ink-500">
-                <span>{data[0].label}</span>
-                <span>{data[data.length - 1].label}</span>
+                <span>{data[0]?.label}</span>
+                <span>{data[data.length - 1]?.label}</span>
             </div>
         </div>
     );

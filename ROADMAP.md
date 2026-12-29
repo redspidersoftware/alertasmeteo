@@ -3,18 +3,27 @@
 > Documento vivo de **pendientes priorizados y deuda técnica**. Lo que ya está hecho se registra en [CHANGELOG.md](CHANGELOG.md).
 > Leyenda: `⬜ Pendiente` · `🔄 En curso` · `✅ Hecho` · `⏸️ Aplazado` · `P0` urgente · `P1` siguiente · `P2` medio plazo · `P3` largo plazo
 
-**Última revisión**: 2026-12-28 · **Versión**: 3.1.0 (`package.json`)
+**Última revisión**: 2026-12-29 · **Versión**: 3.1.0 (`package.json`)
 
 ## Estado actual
 
 | Señal | Valor |
 |---|---|
-| Tests | **129/129** en 17 archivos (Vitest) + **21/21** del Worker |
+| Tests | **147/147** en 19 archivos (Vitest) + **21/21** del Worker |
 | Lint / typecheck | **0 errores, 0 warnings** (frontend y Worker) |
-| Build | Chunk principal **200 KB** (54 KB gzip); precache PWA 1,26 MB |
+| Build | Chunk principal **203 KB** (57 KB gzip); precache PWA 1,28 MB |
 | Auditoría de dependencias | Raíz (`--omit=dev`): **0** · Worker: **0** · Raíz dev: 12 avisos sin breaking fix |
 | Base de datos | `supabase/migrations/` **0001–0004 ejecutados y verificados** en producción (2026-12-28) |
 | Producción | Frontend en Vercel (bundle `index-C847d7fp.js`) · Edge Functions desplegadas · Worker desplegado el 2026-12-28 (versión `3927574d`) |
+
+### Cerrado en la revisión del 2026-12-29
+
+- ✅ **Archivos gigantes partidos sin cambiar comportamiento**: `NuevaPage.tsx` (3.080 líneas) → `NuevaPage.tsx` + `components/nueva/*` + `useNuevaState` (511); `AdminPage.tsx` (3.105) → `AdminPage.tsx` (320) + `components/admin/*` + `useAdminState` (1.357, lógica) + 8 pestañas; `worker/src/index.ts` (2.222) → `index.ts` (280) + `routes/{auth,telegram,tests,api}.ts` + `alerts-check.ts`, `senders.ts`, `daily.ts`. Ningún componente `.tsx` supera 600 líneas (máx. 393).
+- ✅ **Reloj compartido**: `NowContext` + `useSharedNow` en `hooks/useAlertDynamics.ts`; `NuevaPage` publica su `now` y `AlertCard`/`MapView` lo consumen (un solo intervalo para toda la lista).
+- ✅ **Fechas y severidad sin duplicar**: formatos y parseo en `src/utils/date.ts` (los helpers de `admin` los reexportan); etiquetas en `src/theme/severity.ts` (`severityKey`, `severityRank`, `severityLabel`, `severityShortLabel`, `severityName`, `severityCard`). `extractFnError` se queda en `admin/helpers.ts` porque solo lo usa el panel.
+- ✅ **TypeScript estricto**: activados `noUncheckedIndexedAccess` y `exactOptionalPropertyTypes` con `tsc -b` limpio.
+- ✅ **Presupuesto de rendimiento**: `npm run budget` (`scripts/check-budget.mjs`) falla si el chunk principal > 350 KB o el precache > 1,5 MB; ejecutado en CI.
+- ✅ Tests nuevos: `utils/date.test.ts` (9), `context/nowContext.test.tsx` (2) y helpers de severidad ampliados; total 129 → **147** en 19 archivos.
 
 ### Cerrado en la revisión del 2026-12-28
 
@@ -40,13 +49,13 @@ El detalle de los cierres anteriores (revisión del user flow del 17-dic y revis
 
 ### P1 — Siguiente iteración (calidad y estructura)
 
-- ⬜ **Partir `NuevaPage.tsx` (~3.080 líneas) y `AdminPage.tsx` (~3.000)** + `worker/src/index.ts` (~2.150). Propuesta: extraer por pestaña/subcomponentes y hooks (`useAlerts`, `usePrediction`, `useAuthForms`, etc.) sin cambiar comportamiento. *Criterio*: ningún archivo de componente > 600 líneas; build y tests verdes.
-- ⬜ **Un reloj compartido para las tarjetas**: hoy cada `AlertCard` mantiene su propio `useNow` (N tarjetas → N intervalos). Pasar `now` por contexto/prop desde `NuevaPage` (ya lo tiene con `useNow`). *Criterio*: un solo intervalo para toda la lista.
-- ⬜ **Tests donde falta cobertura**: `UnsubscribePage`, `NuevaPage` (flujos de login/registro/tab), `services/aemet.ts` y `AlertCard`. ✅ `useAlertDynamics` y `AuthContext` hechos el 2026-12-28. *Criterio*: cobertura de líneas ≥ 60 % en `src/services` y `src/context`.
-- ⬜ **Duplicación restante**: etiquetas de severidad copiadas en varias pantallas (unificar en `theme/severity.ts`), 5 formas distintas de formatear fechas (unificar en `utils/date.ts`), `extractFnError` fuera de `admin/helpers.ts` si lo usan más consumidores. *Criterio*: una sola fuente por helper y tests existentes sin cambios.
-- ⬜ **Rigor de TypeScript**: activar `noUncheckedIndexedAccess` y `exactOptionalPropertyTypes` y resolver los errores resultantes. *Criterio*: `tsc -b` limpio con ambos flags.
+- ✅ **Partir `NuevaPage.tsx` y `AdminPage.tsx` + `worker/src/index.ts`** *(hecho 2026-12-29)*: extraídos por pestaña/subcomponentes y hooks sin cambiar comportamiento. *Criterio*: ningún archivo de componente > 600 líneas; build y tests verdes.
+- ✅ **Un reloj compartido para las tarjetas** *(hecho 2026-12-29)*: `NowContext` + `useSharedNow`; `AlertCard` y `MapView` leen el instante de `NuevaPage` (un solo intervalo).
+- ⬜ **Tests donde falta cobertura**: `UnsubscribePage`, `NuevaPage` (flujos de login/registro/tab), `services/aemet.ts` y `AlertCard`. ✅ `useAlertDynamics` y `AuthContext` hechos el 2026-12-28; ✅ `utils/date.ts`, `useSharedNow` y helpers de severidad cubiertos el 2026-12-29. *Criterio*: cobertura de líneas ≥ 60 % en `src/services` y `src/context`.
+- ✅ **Duplicación restante** *(hecho 2026-12-29)*: etiquetas de severidad en `theme/severity.ts`, fechas en `utils/date.ts` (reexportadas por `admin/helpers.ts`), `extractFnError` se queda en `admin/helpers.ts` porque no tiene otros consumidores. *Criterio*: una sola fuente por helper y tests existentes sin cambios.
+- ✅ **Rigor de TypeScript** *(hecho 2026-12-29)*: `noUncheckedIndexedAccess` y `exactOptionalPropertyTypes` activados con `tsc -b` limpio.
 - ⬜ **Avisos de dependencias de desarrollo (raíz)**: 12 restantes (11 moderados, 1 alto) que solo se resuelven con `npm audit fix --force` (cambios mayores en herramientas de build/PWA). Evaluar actualización controlada o documentar el riesgo aceptado. *Criterio*: `npm audit` de dev en 0 o justificación en esta hoja.
-- ⬜ **Presupuesto de rendimiento en CI**: fallar si el chunk principal supera 350 KB o el precache supera 1,5 MB. *Criterio*: check en `.github/workflows/ci.yml`.
+- ✅ **Presupuesto de rendimiento en CI** *(hecho 2026-12-29)*: `scripts/check-budget.mjs` + `npm run budget` en `.github/workflows/ci.yml` (chunk principal ≤ 350 KB, precache ≤ 1,5 MB).
 
 ### P2 — Medio plazo (producto)
 
@@ -79,9 +88,8 @@ El detalle de los cierres anteriores (revisión del user flow del 17-dic y revis
 | Baseline `0001` no es `pg_dump` | Verificado contra producción (columnas, tipos, defaults, índices, RLS), pero sin prueba de restauración completa desde cero. | P2 |
 | `0002` índice dedup | Canónico `(user_id, type, alert_id)` + complementario `sin_usuario`; verificado en producción. | ✅ |
 | Auditoría dev raíz | 12 avisos con fix solo vía `--force` (breaking). | P1 |
-| Archivos gigantes | `NuevaPage.tsx`, `AdminPage.tsx`, `worker/src/index.ts` concentran la mayor parte del código. | P1 |
-| Fechas y severidad duplicadas | Varias implementaciones de formato de fecha y etiquetas de severidad en componentes. | P1 |
-| Reloj por tarjeta | Cada `AlertCard` tiene su propio intervalo de 60 s (`React.memo` ya aplicado; falta contexto de reloj). | P1 |
+| `useAdminState.ts` | Hook de lógica del panel admin en un solo archivo (1.357 líneas, sin JSX); candidato a partir por dominio si vuelve a crecer. | P2 |
+| `worker/src/pages/dashboard.ts` | Plantilla HTML del dashboard del Worker (950 líneas, sin lógica de negocio). | P3 |
 | `supabase/legacy/` | SQL histórico conservado como referencia; la fuente vigente es `supabase/migrations/`. | P3 |
 
 ## Cómo usar este archivo

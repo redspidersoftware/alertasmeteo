@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { AnimatedCount } from './AnimatedCount';
-import { SEVERITY_LABEL } from '../theme/severity';
+import { severityLabel } from '../theme/severity';
 import { formatRelativeTime } from '../utils/relativeTime';
 
 interface AppHeaderProps {
@@ -69,7 +69,7 @@ export const AppHeader = ({
                         />
                         <AnimatedCount value={alertCount} />
                         <span className="hidden sm:inline">
-                            · {SEVERITY_LABEL[topSeverity] || SEVERITY_LABEL.unknown}
+                            · {severityLabel(topSeverity ?? undefined)}
                         </span>
                     </span>
                 )}
