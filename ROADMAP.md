@@ -15,7 +15,7 @@
 | Build | Chunk principal **203 KB** (57 KB gzip); precache PWA 1,28 MB |
 | Auditoría de dependencias | Raíz (completa): **0** · Worker: **0** |
 | Base de datos | `supabase/migrations/` **0001–0004 ejecutados y verificados** en producción (2026-12-28) |
-| Producción | Frontend en Vercel (bundle `index-CaHR4cdW.js`) · 6 Edge Functions desplegadas (2026-12-30) · Worker desplegado el 2026-12-30 (versión `4b981617-5055-4ca6-98a1-d39163df78f9`) · CI en verde (`c62769d`) |
+| Producción | Frontend en Vercel (bundle `index-CaHR4cdW.js`) · 6 Edge Functions desplegadas (2026-12-30) · Worker desplegado el 2026-12-30 (versión `4b981617-5055-4ca6-98a1-d39163df78f9`) · CI en verde (`0f8d3a5`) |
 
 ### Cerrado en la revisión del 2026-12-30
 
@@ -72,7 +72,7 @@ El detalle de los cierres anteriores (revisión del user flow del 17-dic y revis
 - ✅ **Tests donde falta cobertura** *(hecho 2026-12-30)*: nuevos tests de `UnsubscribePage`, `NuevaPage`, `AlertCard`, `services/aemet.ts`, `services/cpGeocode.ts` y `userService.ts`; ✅ `useAlertDynamics`/`AuthContext` (2026-12-28), ✅ `utils/date.ts`/`useSharedNow`/severidad (2026-12-29). *Criterio cumplido*: cobertura de líneas ≥ 60 % en `src/services` y `src/context`, medida con `@vitest/coverage-v8` y exigida en CI.
 - ✅ **Duplicación restante** *(hecho 2026-12-29)*: etiquetas de severidad en `theme/severity.ts`, fechas en `utils/date.ts` (reexportadas por `admin/helpers.ts`), `extractFnError` se queda en `admin/helpers.ts` porque no tiene otros consumidores. *Criterio*: una sola fuente por helper y tests existentes sin cambios.
 - ✅ **Rigor de TypeScript (frontend)** *(hecho 2026-12-29)*: `noUncheckedIndexedAccess` y `exactOptionalPropertyTypes` activados con `tsc -b` limpio. ✅ El Worker también quedó estricto el 2026-12-30 (ver arriba).
-- ✅ **Avisos de dependencias de desarrollo (raíz)** *(hecho 2026-12-30)*: `npm audit fix` actualizó `typescript-eslint` (8.55.0 → 8.79.0), `minimatch`, `brace-expansion` y `semver`; override `workbox-build.glob` → `glob@^15.0.20` para eliminar los avisos restantes sin degradar `vite-plugin-pwa`. `npm audit` → **0 vulnerabilidades** (antes 12: 1 alta y 11 moderadas). *Criterio cumplido*: audit de dev en 0 con build PWA, tests y lint verdes.
+- ✅ **Avisos de dependencias de desarrollo (raíz)** *(hecho y desplegado 2026-12-30)*: `npm audit fix` actualizó `typescript-eslint` (8.55.0 → 8.79.0), `minimatch`, `brace-expansion` y `semver`; override `workbox-build.glob` → `glob@^15.0.20` para eliminar los avisos restantes sin degradar `vite-plugin-pwa`. `npm audit` → **0 vulnerabilidades** (antes 12: 1 alta y 11 moderadas). *Criterio cumplido*: audit de dev en 0 con build PWA, tests y lint verdes.
 - ✅ **Presupuesto de rendimiento en CI** *(hecho 2026-12-29)*: `scripts/check-budget.mjs` + `npm run budget` en `.github/workflows/ci.yml` (chunk principal ≤ 350 KB, precache ≤ 1,5 MB).
 
 ### P2 — Medio plazo (producto y deuda)
