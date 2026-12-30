@@ -15,7 +15,7 @@
 | Build | Chunk principal **203 KB** (57 KB gzip); precache PWA 1,28 MB |
 | Auditoría de dependencias | Raíz (`--omit=dev`): **0** · Worker: **0** · Raíz dev: 12 avisos sin breaking fix |
 | Base de datos | `supabase/migrations/` **0001–0004 ejecutados y verificados** en producción (2026-12-28) |
-| Producción | Frontend en Vercel (bundle `index-DZQVwk5D.js`) · 6 Edge Functions desplegadas (2026-12-30) · Worker desplegado el 2026-12-30 (versión `6f8eb80e-c43b-4bc7-8791-20d722754380`) · CI en verde (`96a7735`) |
+| Producción | Frontend en Vercel (bundle `index-CaHR4cdW.js`) · 6 Edge Functions desplegadas (2026-12-30) · Worker desplegado el 2026-12-30 (versión `4b981617-5055-4ca6-98a1-d39163df78f9`) · CI en verde (`c62769d`) |
 
 ### Cerrado en la revisión del 2026-12-30
 
@@ -29,8 +29,8 @@
 - ✅ **Tests del Worker ampliados**: `date.test.ts` (6), `errors.test.ts` (4), `routes.test.ts` (validación de `/api/*`, `/test-*` y auth), `cron.test.ts` (`cfgGet`/`cfgSet`, `recordCronResult` y lock de `runAlertsCheck`) y `notifications.test.ts` (deduplicación por fenómeno+zona, gravedad y preferencias de fenómenos con alias `visibilidad` → `nieblas`); total **63 tests en 8 archivos**.
 - ✅ **Cobertura medida y exigida en CI**: `@vitest/coverage-v8` y bloque `coverage` en `vitest.config.ts` con umbral de 60 % de líneas para `src/services/**` y `src/context/**`; nuevo script `npm run test:coverage` y el job `ci` ejecuta `npm test -- --coverage`. Cobertura actual: **99,48 %** en `src/services` y **88,17 %** en `src/context` (**95,81 %** conjunto).
 - ✅ **Tests nuevos de frontend**: `aemet.test.ts` (8), `cpGeocode.test.ts` (8), `userService.test.ts` ampliado (11), `UnsubscribePage.test.tsx` (6), `AlertCard.test.tsx` (4), `NuevaPage.test.tsx` (7) y `MapTab.test.tsx` (1); `alertFilter.test.ts` ampliado con `nieblas` y la migración de `visibilidad`; total 147 → **192 tests en 25 archivos**.
-- ✅ **Mapa con todas las alertas de la BD**: `MapTab` pasa a `MapView` la lista completa `alerts` en lugar de `filteredAlerts`, de modo que el mapa muestra todos los avisos vigentes de `weather_alerts` aunque las preferencias de Ajustes o «Mi zona» filtren la lista lateral. Test de regresión en `MapTab.test.tsx`.
-- ✅ **«Nieblas» como fenómeno seleccionable**: `PHENOMENA_OPTIONS` en `src/services/alertFilter.ts` es la fuente única para Ajustes (`SettingsTab`); se sustituye «visibilidad» por «nieblas» en `PHENOMENA_KEYWORDS`, se normaliza la preferencia antigua `visibilidad` → `nieblas` en frontend (`normalizePhenomenon`) y en el Worker (`matchesPreferredPhenomena`) para que coincida con «Aviso de nieblas…» en las notificaciones.
+- ✅ **Mapa con todas las alertas de la BD** *(desplegado 2026-12-30)*: `MapTab` pasa a `MapView` la lista completa `alerts` en lugar de `filteredAlerts`, de modo que el mapa muestra todos los avisos vigentes de `weather_alerts` aunque las preferencias de Ajustes o «Mi zona» filtren la lista lateral. Test de regresión en `MapTab.test.tsx`.
+- ✅ **«Nieblas» como fenómeno seleccionable** *(desplegado 2026-12-30)*: `PHENOMENA_OPTIONS` en `src/services/alertFilter.ts` es la fuente única para Ajustes (`SettingsTab`); se sustituye «visibilidad» por «nieblas» en `PHENOMENA_KEYWORDS`, se normaliza la preferencia antigua `visibilidad` → `nieblas` en frontend (`normalizePhenomenon`) y en el Worker (`matchesPreferredPhenomena`) para que coincida con «Aviso de nieblas…» en las notificaciones.
 - ✅ **Edge Functions en CI**: nuevo job `edge-functions` con `deno lint` y `deno check` de las 6 funciones; `supabase/functions/deno.json` (lock desactivado, `nodeModulesDir: "auto"`, exclusiones de lint para imports URL) y tipo compartido `Admin` (`SupabaseClient`) en `_shared/config.ts` para eliminar los errores de tipos Deno.
 
 ### Cerrado en la revisión del 2026-12-29
