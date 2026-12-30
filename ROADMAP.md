@@ -15,7 +15,7 @@
 | Build | Chunk principal **203 KB** (57 KB gzip); precache PWA 1,28 MB |
 | Auditoría de dependencias | Raíz (`--omit=dev`): **0** · Worker: **0** · Raíz dev: 12 avisos sin breaking fix |
 | Base de datos | `supabase/migrations/` **0001–0004 ejecutados y verificados** en producción (2026-12-28) |
-| Producción | Frontend en Vercel (bundle `index-DYC9YdMF.js`) · Edge Functions desplegadas · Worker desplegado el 2026-12-29 (versión `cf1ceff7`) |
+| Producción | Frontend en Vercel (bundle `index-DZQVwk5D.js`) · 6 Edge Functions desplegadas (2026-12-30) · Worker desplegado el 2026-12-30 (versión `6f8eb80e-c43b-4bc7-8791-20d722754380`) · CI en verde (`96a7735`) |
 
 ### Cerrado en la revisión del 2026-12-30
 
@@ -60,6 +60,7 @@ El detalle de los cierres anteriores (revisión del user flow del 17-dic y revis
 
 - ✅ **Desplegar el Worker** *(hecho 2026-12-28, versión `3927574d`)*: incluye el fix de `/test-telegram-summary` (`alerts` → `weather_alerts`), la subida de `nodemailer` y la limpieza de dependencias. `wrangler deploy` OK; `/api/alerts` y `/api/national-prediction` responden 200 en producción. *Queda como verificación manual*: la TestCard «Resumen Telegram» en el panel.
 - ⬜ **Smoke test del panel tras `0004`** en producción: abrir Configuración, guardar un valor y releerlo (verifica que el Worker y las Edge Functions siguen leyendo `app_config.value` como `text`). *Criterio*: guardar/cancelar sin error y valor visible sin comillas.
+- ⬜ **`/api/national-prediction` devuelve 502 `AEMET API error: Unauthorized`** (detectado el 2026-12-30 tras el despliegue): `/api/alerts` responde 200 con avisos, pero la descarga de la predicción nacional recibe 401 de AEMET. Revisar la `AEMET_API_KEY` del Worker, el cupo o el endpoint `prediccion/nacional/hoy`. *Criterio*: el endpoint responde 200 con el texto de predicción.
 - ✅ **Migraciones SQL 0001–0004** *(hecho 2026-12-28; ver [supabase/migrations/README.md](supabase/migrations/README.md))*.
 
 ### P1 — Siguiente iteración (calidad y estructura)
