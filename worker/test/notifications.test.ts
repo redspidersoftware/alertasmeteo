@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AlertRow } from '../src/types';
-import { filterHighestSeverityAlerts } from '../src/notifications';
+import { filterHighestSeverityAlerts, matchesPreferredPhenomena } from '../src/notifications';
 
 const alert = (overrides: Partial<AlertRow> & { event: string; severity: string; area_desc: string }): AlertRow => ({
     aemet_id: 'a1',
@@ -59,5 +59,18 @@ describe('deduplicación de avisos por fenómeno y zona', () => {
         ];
 
         expect(filterHighestSeverityAlerts(alerts).map(a => a.aemet_id)).toEqual(['b']);
+    });
+});
+
+describe('preferencias de fenómenos', () => {
+    it('acepta nieblas y la preferencia antigua visibilidad', () => {
+        expect(matchesPreferredPhenomena('Aviso de nieblas de nivel amarillo', ['nieblas'])).toBe(true);
+        expect(matchesPreferredPhenomena('Aviso de nieblas de nivel amarillo', ['visibilidad'])).toBe(true);
+    });
+
+    it('descarta fenómenos no seleccionados y acepta listas vacías', () => {
+        expect(matchesPreferredPhenomena('Aviso de nieblas de nivel amarillo', ['viento'])).toBe(false);
+        expect(matchesPreferredPhenomena('Aviso de nieblas de nivel amarillo', [])).toBe(true);
+        expect(matchesPreferredPhenomena('Aviso de nieblas de nivel amarillo', null)).toBe(true);
     });
 });

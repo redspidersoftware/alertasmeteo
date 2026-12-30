@@ -6,6 +6,12 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
 
 ## [No publicado] — 2026-12-30
 
+### Añadido
+- **«Nieblas» como fenómeno seleccionable**: nueva constante `PHENOMENA_OPTIONS` en `src/services/alertFilter.ts` como fuente única de las opciones de Ajustes (`SettingsTab`); se sustituye la opción «visibilidad» por «nieblas» en `PHENOMENA_KEYWORDS` (sigue reconociendo eventos con «niebla» o «visibilidad»). La preferencia antigua guardada como `visibilidad` se normaliza a `nieblas` en el frontend (`normalizePhenomenon`) y en el Worker (`matchesPreferredPhenomena`), de modo que las notificaciones de «Aviso de nieblas…» se sigan recibiendo. Tests nuevos en `alertFilter.test.ts` y `notifications.test.ts`.
+
+### Corregido
+- **El mapa muestra todas las alertas de la base de datos**: `MapTab` pasaba a `MapView` la lista filtrada por las preferencias del usuario (`filteredAlerts`), ocultando en el mapa avisos que sí existían en `weather_alerts` (por ejemplo costeros o nieblas). Ahora le pasa la lista completa `alerts`; los filtros de Ajustes y «Mi zona» siguen aplicándose solo a la lista lateral. Nuevo test `MapTab.test.tsx` que comprueba que el mapa recibe todas las alertas aunque `filteredAlerts` sea un subconjunto.
+
 ### Eliminado
 - **Autoposting en Twitter/X**: retirada toda la funcionalidad de publicación automática en X. Se eliminan del Worker el cron de tweets y su contador de fallos (`twitter_fail_count`), los endpoints `/test-twitter` y `/test-twitter-debug`, las funciones de generación de texto y envío (webhook de Make.com y API de X con OAuth 1.0a) y los secrets asociados (`TWITTER_*`, `TWEET_WEBHOOK_URL`); del panel admin desaparecen el tile de servicio, la tarjeta de configuración «Autoposting Twitter/X» y la tarjeta de test «Publicar en X», tanto en la SPA como en el dashboard del Worker. Sin dependencias nuevas; los enlaces al perfil de X en la web pública se mantienen.
 - **Landing 3D (`Landing3D.tsx` y ruta `/landing-3d`)**: era un experimento sin enlaces desde la app que además cargaba `three` en el bundle principal de forma eager y filtraba el bucle `requestAnimationFrame`/geometrías al desmontar. El chunk principal baja de **738 KB a 200 KB** (188 → 54 KB gzip) y el precache PWA de 1,78 MB a 1,26 MB. Dependencias `three` y `@types/three` eliminadas.

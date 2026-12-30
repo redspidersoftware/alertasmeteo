@@ -134,6 +134,21 @@ function extractPhenomenon(event: string): string {
     return clean.trim();
 }
 
+/** Comprueba si el evento encaja con alguna de las preferencias del usuario. */
+export function matchesPreferredPhenomena(
+    event: string,
+    preferred: string[] | null | undefined,
+): boolean {
+    if (!preferred || preferred.length === 0) return true;
+    const evt = event.toLowerCase();
+    return preferred.some((p: string) => {
+        const pref = p.toLowerCase().trim();
+        // Compatibilidad con la opción antigua «visibilidad», renombrada a «nieblas».
+        const alias = pref === 'visibilidad' ? 'nieblas' : pref;
+        return evt.includes(pref) || pref.includes(evt) || evt.includes(alias);
+    });
+}
+
 /** Agrupa avisos por fenómeno+zona y se queda con el de mayor gravedad. */
 export function filterHighestSeverityAlerts(alerts: AlertRow[]): AlertRow[] {
     const priority = SEVERITY_RANK_LOWER;
@@ -253,9 +268,7 @@ export async function sendUserNotifications(rawAlerts: AlertRow[], env: Env) {
 
         for (const user of usersForAlert) {
             const matchesSeverity = user.preferred_severities.includes(alertColor);
-            const matchesPhenomenon = !user.preferred_event_types || user.preferred_event_types.length === 0 || user.preferred_event_types.some((p: string) => {
-                return event.toLowerCase().includes(p.toLowerCase()) || p.toLowerCase().includes(event.toLowerCase());
-            });
+            const matchesPhenomenon = matchesPreferredPhenomena(event, user.preferred_event_types);
 
             if (matchesSeverity && matchesPhenomenon) {
                 // 1. Email matching

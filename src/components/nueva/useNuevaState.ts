@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/auth-context';
 import { getAlerts, getNationalPrediction } from '../../services/aemet';
 import { saveAlertsCache, loadAlertsCache } from '../../services/alertsCache';
-import { filterAlertsByPreferences } from '../../services/alertFilter';
+import { filterAlertsByPreferences, normalizePhenomenon } from '../../services/alertFilter';
 import { updateUser } from '../../services/userService';
 import { supabase } from '../../lib/supabase';
 import type { WeatherAlert, NationalPrediction } from '../../types';
@@ -242,7 +242,7 @@ export function useNuevaState() {
         setPrefSeverities(user.preferredSeverities);
       }
       if (user.preferredEventTypes) {
-        setPrefPhenomena(user.preferredEventTypes);
+        setPrefPhenomena(user.preferredEventTypes.map(normalizePhenomenon));
       }
       if (user.postalCode) {
         setPostalCodeInput(user.postalCode);

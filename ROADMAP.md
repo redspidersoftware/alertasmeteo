@@ -9,8 +9,8 @@
 
 | Señal | Valor |
 |---|---|
-| Tests | **189/189** en 24 archivos (Vitest) + **61/61** del Worker en 8 archivos |
-| Cobertura | **95,75 %** de líneas (`src/services` 99,47 %, `src/context` 88,17 %); umbral 60 % en CI |
+| Tests | **192/192** en 25 archivos (Vitest) + **63/63** del Worker en 8 archivos |
+| Cobertura | **95,81 %** de líneas (`src/services` 99,48 %, `src/context` 88,17 %); umbral 60 % en CI |
 | Lint / typecheck | **0 errores, 0 warnings** (frontend, Worker y Edge Functions) |
 | Build | Chunk principal **203 KB** (57 KB gzip); precache PWA 1,28 MB |
 | Auditoría de dependencias | Raíz (`--omit=dev`): **0** · Worker: **0** · Raíz dev: 12 avisos sin breaking fix |
@@ -26,9 +26,11 @@
 - ✅ **Documentación de esquema**: `API.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md`, `DEPLOYMENT.md`, `SECURITY.md`, `TROUBLESHOOTING.md` y `_shared/delete-account.ts` remiten a `supabase/migrations/`; eliminado `supabase_schema.sql` y `supabase/legacy/`.
 - ✅ **Logger en el frontend**: `src/utils/logger.ts` (`debug`/`info` solo con `import.meta.env.DEV`; `warn`/`error` siempre) y migradas las llamadas `console.*` de `src/`; el bundle propio ya no contiene `console.log` (solo el interno de la librería de Supabase).
 - ✅ **Supresiones de ESLint retiradas**: `useAdminState.ts` usa `gotoRef` para los efectos (sin `exhaustive-deps`); `AuthContext` separado en `AuthContext.tsx` + `auth-context.ts` (sin `react-refresh/only-export-components`). Solo queda el `no-explicit-any` documentado de `worker/src/config.ts`.
-- ✅ **Tests del Worker ampliados**: `date.test.ts` (6), `errors.test.ts` (4), `routes.test.ts` (validación de `/api/*`, `/test-*` y auth), `cron.test.ts` (`cfgGet`/`cfgSet`, `recordCronResult` y lock de `runAlertsCheck`) y `notifications.test.ts` (deduplicación por fenómeno+zona y gravedad); total **61 tests en 8 archivos**.
-- ✅ **Cobertura medida y exigida en CI**: `@vitest/coverage-v8` y bloque `coverage` en `vitest.config.ts` con umbral de 60 % de líneas para `src/services/**` y `src/context/**`; nuevo script `npm run test:coverage` y el job `ci` ejecuta `npm test -- --coverage`. Cobertura actual: **99,47 %** en `src/services` y **88,17 %** en `src/context` (**95,75 %** conjunto).
-- ✅ **Tests nuevos de frontend**: `aemet.test.ts` (8), `cpGeocode.test.ts` (8), `userService.test.ts` ampliado (11), `UnsubscribePage.test.tsx` (6), `AlertCard.test.tsx` (4) y `NuevaPage.test.tsx` (7); total 147 → **189 tests en 24 archivos**.
+- ✅ **Tests del Worker ampliados**: `date.test.ts` (6), `errors.test.ts` (4), `routes.test.ts` (validación de `/api/*`, `/test-*` y auth), `cron.test.ts` (`cfgGet`/`cfgSet`, `recordCronResult` y lock de `runAlertsCheck`) y `notifications.test.ts` (deduplicación por fenómeno+zona, gravedad y preferencias de fenómenos con alias `visibilidad` → `nieblas`); total **63 tests en 8 archivos**.
+- ✅ **Cobertura medida y exigida en CI**: `@vitest/coverage-v8` y bloque `coverage` en `vitest.config.ts` con umbral de 60 % de líneas para `src/services/**` y `src/context/**`; nuevo script `npm run test:coverage` y el job `ci` ejecuta `npm test -- --coverage`. Cobertura actual: **99,48 %** en `src/services` y **88,17 %** en `src/context` (**95,81 %** conjunto).
+- ✅ **Tests nuevos de frontend**: `aemet.test.ts` (8), `cpGeocode.test.ts` (8), `userService.test.ts` ampliado (11), `UnsubscribePage.test.tsx` (6), `AlertCard.test.tsx` (4), `NuevaPage.test.tsx` (7) y `MapTab.test.tsx` (1); `alertFilter.test.ts` ampliado con `nieblas` y la migración de `visibilidad`; total 147 → **192 tests en 25 archivos**.
+- ✅ **Mapa con todas las alertas de la BD**: `MapTab` pasa a `MapView` la lista completa `alerts` en lugar de `filteredAlerts`, de modo que el mapa muestra todos los avisos vigentes de `weather_alerts` aunque las preferencias de Ajustes o «Mi zona» filtren la lista lateral. Test de regresión en `MapTab.test.tsx`.
+- ✅ **«Nieblas» como fenómeno seleccionable**: `PHENOMENA_OPTIONS` en `src/services/alertFilter.ts` es la fuente única para Ajustes (`SettingsTab`); se sustituye «visibilidad» por «nieblas» en `PHENOMENA_KEYWORDS`, se normaliza la preferencia antigua `visibilidad` → `nieblas` en frontend (`normalizePhenomenon`) y en el Worker (`matchesPreferredPhenomena`) para que coincida con «Aviso de nieblas…» en las notificaciones.
 - ✅ **Edge Functions en CI**: nuevo job `edge-functions` con `deno lint` y `deno check` de las 6 funciones; `supabase/functions/deno.json` (lock desactivado, `nodeModulesDir: "auto"`, exclusiones de lint para imports URL) y tipo compartido `Admin` (`SupabaseClient`) en `_shared/config.ts` para eliminar los errores de tipos Deno.
 
 ### Cerrado en la revisión del 2026-12-29
@@ -96,7 +98,7 @@ El detalle de los cierres anteriores (revisión del user flow del 17-dic y revis
 - ✅ **Dependencia `resend` sin uso en el Worker** *(hecho 2026-12-30)*: eliminada de `worker/package.json`, `worker/package-lock.json` y `Env.RESEND_API_KEY`; `npm ls resend` vacío y `wrangler deploy --dry-run` OK.
 - ✅ **Documentación de esquema desactualizada** *(hecho 2026-12-30)*: todas las guías y `_shared/delete-account.ts` remiten a `supabase/migrations/`; retirados `supabase_schema.sql` y `supabase/legacy/`.
 - ✅ **Logs de depuración en el frontend** *(hecho 2026-12-30)*: `src/utils/logger.ts` condiciona `debug`/`info` a `import.meta.env.DEV` y centraliza `warn`/`error`; migradas las llamadas `console.*` de `src/`.
-- ✅ **Cobertura de tests del Worker** *(hecho 2026-12-30)*: 8 archivos y **61 tests**; añadidos `routes.test.ts` (validación de rutas API/test/auth), `cron.test.ts` (`cfgGet`/`cfgSet`, `recordCronResult`, umbral de avisos y lock de `runAlertsCheck`) y `notifications.test.ts` (deduplicación por fenómeno+zona). `daily.ts`, `senders.ts` y `pages/` siguen sin tests (no exigidos por el criterio).
+- ✅ **Cobertura de tests del Worker** *(hecho 2026-12-30)*: 8 archivos y **63 tests**; añadidos `routes.test.ts` (validación de rutas API/test/auth), `cron.test.ts` (`cfgGet`/`cfgSet`, `recordCronResult`, umbral de avisos y lock de `runAlertsCheck`) y `notifications.test.ts` (deduplicación por fenómeno+zona y preferencias de fenómenos). `daily.ts`, `senders.ts` y `pages/` siguen sin tests (no exigidos por el criterio).
 - ✅ **Supresiones de ESLint puntuales** *(hecho 2026-12-30)*: retiradas las 2 `exhaustive-deps` (con `gotoRef`) y la de `react-refresh` (contexto separado en `auth-context.ts`); solo se mantiene el `any` documentado de `worker/src/config.ts`.
 - ⬜ App **nativa** (Capacitor/React Native) reutilizando la lógica de servicios.
 - ⬜ **Predicciones** por localidad además de avisos.

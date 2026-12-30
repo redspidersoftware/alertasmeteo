@@ -1,6 +1,7 @@
 import { useNueva } from './NuevaContext';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { PHENOMENA_OPTIONS } from '../../services/alertFilter';
 
 export const SettingsTab = () => {
   const { user, logout, pushStatus, pushError, pushSubscribe, pushUnsubscribe, installState, installApp, isIOS, darkMode, toggleDarkMode, setShowPrivacyModal, setShowSupportModal, setCurrentTab, prefSeverities, prefPhenomena, postalCodeInput, avatarUrl, saveStatus, handleSeverityToggle, handlePhenomenonToggle, handlePostalCodeUpdate, handleSaveChanges } = useNueva();
@@ -263,7 +264,7 @@ export const SettingsTab = () => {
                               Fenómenos Meteorológicos
                             </h4>
                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                              {['viento', 'lluvia', 'tormentas', 'nieve', 'temperaturas', 'costeros', 'polvo en suspensión', 'galernas', 'rissagas', 'aludes', 'visibilidad'].map(p => (
+                              {PHENOMENA_OPTIONS.map(p => (
                                 <label key={p} className="flex items-center justify-between cursor-pointer group bg-surface-2/30 p-3 rounded-lg border border-line/20 hover:border-brand/50 transition-all">
                                   <span className="text-base text-ink capitalize group-hover:text-brand-ink transition-colors">{p}</span>
                                   <input 

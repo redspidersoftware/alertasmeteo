@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { filterAlertsByPreferences, PHENOMENA_KEYWORDS } from './alertFilter';
+import {
+    filterAlertsByPreferences,
+    normalizePhenomenon,
+    PHENOMENA_KEYWORDS,
+    PHENOMENA_OPTIONS,
+} from './alertFilter';
 import type { WeatherAlert } from '../types';
 
 const makeAlert = (overrides: Partial<WeatherAlert>): WeatherAlert => ({
@@ -73,6 +78,19 @@ describe('filterAlertsByPreferences', () => {
         const unknownSev = [makeAlert({ id: 'y', event: '', severity: 'unknown' })];
         expect(filterAlertsByPreferences(unknownSev, ['red'], ['viento'])).toHaveLength(1);
     });
+
+    it('filtra alertas de nieblas con la opción "nieblas"', () => {
+        const niebla = makeAlert({ id: 'niebla', event: 'Aviso de nieblas de nivel amarillo', severity: 'yellow' });
+        const viento = makeAlert({ id: 'viento', event: 'Aviso de viento de nivel amarillo', severity: 'yellow' });
+        expect(filterAlertsByPreferences([niebla, viento], [], ['nieblas']).map((a) => a.id)).toEqual(['niebla']);
+    });
+
+    it('migra la preferencia antigua "visibilidad" a "nieblas"', () => {
+        const niebla = makeAlert({ id: 'niebla', event: 'Aviso de nieblas de nivel amarillo', severity: 'yellow' });
+        expect(filterAlertsByPreferences([niebla], [], ['visibilidad']).map((a) => a.id)).toEqual(['niebla']);
+        expect(normalizePhenomenon(' Visibilidad ')).toBe('nieblas');
+        expect(normalizePhenomenon('Nieblas')).toBe('nieblas');
+    });
 });
 
 describe('PHENOMENA_KEYWORDS', () => {
@@ -84,13 +102,11 @@ describe('PHENOMENA_KEYWORDS', () => {
     });
 
     it('incluye los fenómenos que ofrece la UI de Ajustes', () => {
-        const uiOptions = [
-            'viento', 'lluvia', 'tormentas', 'nieve', 'temperaturas', 'costeros',
-            'polvo en suspensión', 'galernas', 'rissagas', 'aludes', 'visibilidad',
-        ];
         const keys = PHENOMENA_KEYWORDS.map(([k]) => k);
-        for (const opt of uiOptions) {
+        for (const opt of PHENOMENA_OPTIONS) {
             expect(keys, `falta el fenómeno "${opt}" en PHENOMENA_KEYWORDS`).toContain(opt);
         }
+        expect(PHENOMENA_OPTIONS).toContain('nieblas');
+        expect(PHENOMENA_OPTIONS).not.toContain('visibilidad');
     });
 });

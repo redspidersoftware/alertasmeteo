@@ -13,7 +13,7 @@ import { lazy } from 'react';
 const MapView = lazy(() => import('../MapView').then((m) => ({ default: m.MapView })));
 
 export const MapTab = () => {
-  const { user, darkMode, setCurrentTab, setSelectedAlert, videoReady, setVideoReady, expandedCardId, setExpandedCardId, alerts, alertsLoading, alertsError, refreshing, now, handleRefreshAlerts, setZoneOnly, zoneStatus, filteredAlerts, hasZone, effectiveZoneOnly, visibleAlerts, alertRows } = useNueva();
+  const { user, darkMode, setCurrentTab, setSelectedAlert, videoReady, setVideoReady, expandedCardId, setExpandedCardId, alerts, alertsLoading, alertsError, refreshing, now, handleRefreshAlerts, setZoneOnly, zoneStatus, hasZone, effectiveZoneOnly, visibleAlerts, alertRows } = useNueva();
 
   return (
                     <motion.div
@@ -30,7 +30,7 @@ export const MapTab = () => {
                           <div className="absolute inset-0 z-0">
                             <Suspense fallback={<MapSkeleton />}>
                               <MapView
-                                alerts={filteredAlerts}
+                                alerts={alerts}
                                 darkMode={darkMode}
                                 onSelectAlert={(alert) => {
                                   setSelectedAlert(alert);

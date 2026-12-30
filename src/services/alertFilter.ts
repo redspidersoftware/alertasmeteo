@@ -1,5 +1,11 @@
 import type { WeatherAlert } from '../types';
 
+// Opciones que ofrece la UI de Ajustes (una sola fuente para UI y filtro).
+export const PHENOMENA_OPTIONS = [
+  'viento', 'lluvia', 'tormentas', 'nieve', 'temperaturas', 'costeros',
+  'polvo en suspensión', 'galernas', 'rissagas', 'aludes', 'nieblas',
+] as const;
+
 // Mapa fenómeno preferido → palabras clave del `event` de AEMET que lo identifican.
 // Se usa para que los toggles de Ajustes filtren de verdad la lista de alertas.
 export const PHENOMENA_KEYWORDS: Array<[string, string[]]> = [
@@ -13,8 +19,14 @@ export const PHENOMENA_KEYWORDS: Array<[string, string[]]> = [
   ['galernas', ['galerna']],
   ['rissagas', ['rissaga']],
   ['aludes', ['alud', 'avalancha']],
-  ['visibilidad', ['visibilidad', 'niebla']],
+  ['nieblas', ['niebla', 'visibilidad']],
 ];
+
+/** Normaliza nombres antiguos de fenómenos guardados en preferencias. */
+export const normalizePhenomenon = (value: string): string => {
+  const key = value.trim().toLowerCase();
+  return key === 'visibilidad' ? 'nieblas' : key;
+};
 
 /**
  * Filtra alertas según las preferencias del usuario.
@@ -30,7 +42,9 @@ export const filterAlertsByPreferences = (
   preferredPhenomena: string[],
 ): WeatherAlert[] => {
   const sevFilter = preferredSeverities.length > 0 ? new Set(preferredSeverities) : null;
-  const phenFilter = preferredPhenomena.length > 0 ? new Set(preferredPhenomena) : null;
+  const phenFilter = preferredPhenomena.length > 0
+    ? new Set(preferredPhenomena.map(normalizePhenomenon))
+    : null;
   if (!sevFilter && !phenFilter) return alerts;
 
   return alerts.filter((a) => {
