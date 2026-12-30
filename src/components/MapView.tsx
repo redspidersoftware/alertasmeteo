@@ -9,6 +9,7 @@ import { MapControls } from './MapControls';
 import { severityHex, severityKey, severityLabel, severityRank } from '../theme/severity';
 import { getAlertTiming, useSharedNow } from '../hooks/useAlertDynamics';
 import 'leaflet/dist/leaflet.css';
+import { logger } from '../utils/logger';
 
 interface MapViewProps {
     alerts: WeatherAlert[];
@@ -68,7 +69,7 @@ const parsePolygon = (polygonInput: string | string[]): LatLngTuple[] => {
 
         return parseSingleRing(polygonInput);
     } catch (e) {
-        console.warn("Failed to parse polygon:", polygonInput, e);
+        logger.warn("Failed to parse polygon:", polygonInput, e);
         return [];
     }
 };

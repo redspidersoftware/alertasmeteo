@@ -97,9 +97,9 @@ export async function verifySessionToken(sessionToken: string, env: Env): Promis
     const user = sessionToken.substring(0, colonIdx);
     const parts = sessionToken.substring(colonIdx + 1).split('.');
     if (parts.length !== 3) return { ok: false, reason: 'token antiguo o inválido' };
-    const [sig, iatStr, expStr] = parts;
-    const iat = parseInt(iatStr, 10);
-    const exp = parseInt(expStr, 10);
+    const sig = parts[0] ?? '';
+    const iat = parseInt(parts[1] ?? '', 10);
+    const exp = parseInt(parts[2] ?? '', 10);
     if (!Number.isFinite(iat) || !Number.isFinite(exp)) return { ok: false, reason: 'fechas inválidas' };
     if (exp <= Math.floor(Date.now() / 1000)) return { ok: false, reason: 'caducado' };
 
@@ -163,8 +163,8 @@ export async function loginLockMinutes(supabase: SupabaseRT, keys: string[]): Pr
 export async function registerLoginFailure(supabase: SupabaseRT, key: string, maxFails: number): Promise<void> {
     const raw = await cfgGet(supabase, key);
     const parts = (raw || '0.0').split('.');
-    const count = (parseInt(parts[0], 10) || 0) + 1;
-    const alreadyLocked = parseInt(parts[1], 10) || 0;
+    const count = (parseInt(parts[0] ?? '0', 10) || 0) + 1;
+    const alreadyLocked = parseInt(parts[1] ?? '0', 10) || 0;
     const until = count >= maxFails ? Date.now() + LOGIN_LOCK_MS : alreadyLocked;
     await cfgSet(supabase, key, `${count}.${until}`, 'Intentos fallidos de login; se bloquea al llegar al máximo');
     log.warn('auth', 'login attempt failed', { target: key, count, locked: until > Date.now() });
@@ -190,8 +190,8 @@ export async function rateLimitHit(
 ): Promise<number> {
     const raw = await cfgGet(supabase, key);
     const [countStr, startStr] = (raw || '0:0').split(':');
-    let count = parseInt(countStr, 10) || 0;
-    let start = parseInt(startStr, 10) || 0;
+    let count = parseInt(countStr ?? '0', 10) || 0;
+    let start = parseInt(startStr ?? '0', 10) || 0;
     if (!start || Date.now() - start > windowMs) {
         count = 0;
         start = Date.now();

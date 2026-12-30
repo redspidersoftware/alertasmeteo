@@ -12,6 +12,8 @@ import { handleTestRoutes } from './routes/tests';
 import { log } from './log';
 import { runAlertsCheck, recordCronResult } from './alerts-check';
 import { sendDailyForecastsToAll } from './daily';
+import { errMsg } from './errors';
+import { madridDateTimeParts } from './date';
 
 export type { Env } from './env';
 
@@ -49,19 +51,7 @@ export default {
                 const lastSentId = (config?.find(r => r.key === 'last_daily_sent_id')?.value || '').toString().replace(/^"|"$/g, '');
 
                 const now = new Date();
-                const madridFmt = new Intl.DateTimeFormat('es-ES', {
-                    timeZone: 'Europe/Madrid',
-                    hour: '2-digit', minute: '2-digit',
-                    year: 'numeric', month: '2-digit', day: '2-digit',
-                    hour12: false
-                });
-
-                const parts = madridFmt.formatToParts(now);
-                const hour = parts.find(p => p.type === 'hour')?.value;
-                const minute = parts.find(p => p.type === 'minute')?.value;
-                const day = parts.find(p => p.type === 'day')?.value;
-                const month = parts.find(p => p.type === 'month')?.value;
-                const year = parts.find(p => p.type === 'year')?.value;
+                const { hour, minute, day, month, year } = madridDateTimeParts(now);
 
                 const currentTimeStr = `${hour}:${minute}`;
                 const currentDateStr = `${day}/${month}/${year}`;
@@ -86,14 +76,14 @@ export default {
                                 await recordCronResult(supabase, env, { scope: 'daily-forecast', counterKey: DAILY_FAILS_KEY, ok: false, error: result.message || 'distribution failed' });
                             }
                         } catch (err) {
-                            await recordCronResult(supabase, env, { scope: 'daily-forecast', counterKey: DAILY_FAILS_KEY, ok: false, error: err?.message || String(err) });
+                            await recordCronResult(supabase, env, { scope: 'daily-forecast', counterKey: DAILY_FAILS_KEY, ok: false, error: errMsg(err) });
                         }
                     })());
                 }
 
             }
         } catch (err) {
-            log.error('cron', 'scheduled run failed', { error: err?.message || String(err) });
+            log.error('cron', 'scheduled run failed', { error: errMsg(err) });
         }
     },
 
@@ -144,7 +134,7 @@ export default {
                 headers: newHeaders
             });
         } catch (err) {
-            return new Response(JSON.stringify({ success: false, message: err.message }), {
+            return new Response(JSON.stringify({ success: false, message: errMsg(err) }), {
                 status: 500,
                 headers: {
                     'Content-Type': 'application/json',
@@ -192,7 +182,7 @@ export default {
             const cookieHeader = request.headers.get('Cookie') || '';
             const sessionMatch = cookieHeader.match(/session=([^;]+)/);
             if (sessionMatch) {
-                sessionToken = decodeURIComponent(sessionMatch[1]);
+                sessionToken = decodeURIComponent(sessionMatch[1] ?? '');
             }
         }
 
@@ -204,7 +194,7 @@ export default {
                 isAuthed = check.ok;
                 if (!check.ok) log.warn('auth', 'session rejected', { path: pathname, reason: check.reason });
             } catch (err) {
-                log.error('auth', 'session validation error', { path: pathname, error: err?.message });
+                log.error('auth', 'session validation error', { path: pathname, error: errMsg(err) });
                 isAuthed = false;
             }
         } else {

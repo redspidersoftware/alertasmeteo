@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { useAuth } from '../../context/AuthContext';
+﻿import { useState } from 'react';
+import { useAuth } from '../../context/auth-context';
 import { saveUser, validatePostalCode } from '../../services/userService';
 import type { AuthState } from './shared';
+import { logger } from '../../utils/logger';
 
 /**
  * Formularios de acceso (login, registro, recuperación y nueva contraseña).
@@ -62,7 +63,7 @@ export function useAuthForms() {
       if (errMsg) setAuthError(errMsg);
     } catch (err) {
       setAuthError('Error de autenticación. Intente de nuevo.');
-      console.error(err);
+      logger.error(err);
     } finally {
       setLoading(false);
     }
@@ -165,7 +166,7 @@ export function useAuthForms() {
       } else {
         setAuthError('Error al crear la cuenta.');
       }
-      console.error(err);
+      logger.error(err);
     } finally {
       setLoading(false);
     }

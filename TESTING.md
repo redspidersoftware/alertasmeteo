@@ -22,9 +22,18 @@ npx vitest
 # Un archivo concreto
 npx vitest run src/services/alertsCache.test.ts
 
-# Con cobertura
-npx vitest run --coverage
+# Con cobertura (umbral en src/services y src/context)
+npm run test:coverage
+
+# Tests del Worker (Cloudflare Workers)
+cd worker && npm test
 ```
+
+## Cobertura
+
+- Proveedor: `@vitest/coverage-v8` (configurado en [`vitest.config.ts`](vitest.config.ts)).
+- Se mide `src/services/**` y `src/context/**` con un **umbral mínimo del 60 % de líneas** (global y por carpeta). Si baja, `npm test -- --coverage` falla.
+- El CI ejecuta `npm test -- --coverage` en cada push/PR; el último dato es **95,75 %** de líneas conjunto (99,47 % en `services`, 88,17 % en `context`).
 
 ## Convención de ubicación
 
@@ -49,8 +58,16 @@ Solo se detectan archivos `src/**/*.{test,ts,tsx}` (ver `include` en `vitest.con
 | Archivo | Qué prueba |
 |---|---|
 | `src/services/alertsCache.test.ts` | Guardado/carga/validez de la caché de alertas en `localStorage` |
-| `src/services/userService.test.ts` | Validaciones de email, teléfono y código postal + lógica de usuario |
+| `src/services/aemet.test.ts` | Fetch y normalización de avisos AEMET, caché y modo mock |
+| `src/services/cpGeocode.test.ts` | Geocodificación de códigos postales y manejo de fallos |
+| `src/services/userService.test.ts` | Validaciones de email y código postal + perfil de usuario (Supabase mockeado) |
+| `src/context/AuthContext.test.tsx` | Sesión, login/registro/logout y recuperación de contraseña |
+| `src/components/AlertCard.test.tsx` | Datos de alerta, expansión/colapso y modo tooltip |
+| `src/components/UnsubscribePage.test.tsx` | Baja con email/contraseña y enlace directo, errores y visibilidad |
+| `src/components/NuevaPage.test.tsx` | Flujos login/registro/recuperación, pestañas y aviso offline |
 | `src/utils/relativeTime.test.ts` | Formato de tiempos relativos ("hace 2 min", etc.) |
+
+El Worker mantiene su propia suite en `worker/test/` (rutas, cron, deduplicación, fechas, errores, auth/sesiones y severidad).
 
 ## Cómo escribir un test
 

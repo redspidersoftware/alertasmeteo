@@ -10,7 +10,7 @@
 
    ORDEN OBLIGATORIO: **perfil primero, Auth después**.
    `public.users.id` tiene clave foránea hacia `auth.users.id` SIN
-   `ON DELETE CASCADE` (ver `supabase_schema.sql`): mientras exista la
+   `ON DELETE CASCADE` (ver `supabase/migrations/0001_esquema_base.sql`): mientras exista la
    fila del perfil, GoTrue no deja borrar el usuario de Auth. Comprobado
    en producción el 2026-12-22 (23503 al revés, 200 con este orden).
 
@@ -22,7 +22,7 @@
 
    El `admin` que se pasa es siempre Service Role (RLS no aplica). */
 
-import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import type { Admin } from './config.ts'
 import { HttpError } from './errors.ts'
 
 export interface DeleteAccountResult {
@@ -40,7 +40,7 @@ function isNotFound(error: { message: string; status?: number }): boolean {
 }
 
 export async function deleteAccount(
-    admin: SupabaseClient,
+    admin: Admin,
     opts: { uid?: string; email?: string },
 ): Promise<DeleteAccountResult> {
     let uid = opts.uid

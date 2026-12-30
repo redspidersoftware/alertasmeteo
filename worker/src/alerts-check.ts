@@ -9,6 +9,8 @@ import { log } from './log';
 import { sendDailySummary } from './daily';
 import { sendTelegramMessage } from './senders';
 import { sendTelegramSummary, sendUserNotifications } from './notifications';
+import { fmtMadridLongDateTime, madridHourMinute, ymdMadrid } from './date';
+import { errMsg } from './errors';
 
 export async function runAlertsCheck(env: Env): Promise<void> {
     const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
@@ -29,7 +31,7 @@ export async function runAlertsCheck(env: Env): Promise<void> {
         await handleAlerts(env);
         await recordCronResult(supabase, env, { scope: 'alerts', counterKey: ALERTS_FAILS_KEY, ok: true });
     } catch (err) {
-        await recordCronResult(supabase, env, { scope: 'alerts', counterKey: ALERTS_FAILS_KEY, ok: false, error: err?.message || String(err) });
+        await recordCronResult(supabase, env, { scope: 'alerts', counterKey: ALERTS_FAILS_KEY, ok: false, error: errMsg(err) });
     } finally {
         await cfgSet(supabase, ALERTS_LOCK_KEY, '0', 'Fin (ms) del lock del cron de alertas; TTL 10 min');
     }
@@ -38,7 +40,7 @@ export async function runAlertsCheck(env: Env): Promise<void> {
 export async function recordCronResult(
     supabase: SupabaseRT,
     env: Env,
-    opts: { scope: string; counterKey: string; ok: boolean; error?: string }
+    opts: { scope: string; counterKey: string; ok: boolean; error?: string | undefined }
 ): Promise<void> {
     const { scope, counterKey, ok, error } = opts;
 
@@ -69,7 +71,7 @@ export async function recordCronResult(
 export async function notifyCronFailure(env: Env, scope: string, consecutive: number, error: string): Promise<void> {
     const text = `⚠️ MeteoAlerta — el cron "${scope}" falla ${consecutive} veces seguidas\n\n` +
         `Error: ${error}\n` +
-        `Hora: ${new Date().toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })}\n\n` +
+        `Hora: ${fmtMadridLongDateTime(new Date())}\n\n` +
         `Revisa los logs del Worker en el dashboard de Cloudflare.`;
     log.warn('cron', 'sending failure alert', { scope, consecutive });
 
@@ -80,7 +82,7 @@ export async function notifyCronFailure(env: Env, scope: string, consecutive: nu
             if (r.success) return;
             log.warn('cron', 'telegram alert failed', { message: r.message });
         } catch (e) {
-            log.warn('cron', 'telegram alert error', { error: e?.message });
+            log.warn('cron', 'telegram alert error', { error: errMsg(e) });
         }
     }
 
@@ -97,7 +99,7 @@ export async function notifyCronFailure(env: Env, scope: string, consecutive: nu
             log.info('cron', 'failure alert sent by email', { scope, consecutive });
             return;
         } catch (e) {
-            log.error('cron', 'email alert failed', { error: e?.message });
+            log.error('cron', 'email alert failed', { error: errMsg(e) });
         }
     }
 
@@ -152,7 +154,7 @@ export async function handleAlerts(env: Env) {
         const alertsToUpsert = infoBlocks.map((block, index): AlertRow | null => {
             const getTagValue = (tag: string) => {
                 const match = block.match(new RegExp(`<${tag}>([^<]+)<\/${tag}>`));
-                return match ? match[1].trim() : null;
+                return match?.[1]?.trim() ?? null;
             };
 
             const event = getTagValue('event');
@@ -169,7 +171,7 @@ export async function handleAlerts(env: Env) {
             // Pueden existir múltiples etiquetas <polygon> para una sola alerta
             const polygonsMatch = block.match(/<polygon>([\s\S]*?)<\/polygon>/g);
             const allPolygons = polygonsMatch ? polygonsMatch.map(p => p.replace(/<\/?polygon>/g, '').trim()) : [];
-            const rawPolygon = allPolygons.length > 0 ? allPolygons[0] : null;
+            const rawPolygon = allPolygons[0] ?? null;
 
             if (!event) return null;
 
@@ -182,13 +184,13 @@ export async function handleAlerts(env: Env) {
                 status: 'Actual',
                 msg_type: 'Alert',
                 event: event,
-                severity: severity,
-                effective: effective,
-                expires: expires,
+                severity: severity ?? '',
+                effective: effective ?? '',
+                expires: expires ?? '',
                 headline: getTagValue('headline'),
                 description: getTagValue('description'),
                 instruction: getTagValue('instruction'),
-                area_desc: areaDesc,
+                area_desc: areaDesc ?? '',
                 raw_json: {
                     extracted: true,
                     block_index: index,
@@ -266,16 +268,7 @@ export async function handleAlerts(env: Env) {
 
         // 6. Send Notifications
         const nowMadrid = new Date();
-        const madridHour = parseInt(new Intl.DateTimeFormat('es-ES', {
-            timeZone: 'Europe/Madrid',
-            hour: 'numeric',
-            hour12: false
-        }).format(nowMadrid));
-
-        const madridMinute = parseInt(new Intl.DateTimeFormat('es-ES', {
-            timeZone: 'Europe/Madrid',
-            minute: 'numeric'
-        }).format(nowMadrid));
+        const { hour: madridHour, minute: madridMinute } = madridHourMinute(nowMadrid);
 
         console.log(`Madrid Time: ${madridHour}:${madridMinute}`);
 
@@ -353,7 +346,7 @@ export async function handleAlerts(env: Env) {
 
         // Daily Summary: Una vez al día después de las 22:00 Madrid
         if (madridHour >= 22) {
-            const todayStr = nowMadrid.toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }); // YYYY-MM-DD
+            const todayStr = ymdMadrid(nowMadrid); // YYYY-MM-DD
 
             const { data: configData } = await supabase
                 .from('app_config')
@@ -375,7 +368,7 @@ export async function handleAlerts(env: Env) {
                     summaryOk = !!res?.success;
                     if (!summaryOk) summaryError = res?.message || 'sendDailySummary devolvió success=false';
                 } catch (e) {
-                    summaryError = e?.message || String(e);
+                    summaryError = errMsg(e);
                 }
 
                 await recordCronResult(supabase, env, {
@@ -405,7 +398,7 @@ export async function handleAlerts(env: Env) {
     } catch (err) {
         // Re-lanzamos para que el runner del cron registre el fallo, incremente
         // el contador y avise (Telegram/email) si se repite; el lock se libera igual.
-        log.error('alerts', 'processing failed', { error: err?.message || String(err) });
+        log.error('alerts', 'processing failed', { error: errMsg(err) });
         throw err;
     }
 }

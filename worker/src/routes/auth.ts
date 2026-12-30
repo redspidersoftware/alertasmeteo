@@ -6,6 +6,7 @@ import { createClient } from '@supabase/supabase-js';
 import { getLoginHtml } from '../pages/login';
 import { getMailTransport, maPage, maEscape, maButton } from '../emails';
 import { log } from '../log';
+import { errMsg } from '../errors';
 
 export async function handleAuthRoutes(rc: RouteCtx): Promise<Response | null> {
     const { request, pathname, env, origin, corsHeaders } = rc;
@@ -103,7 +104,7 @@ export async function handleAuthRoutes(rc: RouteCtx): Promise<Response | null> {
                 });
 
             } catch (err) {
-                return new Response(JSON.stringify({ success: false, message: err.message }), {
+                return new Response(JSON.stringify({ success: false, message: errMsg(err) }), {
                     status: 500,
                     headers: {
                         'Content-Type': 'application/json',
@@ -137,7 +138,7 @@ export async function handleAuthRoutes(rc: RouteCtx): Promise<Response | null> {
                 const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
                 const wantsJson = (request.headers.get('Accept') || '').includes('application/json') || contentType.includes('application/json');
                 const ip = (request.headers.get('CF-Connecting-IP') || 'desconocida').slice(0, 64);
-                const failKeys = [
+                const failKeys: [string, string] = [
                     (LOGIN_FAIL_USER_PREFIX + (username || 'anon').toLowerCase()).slice(0, 96),
                     (LOGIN_FAIL_IP_PREFIX + ip.replace(/[^0-9a-z.:[\]-]/gi, '')).slice(0, 96),
                 ];
@@ -234,7 +235,7 @@ export async function handleAuthRoutes(rc: RouteCtx): Promise<Response | null> {
                 const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
                 await cfgSet(supabase, SESSION_NOT_BEFORE_KEY, String(Math.floor(Date.now() / 1000)), 'Sesiones emitidas antes de esta fecha se consideran revocadas (logout)');
             } catch (e) {
-                log.warn('auth', 'logout revocation failed', { error: e?.message });
+                log.warn('auth', 'logout revocation failed', { error: errMsg(e) });
             }
             const cookie = 'session=; HttpOnly; Secure; SameSite=None; Max-Age=0; Path=/';
             if (origin !== '*') {
@@ -278,7 +279,7 @@ export async function handleAuthRoutes(rc: RouteCtx): Promise<Response | null> {
                     }
                 });
             } catch (err) {
-                return new Response(JSON.stringify({ success: false, message: err.message }), {
+                return new Response(JSON.stringify({ success: false, message: errMsg(err) }), {
                     status: 500,
                     headers: {
                         'Content-Type': 'application/json',

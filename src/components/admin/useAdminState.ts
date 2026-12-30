@@ -194,9 +194,12 @@ export function useAdminState() {
         window.setTimeout(() => setToast(null), 3800);
     };
 
+    // `goto` se define más abajo y cambia en cada render; los efectos lo leen
+    // a través de una ref estable para no invalidar sus dependencias.
+    const gotoRef = useRef<(t: Tab, force?: boolean) => void>(() => {});
+
     useEffect(() => {
-        if (token) { loaded.current.clear(); goto('panel', true); }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        if (token) { loaded.current.clear(); gotoRef.current('panel', true); }
     }, [token]);
 
     // Aviso de caducidad: el token HMAC del panel vive 12 h; avisamos 1 h antes
@@ -231,14 +234,13 @@ export function useAdminState() {
             // Si la carga anterior sigue corriendo, nos saltamos este tick:
             // refrescar en paralelo duplicaba peticiones (p. ej. las 38 páginas de CP)
             if (inFlight.current.size > 0) return;
-            goto(tab, true);
+            gotoRef.current(tab, true);
             setLastRefresh(new Date());
         };
         const iv = window.setInterval(refresh, 2 * 60 * 1000);
         const onVis = () => { if (!document.hidden) refresh(); };
         document.addEventListener('visibilitychange', onVis);
         return () => { window.clearInterval(iv); document.removeEventListener('visibilitychange', onVis); };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token, autoRefresh, tab, postalModal, previewAlert, selUser, confirmReq]);
 
     const invoke = async (fn: string, body: Record<string, unknown>) => {

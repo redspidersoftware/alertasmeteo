@@ -88,7 +88,7 @@ alertasmeteo/
 │       ├── delete-user/        # Borrado de usuario (auth + tabla)
 │       ├── send-confirmation/  # Email de confirmación (SMTP + Worker)
 │       └── direct-unsubscribe/ # Baja con token HMAC (sin sesión)
-│   └── legacy/                 # SQL histórico rescatado (app_config, notification_logs)
+│   └── migrations/             # Esquema versionado 0001–0004 (fuente vigente)
 ├── public/                     # Assets estáticos (icons, manifest, ads.txt…)
 ├── scripts/
 │   ├── optimize-images.mjs     # PNG → WebP con sharp
@@ -101,7 +101,6 @@ alertasmeteo/
 │   │   └── register-telegram-webhook.mjs  # (re)registra el webhook de Telegram
 │   ├── wrangler.toml           # Cron */5 + nodejs_compat
 │   └── package.json            # npm run dev|check|deploy|tail
-├── supabase_schema.sql         # Esquema de BD + políticas RLS
 ├── vercel.json                 # SPA rewrites
 └── vite.config.ts              # Vite + PWA (injectManifest) + chunks
 ```

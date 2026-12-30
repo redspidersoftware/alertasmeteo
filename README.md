@@ -85,7 +85,8 @@ Visita `http://localhost:5173`.
 | `npm run dev` | Servidor de desarrollo |
 | `npm run build` | Typecheck + build de producción (falla si faltan las variables de Supabase) |
 | `npm run lint` | ESLint (el CI exige 0 warnings) |
-| `npm test` | Tests con Vitest |
+| `npm test` | Tests con Vitest (una pasada) |
+| `npm run test:coverage` | Tests con cobertura y umbral 60 % en `services`/`context` (lo exige el CI) |
 | `npm run images` | Optimiza imágenes con Sharp |
 
 ## Despliegue
@@ -109,7 +110,7 @@ alertasmeteo/
 │   ├── functions/       # Edge Functions (Deno) + _shared/
 │   └── migrations/      # Esquema SQL versionado (0001…0004)
 ├── public/              # Recursos estáticos e iconos PWA
-├── .github/workflows/   # CI (lint, test, audit, build, Worker)
+├── .github/workflows/   # CI (lint, test+cobertura, audit, build, Worker y Edge Functions)
 └── docs *.md            # Documentación del proyecto
 ```
 

@@ -3,6 +3,8 @@ import { createClient } from '@supabase/supabase-js';
 import { extractFenomenosSignificativos, sendTelegramPhoto } from './senders';
 import { fetchAemetFullPrediction, getActiveAlertsMapUrl } from './maps';
 import { maPage, MA_FONT, maEscape, getMailTransport, maPill, maButton } from './emails';
+import { fmtMadridDate, fmtMadridTimeLong, madridOffsetMs, ymdMadrid } from './date';
+import { errMsg } from './errors';
 
 export async function sendDailyForecastsToAll(env: Env, channel: string = 'all'): Promise<{ success: boolean, message?: string, count?: number }> {
     console.log(`[DailyAutomation] Starting daily forecast distribution (Channel: ${channel})...`);
@@ -40,7 +42,7 @@ export async function sendDailyForecastsToAll(env: Env, channel: string = 'all')
         const fullPrediction = await fetchAemetFullPrediction(env);
         const mapUrl = await getActiveAlertsMapUrl(env);
         const fenomenos = extractFenomenosSignificativos(fullPrediction);
-        const dateStr = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const dateStr = fmtMadridDate(new Date());
 
         const caption = `☀️ *PREVISIÓN DIARIA AEMET (${dateStr})*\n\n` +
             `🔹 *Fenómenos Significativos:*\n${fenomenos}\n\n` +
@@ -94,7 +96,7 @@ export async function sendDailyForecastsToAll(env: Env, channel: string = 'all')
         return { success: true, count: sentCount };
 
     } catch (err) {
-        const msg = err.message || String(err);
+        const msg = errMsg(err);
         console.error("[DailyAutomation] FATAL Error in batch processing:", msg);
         return { success: false, message: msg };
     }
@@ -146,7 +148,7 @@ export async function sendWhatsAppMessageLegacy(phone: string, text: string, env
             return { success: false, message: `Legacy server returned ${resp.status}` };
         }
     } catch (waErr) {
-        return { success: false, message: `Legacy fetch error: ${waErr.message}` };
+        return { success: false, message: `Legacy fetch error: ${errMsg(waErr)}` };
     }
 }
 
@@ -155,27 +157,13 @@ export async function sendDailySummary(env: Env): Promise<{ success: boolean, me
 
     // 1. Get stats for "today" in Madrid (midnight to 23:59:59)
     const now = new Date();
-    const madridDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(now); // YYYY-MM-DD
-
-    // Helper to calculate timezone offset at a specific instant
-    const getMadridOffsetMs = (date: Date): number => {
-        const parts = new Intl.DateTimeFormat('en-US', {
-            timeZone: 'Europe/Madrid',
-            year: 'numeric', month: '2-digit', day: '2-digit',
-            hour: '2-digit', minute: '2-digit', second: '2-digit',
-            hour12: false
-        }).formatToParts(date);
-        
-        const getVal = (type: Intl.DateTimeFormatPartTypes) => parts.find(p => p.type === type)!.value;
-        const localAsUtc = new Date(`${getVal('year')}-${getVal('month')}-${getVal('day')}T${getVal('hour')}:${getVal('minute')}:${getVal('second')}Z`);
-        return localAsUtc.getTime() - date.getTime();
-    };
+    const madridDate = ymdMadrid(now); // YYYY-MM-DD
 
     const guessStart = new Date(`${madridDate}T00:00:00Z`);
-    const startOfDay = new Date(guessStart.getTime() - getMadridOffsetMs(guessStart)).toISOString();
+    const startOfDay = new Date(guessStart.getTime() - madridOffsetMs(guessStart)).toISOString();
 
     const guessEnd = new Date(`${madridDate}T23:59:59Z`);
-    const endOfDay = new Date(guessEnd.getTime() - getMadridOffsetMs(guessEnd)).toISOString();
+    const endOfDay = new Date(guessEnd.getTime() - madridOffsetMs(guessEnd)).toISOString();
 
     // Notification counts
     const { data: logs, error: logError } = await supabase
@@ -200,7 +188,7 @@ export async function sendDailySummary(env: Env): Promise<{ success: boolean, me
 
     // Format Report
     const userDetails = newUsers.length > 0
-        ? newUsers.map(u => `- ${u.email} (${new Date(u.created_at).toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid' })})`).join('\n')
+        ? newUsers.map(u => `- ${u.email} (${fmtMadridTimeLong(new Date(u.created_at))})`).join('\n')
         : "No hubo nuevas altas hoy.";
 
     const reportHtml = maPage(`Informe Diario ${madridDate}`, `
@@ -246,7 +234,7 @@ export async function sendDailySummary(env: Env): Promise<{ success: boolean, me
         });
         return { success: true, message: "Summary sent." };
     } catch (err) {
-        return { success: false, message: `SMTP error: ${err.message}` };
+        return { success: false, message: `SMTP error: ${errMsg(err)}` };
     }
 }
 
@@ -300,6 +288,6 @@ export async function sendTestMapEmail(testEmail: string, origin: string, env: E
         });
         return { success: true, message: "Map email sent." };
     } catch (err) {
-        return { success: false, message: `SMTP error: ${err.message}` };
+        return { success: false, message: `SMTP error: ${errMsg(err)}` };
     }
 }

@@ -1,29 +1,9 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+﻿import { useState, useEffect, type ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
 import type { UserData } from '../types';
 import { getUserProfile } from '../services/userService';
-
-interface AuthContextType {
-    user: UserData | null;
-    /** Devuelve `null` si el login fue correcto o el mensaje real de error si falló. */
-    login: (email: string, password: string) => Promise<string | null>;
-    loginWithGoogle: () => Promise<void>;
-    logout: () => Promise<void>;
-    refreshProfile: () => Promise<void>;
-    resetPassword: (email: string) => Promise<void>;
-    updatePassword: (newPassword: string) => Promise<void>;
-    /** true cuando Supabase notifica un enlace de recuperación de contraseña (PASSWORD_RECOVERY). */
-    recoveryMode: boolean;
-    clearRecoveryMode: () => void;
-    /**
-     * true mientras se restaura la sesión inicial (getSession + carga del perfil).
-     * Evita el parpadeo de la pantalla de login en cada arranque de la app.
-     */
-    initializing: boolean;
-    isAuthenticated: boolean;
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+import { AuthContext } from './auth-context';
+import { logger } from '../utils/logger';
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const [user, setUser] = useState<UserData | null>(null);
@@ -32,7 +12,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const [initializing, setInitializing] = useState(true);
 
     const fetchProfile = async (uid: string, email: string, userMetadata?: Record<string, unknown>) => {
-        console.log("Fetching profile for", uid);
+        logger.debug("Fetching profile for", uid);
         let profile = await getUserProfile(uid);
         if (!profile) {
             // Profile doesn't exist in public.users (e.g. Google OAuth signup). Let's create it automatically.
@@ -69,10 +49,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 if (!dbError) {
                     profile = defaultProfile;
                 } else {
-                    console.error("Error creating auto profile:", dbError.message);
+                    logger.error("Error creating auto profile:", dbError.message);
                 }
             } catch (err) {
-                console.error("Exception creating auto profile:", err);
+                logger.error("Exception creating auto profile:", err);
             }
         }
 
@@ -106,7 +86,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const finishInit = () => { if (active) setInitializing(false); };
         const loadAndFinish = (uid: string, email: string, metadata?: Record<string, unknown>) => {
             fetchProfile(uid, email, metadata)
-                .catch(err => console.error('Error cargando el perfil:', err))
+                .catch(err => logger.error('Error cargando el perfil:', err))
                 .finally(finishInit);
         };
 
@@ -144,7 +124,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         });
 
         if (error) {
-            console.error("Login error:", error.message);
+            logger.error("Login error:", error.message);
             // Devolvemos el mensaje real: "Email not confirmed" no es lo mismo que credenciales mal
             if (error.message === 'Email not confirmed') {
                 return 'Tu correo aún no está confirmado. Revisa tu bandeja de entrada (y spam) y haz clic en el enlace de confirmación.';
@@ -168,7 +148,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             }
         });
         if (error) {
-            console.error("Google login error:", error.message);
+            logger.error("Google login error:", error.message);
             throw new Error(error.message);
         }
     };
@@ -186,7 +166,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (!error) return;
 
         // 2) Fallback: Worker de Cloudflare (plantilla de correo propia)
-        console.warn('resetPasswordForEmail falló, probando el Worker:', error.message);
+        logger.warn('resetPasswordForEmail falló, probando el Worker:', error.message);
         const response = await fetch('https://aemet-supabase-service.alertasmeteo.workers.dev/api/send-recovery-email', {
             method: 'POST',
             headers: {
@@ -212,11 +192,4 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             {children}
         </AuthContext.Provider>
     );
-};
-
-// eslint-disable-next-line react-refresh/only-export-components
-export const useAuth = () => {
-    const context = useContext(AuthContext);
-    if (!context) throw new Error('useAuth must be used within an AuthProvider');
-    return context;
 };

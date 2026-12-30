@@ -9,6 +9,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { log } from './log';
+import { errMsg } from './errors';
 
 export type SupabaseRT = SupabaseClient<any, 'public', 'public', any, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- esquema sin tipos: `any` es lo que hace compatible cualquier cliente createClient()
 
@@ -40,7 +41,7 @@ export async function cfgSet(supabase: SupabaseRT, key: string, value: string, d
         if (error) { log.warn('config', 'upsert failed', { key, error: error.message }); return false; }
         return true;
     } catch (e) {
-        log.warn('config', 'upsert error', { key, error: e?.message });
+        log.warn('config', 'upsert error', { key, error: errMsg(e) });
         return false;
     }
 }

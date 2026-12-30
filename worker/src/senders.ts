@@ -4,6 +4,8 @@ import { fetchAemetFullPrediction, getActiveAlertsMapUrl } from './maps';
 import { getMailTransport, getGroupedAlertsHtml } from './emails';
 import { sendWhatsAppMessageLegacy } from './daily';
 import { severityEmoji } from './severity';
+import { fmtMadridDate, fmtMadridLongDateTime } from './date';
+import { errMsg } from './errors';
 
 export async function sendTestEmail(alertId: string, testEmail: string, env: Env): Promise<{ success: boolean, message: string }> {
     const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
@@ -36,7 +38,7 @@ export async function sendTestEmail(alertId: string, testEmail: string, env: Env
         });
         return { success: true, message: "Email sent." };
     } catch (mailErr) {
-        return { success: false, message: `Email failed: ${mailErr.message} ` };
+        return { success: false, message: `Email failed: ${errMsg(mailErr)} ` };
     }
 }
 
@@ -72,7 +74,7 @@ export async function sendTestWhatsApp(alertId: string, phone: string, env: Env)
     const waText = `🧪 * TEST ALERTA AEMET: ${event}*\n\n` +
         `📍 * Zona:* ${alert.area_desc} \n` +
         `⚠️ * Nivel:* ${severity} ${emoji} \n` +
-        `⌚ * Caduca:* ${new Date(alert.expires).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })} \n\n` +
+        `⌚ * Caduca:* ${fmtMadridLongDateTime(alert.expires ?? '')} \n\n` +
         `📝 * Descripción:* ${alert.description || 'Sin descripción.'} \n\n` +
         `📢 * Instrucciones:* ${alert.instruction || 'Siga las recomendaciones de las autoridades.'} `;
 
@@ -117,8 +119,8 @@ export async function sendWhatsAppMessage(phone: string, text: string, env: Env)
             return { success: false, message: `Green API returned ${resp.status}: ${errorText}` };
         }
     } catch (waErr) {
-        console.error(`[WhatsApp] Exception: ${waErr.message}`);
-        return { success: false, message: `Green API fetch error: ${waErr.message}` };
+        console.error(`[WhatsApp] Exception: ${errMsg(waErr)}`);
+        return { success: false, message: `Green API fetch error: ${errMsg(waErr)}` };
     }
 }
 
@@ -155,8 +157,8 @@ export async function sendWhatsAppFile(phone: string, urlFile: string, fileName:
             return { success: false, message: `Green API returned ${resp.status}: ${errorText}` };
         }
     } catch (err) {
-        console.error(`[WhatsApp] Exception: ${err.message}`);
-        return { success: false, message: `Green API fetch error: ${err.message}` };
+        console.error(`[WhatsApp] Exception: ${errMsg(err)}`);
+        return { success: false, message: `Green API fetch error: ${errMsg(err)}` };
     }
 }
 
@@ -186,8 +188,8 @@ export async function sendTelegramPhoto(chatId: string, photoUrl: string, captio
             return { success: false, message: `Telegram returned ${resp.status}: ${errorText}` };
         }
     } catch (err) {
-        console.error(`[Telegram] Exception: ${err.message}`);
-        return { success: false, message: `Telegram fetch error: ${err.message}` };
+        console.error(`[Telegram] Exception: ${errMsg(err)}`);
+        return { success: false, message: `Telegram fetch error: ${errMsg(err)}` };
     }
 }
 
@@ -203,7 +205,7 @@ export async function sendTelegramMessage(chatId: string, text: string, env: Env
         });
         return resp.ok ? { success: true, message: "Sent" } : { success: false, message: "Error" };
     } catch (e) {
-        return { success: false, message: e.message };
+        return { success: false, message: errMsg(e) };
     }
 }
 
@@ -213,7 +215,7 @@ export async function sendIntegratedWhatsAppPrediction(phone: string, env: Env):
         const mapUrl = await getActiveAlertsMapUrl(env);
         const fenomenos = extractFenomenosSignificativos(fullPrediction);
 
-        const dateStr = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const dateStr = fmtMadridDate(new Date());
         const caption = `☀️ *PREDICCIÓN NACIONAL AEMET (${dateStr})*\n\n` +
             `🔹 *Fenómenos Significativos:*\n${fenomenos}\n\n` +
             `🌍 Alertas en tiempo real: alertasmeteo.vercel.app`;
@@ -221,7 +223,7 @@ export async function sendIntegratedWhatsAppPrediction(phone: string, env: Env):
         const finalCaption = caption.length > 1000 ? caption.substring(0, 997) + "..." : caption;
         return await sendWhatsAppFile(phone, mapUrl, "mapa_alertas.png", finalCaption, env);
     } catch (err) {
-        return { success: false, message: `Error integrated test: ${err.message}` };
+        return { success: false, message: `Error integrated test: ${errMsg(err)}` };
     }
 }
 
@@ -232,7 +234,7 @@ export function extractFenomenosSignificativos(fullText: string): string {
     if (aStartMatch && aStartMatch.index !== undefined) {
         const relevantPart = fullText.slice(aStartMatch.index);
         const bPartSplit = relevantPart.split(/B\.- PREDICCI/i);
-        return bPartSplit[0].replace(/^A\.- FENÓMENOS SIGNIFICATIVOS\s*/i, '').replace(/^A\.- FENOMENOS SIGNIFICATIVOS\s*/i, '').trim().replace(/\s+/g, ' ');
+        return (bPartSplit[0] ?? relevantPart).replace(/^A\.- FENÓMENOS SIGNIFICATIVOS\s*/i, '').replace(/^A\.- FENOMENOS SIGNIFICATIVOS\s*/i, '').trim().replace(/\s+/g, ' ');
     }
     return "No se encontraron fenómenos significativos específicos hoy.";
 }

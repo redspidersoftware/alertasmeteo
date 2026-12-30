@@ -2,7 +2,9 @@
    Extraído de src/index.ts (archivo único de ~5.400 líneas) para poder
    leerlo y hacer diff de forma cómoda. HTML estático: sin dependencias
    del resto del Worker. Ver ROADMAP «Sacar el HTML a módulos». ── */
-            export function buildLogsPageHtml(usersOpts: string): string {
+            import { PAGE_DATE_JS } from './clientDate';
+
+export function buildLogsPageHtml(usersOpts: string): string {
                 return `<!DOCTYPE html>
 <html lang="es"><head>
 <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
@@ -73,7 +75,7 @@ tr:hover td{background:rgba(255,255,255,.025)}
   </div>
 </div>
 <div id="tw"><div class="spin">⏳ Cargando...</div></div>
-<script>
+<script>${PAGE_DATE_JS}
 async function load(){
   const u=document.getElementById('fu').value,t=document.getElementById('ft').value,
         fr=document.getElementById('ff').value,to=document.getElementById('ft2').value,
@@ -98,7 +100,7 @@ async function load(){
   const ic={email:'📧',telegram:'💬',push:'🔔'};
   const rows=logs.map(r=>{
     const em=(r.users&&r.users.email)||r.recipient||'—',nm=(r.users&&r.users.name)||'';
-    const dt=new Date(r.created_at).toLocaleString('es-ES',{timeZone:'Europe/Madrid',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+    const dt=fmtMadridDateTime(r.created_at);
     const aid=r.alert_id?'<span class="aid" title="'+r.alert_id+'">'+r.alert_id.substring(0,34)+(r.alert_id.length>34?'…':'')+'</span>':'<span style="color:var(--muted)">—</span>';
     return '<tr><td>'+dt+'</td><td><span class="badge '+r.type+'">'+(ic[r.type]||'')+' '+r.type+'</span></td><td><strong>'+em+'</strong>'+(nm?'<br><small style="color:var(--muted)">'+nm+'</small>':'')+'</td><td>'+aid+'</td></tr>';
   }).join('');

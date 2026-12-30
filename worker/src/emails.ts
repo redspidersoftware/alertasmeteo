@@ -7,6 +7,7 @@ import * as nodemailer from 'nodemailer';
 import type { Env } from './env';
 import type { AlertRow } from './types';
 import { SEVERITY_PILL_COLORS, severityEs } from './severity';
+import { fmtMadridLongDateTime } from './date';
 
 /** Transportador Gmail reutilizable (equivalente a host smtp.gmail.com:465),
     con timeouts para no colgar si SMTP no responde. */
@@ -84,7 +85,7 @@ export function maButton(href: string, label: string): string {
         </table>`
 }
 
-export function maPage(title: string, content: string, opts: { appUrl?: string; unsubscribe?: string } = {}): string {
+export function maPage(title: string, content: string, opts: { appUrl?: string | undefined; unsubscribe?: string | undefined } = {}): string {
     const appUrl = opts.appUrl || 'https://alertasmeteo.vercel.app'
     const unsub = opts.unsubscribe ? `
             <p style="margin:14px 0 0;font-size:12.5px;color:#64748b;line-height:1.6;">
@@ -147,8 +148,8 @@ export function getGroupedAlertsHtml(alerts: AlertRow[], unsubscribeUrl?: string
                 </div>
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;color:#1e293b;line-height:1.6;">
                     <tr><td style="padding:3px 0;"><strong style="color:#64748b;">📍 Zona:</strong> ${maEscape(alert.area_desc)}</td></tr>
-                    <tr><td style="padding:3px 0;"><strong style="color:#64748b;">📅 Inicio:</strong> ${new Date(alert.effective).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })}</td></tr>
-                    <tr><td style="padding:3px 0;"><strong style="color:#64748b;">⌚ Fin:</strong> ${new Date(alert.expires).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })}</td></tr>
+                    <tr><td style="padding:3px 0;"><strong style="color:#64748b;">📅 Inicio:</strong> ${fmtMadridLongDateTime(alert.effective ?? '')}</td></tr>
+                    <tr><td style="padding:3px 0;"><strong style="color:#64748b;">⌚ Fin:</strong> ${fmtMadridLongDateTime(alert.expires ?? '')}</td></tr>
                 </table>
                 <p style="margin:12px 0 0;font-size:14px;color:#334155;line-height:1.6;">${maEscape(alert.description || 'Sin descripción detallada.')}</p>
                 <div style="background:#fffbeb;border-left:3px solid #f59e0b;border-radius:0 8px 8px 0;padding:12px 14px;margin-top:12px;">

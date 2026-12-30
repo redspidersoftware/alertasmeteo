@@ -20,7 +20,7 @@
 
 ### 2. Row Level Security (RLS) en Supabase
 
-Esquema en [`supabase_schema.sql`](supabase_schema.sql), tabla `public.users`:
+Esquema en [`supabase/migrations/`](supabase/migrations/README.md), tabla `public.users`:
 
 | Política | Permite |
 |---|---|

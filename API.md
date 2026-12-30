@@ -46,7 +46,7 @@
 
 - **Cliente JS**: `src/lib/supabase.ts` (singleton con `createClient`).
 - **Auth**: registro/login de usuarios (`supabase.auth.signUp`, `signInWithPassword`).
-- **Base de datos**: tabla `public.users` — esquema en [`supabase_schema.sql`](supabase_schema.sql).
+- **Base de datos**: tabla `public.users` — esquema en [`supabase/migrations/`](supabase/migrations/README.md).
 - **RLS**: habilitado con políticas de acceso propio (ver [SECURITY.md](SECURITY.md)).
 
 ### Tabla `public.users`

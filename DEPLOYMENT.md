@@ -2,7 +2,7 @@
 
 ## Requisitos previos
 ✅ Proyecto de Supabase creado y configurado
-✅ Esquema de la base de datos ejecutado (ver `supabase_schema.sql`)
+✅ Esquema de la base de datos ejecutado (ver `supabase/migrations/README.md`)
 ✅ Variables de entorno configuradas
 
 ## Paso 1: Preparar el despliegue

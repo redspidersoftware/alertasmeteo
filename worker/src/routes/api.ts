@@ -5,6 +5,7 @@ import { buildLogsPageHtml } from '../pages/logs';
 import { createClient } from '@supabase/supabase-js';
 import { postalCodesPageHtml } from '../pages/postalCodes';
 import { usersPageHtml } from '../pages/users';
+import { errMsg } from '../errors';
 
 export async function handleApiRoutes(rc: RouteCtx): Promise<Response | null> {
     const { request, url, pathname, env, corsHeaders } = rc;
@@ -64,7 +65,7 @@ export async function handleApiRoutes(rc: RouteCtx): Promise<Response | null> {
                 if (error) throw error;
                 return new Response(JSON.stringify({ success: true }), { headers: { 'Content-Type': 'application/json' } });
             } catch (err) {
-                return new Response(JSON.stringify({ success: false, message: err.message }), { headers: { 'Content-Type': 'application/json' } });
+                return new Response(JSON.stringify({ success: false, message: errMsg(err) }), { headers: { 'Content-Type': 'application/json' } });
             }
         }
 
@@ -79,7 +80,7 @@ export async function handleApiRoutes(rc: RouteCtx): Promise<Response | null> {
                 if (error) throw error;
                 return new Response(JSON.stringify({ success: true }), { headers: { 'Content-Type': 'application/json' } });
             } catch (err) {
-                return new Response(JSON.stringify({ success: false, message: err.message }), { headers: { 'Content-Type': 'application/json' } });
+                return new Response(JSON.stringify({ success: false, message: errMsg(err) }), { headers: { 'Content-Type': 'application/json' } });
             }
         }
 
@@ -268,7 +269,7 @@ export async function handleApiRoutes(rc: RouteCtx): Promise<Response | null> {
                     headers: { 'Content-Type': 'application/json', ...corsHeaders }
                 });
             } catch (e) {
-                return new Response(JSON.stringify({ success: false, message: e.message }), {
+                return new Response(JSON.stringify({ success: false, message: errMsg(e) }), {
                     status: 500, headers: { 'Content-Type': 'application/json', ...corsHeaders }
                 });
             }
@@ -295,7 +296,7 @@ export async function handleApiRoutes(rc: RouteCtx): Promise<Response | null> {
                     headers: { 'Content-Type': 'application/json', ...corsHeaders }
                 });
             } catch (e) {
-                return new Response(JSON.stringify({ success: false, message: e.message }), {
+                return new Response(JSON.stringify({ success: false, message: errMsg(e) }), {
                     status: 500, headers: { 'Content-Type': 'application/json', ...corsHeaders }
                 });
             }

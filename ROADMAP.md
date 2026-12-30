@@ -3,18 +3,33 @@
 > Documento vivo de **pendientes priorizados y deuda técnica**. Lo que ya está hecho se registra en [CHANGELOG.md](CHANGELOG.md).
 > Leyenda: `⬜ Pendiente` · `🔄 En curso` · `✅ Hecho` · `⏸️ Aplazado` · `P0` urgente · `P1` siguiente · `P2` medio plazo · `P3` largo plazo
 
-**Última revisión**: 2026-12-29 · **Versión**: 3.1.0 (`package.json`)
+**Última revisión**: 2026-12-30 · **Versión**: 3.1.0 (`package.json`)
 
 ## Estado actual
 
 | Señal | Valor |
 |---|---|
-| Tests | **147/147** en 19 archivos (Vitest) + **21/21** del Worker |
-| Lint / typecheck | **0 errores, 0 warnings** (frontend y Worker) |
+| Tests | **189/189** en 24 archivos (Vitest) + **61/61** del Worker en 8 archivos |
+| Cobertura | **95,75 %** de líneas (`src/services` 99,47 %, `src/context` 88,17 %); umbral 60 % en CI |
+| Lint / typecheck | **0 errores, 0 warnings** (frontend, Worker y Edge Functions) |
 | Build | Chunk principal **203 KB** (57 KB gzip); precache PWA 1,28 MB |
 | Auditoría de dependencias | Raíz (`--omit=dev`): **0** · Worker: **0** · Raíz dev: 12 avisos sin breaking fix |
 | Base de datos | `supabase/migrations/` **0001–0004 ejecutados y verificados** en producción (2026-12-28) |
 | Producción | Frontend en Vercel (bundle `index-DYC9YdMF.js`) · Edge Functions desplegadas · Worker desplegado el 2026-12-29 (versión `cf1ceff7`) |
+
+### Cerrado en la revisión del 2026-12-30
+
+- ✅ **TypeScript estricto en el Worker**: activados `noImplicitAny`, `noUncheckedIndexedAccess`, `useUnknownInCatchVariables` y `exactOptionalPropertyTypes` en `worker/tsconfig.json`; helper `errMsg()` (`worker/src/errors.ts`) para los `catch` desconocidos y accesos indexados saneados. `npm run typecheck` limpio (antes 77 errores).
+- ✅ **Fechas unificadas en el Worker**: `worker/src/date.ts` como único módulo de formateo (servidor) y `worker/src/pages/clientDate.ts` (`PAGE_DATE_JS`) inyectado en los scripts de las páginas del panel; `worker/src/` sin ningún `toLocale*`/`Intl.DateTimeFormat` ad hoc fuera de esos dos módulos, y corregidas las 4 fechas sin `Europe/Madrid` (`daily.ts`, `senders.ts`, `pages/dashboard.ts`, `pages/users.ts`).
+- ✅ **Páginas de diagnóstico retiradas**: eliminados `public/test.html` y `public/debug.html`; `TROUBLESHOOTING.md` actualizado para diagnosticar desde la consola del navegador.
+- ✅ **Dependencia `resend` eliminada del Worker** (`package.json`, `package-lock.json` y `Env.RESEND_API_KEY`): `npm ls resend` vacío y `wrangler deploy --dry-run` OK.
+- ✅ **Documentación de esquema**: `API.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md`, `DEPLOYMENT.md`, `SECURITY.md`, `TROUBLESHOOTING.md` y `_shared/delete-account.ts` remiten a `supabase/migrations/`; eliminado `supabase_schema.sql` y `supabase/legacy/`.
+- ✅ **Logger en el frontend**: `src/utils/logger.ts` (`debug`/`info` solo con `import.meta.env.DEV`; `warn`/`error` siempre) y migradas las llamadas `console.*` de `src/`; el bundle propio ya no contiene `console.log` (solo el interno de la librería de Supabase).
+- ✅ **Supresiones de ESLint retiradas**: `useAdminState.ts` usa `gotoRef` para los efectos (sin `exhaustive-deps`); `AuthContext` separado en `AuthContext.tsx` + `auth-context.ts` (sin `react-refresh/only-export-components`). Solo queda el `no-explicit-any` documentado de `worker/src/config.ts`.
+- ✅ **Tests del Worker ampliados**: `date.test.ts` (6), `errors.test.ts` (4), `routes.test.ts` (validación de `/api/*`, `/test-*` y auth), `cron.test.ts` (`cfgGet`/`cfgSet`, `recordCronResult` y lock de `runAlertsCheck`) y `notifications.test.ts` (deduplicación por fenómeno+zona y gravedad); total **61 tests en 8 archivos**.
+- ✅ **Cobertura medida y exigida en CI**: `@vitest/coverage-v8` y bloque `coverage` en `vitest.config.ts` con umbral de 60 % de líneas para `src/services/**` y `src/context/**`; nuevo script `npm run test:coverage` y el job `ci` ejecuta `npm test -- --coverage`. Cobertura actual: **99,47 %** en `src/services` y **88,17 %** en `src/context` (**95,75 %** conjunto).
+- ✅ **Tests nuevos de frontend**: `aemet.test.ts` (8), `cpGeocode.test.ts` (8), `userService.test.ts` ampliado (11), `UnsubscribePage.test.tsx` (6), `AlertCard.test.tsx` (4) y `NuevaPage.test.tsx` (7); total 147 → **189 tests en 24 archivos**.
+- ✅ **Edge Functions en CI**: nuevo job `edge-functions` con `deno lint` y `deno check` de las 6 funciones; `supabase/functions/deno.json` (lock desactivado, `nodeModulesDir: "auto"`, exclusiones de lint para imports URL) y tipo compartido `Admin` (`SupabaseClient`) en `_shared/config.ts` para eliminar los errores de tipos Deno.
 
 ### Cerrado en la revisión del 2026-12-29
 
@@ -51,14 +66,19 @@ El detalle de los cierres anteriores (revisión del user flow del 17-dic y revis
 
 - ✅ **Partir `NuevaPage.tsx` y `AdminPage.tsx` + `worker/src/index.ts`** *(hecho 2026-12-29)*: extraídos por pestaña/subcomponentes y hooks sin cambiar comportamiento. *Criterio*: ningún archivo de componente > 600 líneas; build y tests verdes.
 - ✅ **Un reloj compartido para las tarjetas** *(hecho 2026-12-29)*: `NowContext` + `useSharedNow`; `AlertCard` y `MapView` leen el instante de `NuevaPage` (un solo intervalo).
-- ⬜ **Tests donde falta cobertura**: `UnsubscribePage`, `NuevaPage` (flujos de login/registro/tab), `services/aemet.ts` y `AlertCard`. ✅ `useAlertDynamics` y `AuthContext` hechos el 2026-12-28; ✅ `utils/date.ts`, `useSharedNow` y helpers de severidad cubiertos el 2026-12-29. *Criterio*: cobertura de líneas ≥ 60 % en `src/services` y `src/context`.
+- ✅ **Tests donde falta cobertura** *(hecho 2026-12-30)*: nuevos tests de `UnsubscribePage`, `NuevaPage`, `AlertCard`, `services/aemet.ts`, `services/cpGeocode.ts` y `userService.ts`; ✅ `useAlertDynamics`/`AuthContext` (2026-12-28), ✅ `utils/date.ts`/`useSharedNow`/severidad (2026-12-29). *Criterio cumplido*: cobertura de líneas ≥ 60 % en `src/services` y `src/context`, medida con `@vitest/coverage-v8` y exigida en CI.
 - ✅ **Duplicación restante** *(hecho 2026-12-29)*: etiquetas de severidad en `theme/severity.ts`, fechas en `utils/date.ts` (reexportadas por `admin/helpers.ts`), `extractFnError` se queda en `admin/helpers.ts` porque no tiene otros consumidores. *Criterio*: una sola fuente por helper y tests existentes sin cambios.
-- ✅ **Rigor de TypeScript** *(hecho 2026-12-29)*: `noUncheckedIndexedAccess` y `exactOptionalPropertyTypes` activados con `tsc -b` limpio.
+- ✅ **Rigor de TypeScript (frontend)** *(hecho 2026-12-29)*: `noUncheckedIndexedAccess` y `exactOptionalPropertyTypes` activados con `tsc -b` limpio. ✅ El Worker también quedó estricto el 2026-12-30 (ver arriba).
 - ⬜ **Avisos de dependencias de desarrollo (raíz)**: 12 restantes (11 moderados, 1 alto) que solo se resuelven con `npm audit fix --force` (cambios mayores en herramientas de build/PWA). Evaluar actualización controlada o documentar el riesgo aceptado. *Criterio*: `npm audit` de dev en 0 o justificación en esta hoja.
 - ✅ **Presupuesto de rendimiento en CI** *(hecho 2026-12-29)*: `scripts/check-budget.mjs` + `npm run budget` en `.github/workflows/ci.yml` (chunk principal ≤ 350 KB, precache ≤ 1,5 MB).
 
-### P2 — Medio plazo (producto)
+### P2 — Medio plazo (producto y deuda)
 
+- ✅ **TypeScript estricto en el Worker** *(hecho 2026-12-30)*: activados `noImplicitAny`, `noUncheckedIndexedAccess`, `useUnknownInCatchVariables` y `exactOptionalPropertyTypes`; `npm run typecheck` limpio.
+- ✅ **Unificar fechas en el Worker** *(hecho 2026-12-30)*: `worker/src/date.ts` (servidor) y `worker/src/pages/clientDate.ts` (scripts de páginas) concentran todos los formatos en `Europe/Madrid`; cero formateos ad hoc y corregidas las 4 fechas sin zona horaria.
+- ✅ **Limpiar páginas de diagnóstico en producción** *(hecho 2026-12-30)*: eliminados `public/test.html` y `public/debug.html`; `TROUBLESHOOTING.md` actualizado.
+- ✅ **CI para Edge Functions** *(hecho 2026-12-30)*: job `edge-functions` con `deno lint` y `deno check` de las 6 funciones, `supabase/functions/deno.json` y tipo compartido `Admin`; CI valida `supabase/functions/` en cada push/PR. Los tests propios de `_shared/` siguen como ítem P2 aparte.
+- ✅ **Medir cobertura de tests en CI** *(hecho 2026-12-30)*: `@vitest/coverage-v8`, configuración en `vitest.config.ts` con umbral ≥ 60 % de líneas en `src/services/**` y `src/context/**`, script `npm run test:coverage` y paso `npm test -- --coverage` en `.github/workflows/ci.yml`.
 - ⬜ **Gestión de incidencias meteorológicas**: historial y evolución de alertas por zona.
 - ⬜ **Suscripción por zona/código postal**: avisos de zonas distintas a la del usuario.
 - ⬜ **Emails transaccionales**: bienvenida, resumen diario, alertas relevantes (base en `send-confirmation`).
@@ -72,6 +92,11 @@ El detalle de los cierres anteriores (revisión del user flow del 17-dic y revis
 
 ### P3 — Largo plazo
 
+- ✅ **Dependencia `resend` sin uso en el Worker** *(hecho 2026-12-30)*: eliminada de `worker/package.json`, `worker/package-lock.json` y `Env.RESEND_API_KEY`; `npm ls resend` vacío y `wrangler deploy --dry-run` OK.
+- ✅ **Documentación de esquema desactualizada** *(hecho 2026-12-30)*: todas las guías y `_shared/delete-account.ts` remiten a `supabase/migrations/`; retirados `supabase_schema.sql` y `supabase/legacy/`.
+- ✅ **Logs de depuración en el frontend** *(hecho 2026-12-30)*: `src/utils/logger.ts` condiciona `debug`/`info` a `import.meta.env.DEV` y centraliza `warn`/`error`; migradas las llamadas `console.*` de `src/`.
+- ✅ **Cobertura de tests del Worker** *(hecho 2026-12-30)*: 8 archivos y **61 tests**; añadidos `routes.test.ts` (validación de rutas API/test/auth), `cron.test.ts` (`cfgGet`/`cfgSet`, `recordCronResult`, umbral de avisos y lock de `runAlertsCheck`) y `notifications.test.ts` (deduplicación por fenómeno+zona). `daily.ts`, `senders.ts` y `pages/` siguen sin tests (no exigidos por el criterio).
+- ✅ **Supresiones de ESLint puntuales** *(hecho 2026-12-30)*: retiradas las 2 `exhaustive-deps` (con `gotoRef`) y la de `react-refresh` (contexto separado en `auth-context.ts`); solo se mantiene el `any` documentado de `worker/src/config.ts`.
 - ⬜ App **nativa** (Capacitor/React Native) reutilizando la lógica de servicios.
 - ⬜ **Predicciones** por localidad además de avisos.
 - ⬜ Integración con **más fuentes** (MeteoGalicia, AEMET por autonomías…).
@@ -88,9 +113,18 @@ El detalle de los cierres anteriores (revisión del user flow del 17-dic y revis
 | Baseline `0001` no es `pg_dump` | Verificado contra producción (columnas, tipos, defaults, índices, RLS), pero sin prueba de restauración completa desde cero. | P2 |
 | `0002` índice dedup | Canónico `(user_id, type, alert_id)` + complementario `sin_usuario`; verificado en producción. | ✅ |
 | Auditoría dev raíz | 12 avisos con fix solo vía `--force` (breaking). | P1 |
-| `useAdminState.ts` | Hook de lógica del panel admin en un solo archivo (1.357 líneas, sin JSX); candidato a partir por dominio si vuelve a crecer. | P2 |
-| `worker/src/pages/dashboard.ts` | Plantilla HTML del dashboard del Worker (950 líneas, sin lógica de negocio). | P3 |
-| `supabase/legacy/` | SQL histórico conservado como referencia; la fuente vigente es `supabase/migrations/`. | P3 |
+| `useAdminState.ts` | Hook de lógica del panel admin en un solo archivo (1.358 líneas, sin JSX); candidato a partir por dominio si vuelve a crecer. | P2 |
+| `worker/src/pages/dashboard.ts` | Plantilla HTML del dashboard del Worker (951 líneas, sin lógica de negocio). | P3 |
+| TypeScript del Worker | ✅ Flags estrictos activados y `npm run typecheck` limpio (2026-12-30). | ✅ |
+| Fechas en el Worker | ✅ `date.ts` + `clientDate.ts`; cero formateos ad hoc y 4 fechas sin zona horaria corregidas (2026-12-30). | ✅ |
+| Páginas de diagnóstico | ✅ `public/test.html` y `public/debug.html` eliminadas; `TROUBLESHOOTING.md` actualizado (2026-12-30). | ✅ |
+| Edge Functions fuera de CI | ✅ Job `edge-functions` con `deno lint` + `deno check` y `deno.json` en el repo (2026-12-30). | ✅ |
+| Cobertura sin medir | ✅ `@vitest/coverage-v8`, umbral 60 % en `src/services` y `src/context` y paso `--coverage` en CI (2026-12-30). | ✅ |
+| `resend` sin uso (Worker) | ✅ Eliminado de `package.json`, `package-lock.json` y `Env` (2026-12-30). | ✅ |
+| Docs de esquema | ✅ Referencias unificadas a `supabase/migrations/` (2026-12-30). | ✅ |
+| `console.log` en frontend | ✅ Logger en `src/utils/logger.ts`; `debug`/`info` solo en DEV (2026-12-30). | ✅ |
+| Tests del Worker | ✅ 8 archivos / 61 tests (rutas, cron, lock, contadores y deduplicación; 2026-12-30). | ✅ |
+| Supresiones ESLint | ✅ Retiradas las de hooks y `react-refresh`; solo queda el `any` documentado de `worker/src/config.ts` (2026-12-30). | ✅ |
 
 ## Cómo usar este archivo
 

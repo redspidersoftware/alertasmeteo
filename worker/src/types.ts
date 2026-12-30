@@ -35,7 +35,7 @@ export interface AlertRow {
 export interface NotificationLogRow {
     type: string;
     recipient?: string;
-    alert_id?: string | null;
+    alert_id?: string | null | undefined;
     user_id?: string | null;
 }
 

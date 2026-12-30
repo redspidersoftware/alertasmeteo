@@ -18,7 +18,7 @@
 ### Las variables aparecen `undefined` en producción
 - Vercel no las inyectó: sigue los pasos anteriores.
 - Comprueba en consola: `console.log(import.meta.env.VITE_SUPABASE_URL)` debe mostrar la URL (no `undefined`).
-- Verificación rápida: visita `https://alertasmeteo.vercel.app/debug.html`.
+- Verificación rápida: abre la consola del navegador en `https://alertasmeteo.vercel.app/` y comprueba que no haya errores de red ni variables `undefined`.
 - **Último recurso**: en Settings → General → *Build & Development Settings*, añade las variables como prefijo en la *Build Command*:
   ```bash
   VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... npm run build
@@ -41,9 +41,9 @@ Supabase exige confirmación de email por defecto. Soluciones:
 - Verificación: tras aplicar la Opción 1, registra un usuario nuevo en producción y debe funcionar al instante.
 
 ### Los usuarios no se guardan en la tabla `users`
-- Comprueba que ejecutaste `supabase_schema.sql` (tabla + RLS + trigger).
+- Comprueba que aplicaste las migraciones de `supabase/migrations/` (tablas + RLS + políticas).
 - Revisa los logs de Supabase (Database → Logs).
-- El perfil lo crea un **trigger** en el signup: si falta, el registro en Auth funciona pero la tabla queda vacía.
+- El perfil se crea desde la app al iniciar sesión (`AuthContext`): si la tabla está vacía, revisa esos logs o la consola del navegador.
 
 ---
 
@@ -139,8 +139,7 @@ npm run test
 npm run build
 
 # Debug en el navegador
-# Consola: console.log(import.meta.env.VITE_SUPABASE_URL)
-# Página de diagnóstico: /debug.html
+# Revisa la pestaña Network/Console en busca de errores de red o variables undefined
 ```
 
 Si nada funciona: revisa los **Build Logs** de Vercel y los **Logs** de Supabase (Edge Functions y Database) — ahí está el error real.

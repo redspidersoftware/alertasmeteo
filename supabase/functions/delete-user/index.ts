@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { corsFor } from '../_shared/cors.ts'
-import { cfgGet, cfgSet } from '../_shared/config.ts'
+import { cfgGet, cfgSet, type Admin } from '../_shared/config.ts'
 import { deleteAccount } from '../_shared/delete-account.ts'
 import { HttpError, toHttpError } from '../_shared/errors.ts'
 
@@ -17,8 +17,6 @@ const MAX_FAILS = 10
 const WINDOW_MS = 10 * 60 * 1000
 const LOCK_MS = 15 * 60 * 1000
 const FAIL_DELAY_MS = 300
-
-type Admin = ReturnType<typeof createClient>
 
 /** Hash corto de la IP para no guardar direcciones en claro en app_config. */
 async function ipHash(ip: string): Promise<string> {
@@ -81,10 +79,12 @@ async function audit(admin: Admin, who: string, what: string): Promise<void> {
             } catch { /* valor ilegible: empezamos de cero */ }
         }
         const next = [{ t: new Date().toISOString(), who, what }, ...entries].slice(0, 100)
-        await admin.from('app_config').upsert(
-            { key: 'admin_audit_log', value: JSON.stringify(next), description: 'Registro de auditoría del panel (más reciente primero)' },
-            { onConflict: 'key' },
-        )
+        const row: Record<string, unknown> = {
+            key: 'admin_audit_log',
+            value: JSON.stringify(next),
+            description: 'Registro de auditoría del panel (más reciente primero)',
+        }
+        await admin.from('app_config').upsert(row, { onConflict: 'key' })
     } catch (e) {
         console.error('[DeleteUser] audit error:', e)
     }

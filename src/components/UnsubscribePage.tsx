@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { motion, AnimatePresence } from 'framer-motion';
+import { logger } from '../utils/logger';
 
 export const UnsubscribePage = () => {
     const { t } = useLanguage();
@@ -64,13 +65,13 @@ export const UnsubscribePage = () => {
 
             if (funcError || !data?.success) {
                 setError(t('unsub.error') || 'Error al eliminar la cuenta');
-                console.error(funcError || data?.error);
+                logger.error(funcError || data?.error);
             } else {
                 setSuccess(true);
             }
         } catch (err) {
             setError(t('unsub.error'));
-            console.error(err);
+            logger.error(err);
         } finally {
             setLoading(false);
         }

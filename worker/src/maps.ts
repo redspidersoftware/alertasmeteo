@@ -7,6 +7,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Env } from './env';
 import type { AlertRow, AemetMetaResponse } from './types';
+import { errMsg } from './errors';
 
 // --- Helper for Google Polyline Encoding to save URL space ---
 function encodePolyline(points: [number, number][]): string {
@@ -85,17 +86,21 @@ export function generateAlertMapUrl(alerts: AlertMapInput[], apiKey: string): st
             const coords: [number, number][] = [];
 
             for (let i = 0; i < pointsRaw.length; i += step) {
-                const parts = pointsRaw[i].split(",");
+                const point = pointsRaw[i];
+                if (!point) continue;
+                const parts = point.split(",");
                 if (parts.length === 2) {
-                    const lat = parseFloat(parts[0]);
-                    const lon = parseFloat(parts[1]);
+                    const lat = parseFloat(parts[0] ?? '');
+                    const lon = parseFloat(parts[1] ?? '');
                     if (!isNaN(lat) && !isNaN(lon)) coords.push([lat, lon]);
                 }
                 if (coords.length >= maxPoints) break;
             }
 
-            if (coords.length > 0 && (Math.abs(coords[0][0] - coords[coords.length - 1][0]) > 0.0001 || Math.abs(coords[0][1] - coords[coords.length - 1][1]) > 0.0001)) {
-                coords.push(coords[0]);
+            const first = coords[0];
+            const last = coords[coords.length - 1];
+            if (first && last && (Math.abs(first[0] - last[0]) > 0.0001 || Math.abs(first[1] - last[1]) > 0.0001)) {
+                coords.push(first);
             }
 
             if (coords.length >= 3) {
@@ -138,7 +143,7 @@ export async function fetchWithRetry(url: string, options: RequestInit, env: Env
             return resp;
         } catch (err) {
             if (attempt === maxRetries) throw err;
-            console.warn(`[AEMET Retry] Attempt ${attempt} failed: ${err.message}. Retrying in ${delaySeconds} seconds...`);
+            console.warn(`[AEMET Retry] Attempt ${attempt} failed: ${errMsg(err)}. Retrying in ${delaySeconds} seconds...`);
             await new Promise(resolve => setTimeout(resolve, delaySeconds * 1000));
         }
     }

@@ -2,7 +2,9 @@
    Extraído de src/index.ts (archivo único de ~5.400 líneas) para poder
    leerlo y hacer diff de forma cómoda. HTML estático: sin dependencias
    del resto del Worker. Ver ROADMAP «Sacar el HTML a módulos». ── */
-            export const usersPageHtml = `<!DOCTYPE html>
+            import { PAGE_DATE_JS } from './clientDate';
+
+export const usersPageHtml = `<!DOCTYPE html>
 <html lang="es"><head>
 <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Usuarios — MeteoAlerta</title>
@@ -58,7 +60,7 @@ input:checked + .slider:before { transform: translateX(20px); }
   <div class="sc tg"><div class="n" id="stg">—</div><div class="l">Cuentas Telegram</div></div>
 </div>
 <div id="tw"><div class="spin">⏳ Cargando...</div></div>
-<script>
+<script>${PAGE_DATE_JS}
 let allUsers = [];
 async function toggleUserSubscription(input) {
     const email = input.getAttribute('data-email');
@@ -85,7 +87,7 @@ async function toggleUserSubscription(input) {
 function renderTable(users) {
   if(!users||!users.length){document.getElementById('tw').innerHTML='<div class="empty">📭 No hay usuarios</div>';return;}
   const rows=users.map(r=>{
-    const dt=new Date(r.created_at).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'});
+    const dt=fmtMadridDate(r.created_at);
     const tgBadge = r.telegram_chat_id ? '<span class="badge yes">Vinculado</span>' : '<span class="badge no">No</span>';
     const pc = r.postal_code || '-';
     

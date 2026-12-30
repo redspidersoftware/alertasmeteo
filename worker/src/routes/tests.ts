@@ -10,6 +10,8 @@ import { sendDailySummary, sendDailyForecastsToAll, sendTestMapEmail } from '../
 import { sendTestEmail } from '../senders';
 import { sendUserNotifications, sendTelegramSummary } from '../notifications';
 import { severityLabel, severityEmoji } from '../severity';
+import { fmtMadridDate, fmtMadridTimeShort } from '../date';
+import { errMsg } from '../errors';
 
 /* Caché en memoria de la predicción nacional (AEMET) para `/api/national-prediction`:
    la pide la home en cada visita y AEMET tiene cupo de llamadas. Caduca a los
@@ -121,7 +123,7 @@ export async function handleTestRoutes(rc: RouteCtx): Promise<Response | null> {
             const label = severityLabel(alert.severity);
             const emoji = severityEmoji(alert.severity);
             const title = `🚨 Test: Alerta de ${alert.event}`;
-            const body = `${emoji} ${label} en ${alert.area_desc}. Vigente hasta las ${new Date(alert.expires).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' })}.`;
+            const body = `${emoji} ${label} en ${alert.area_desc}. Vigente hasta las ${fmtMadridTimeShort(alert.expires)}.`;
 
             let successCount = 0;
             const expiredEndpoints: string[] = [];
@@ -164,7 +166,7 @@ export async function handleTestRoutes(rc: RouteCtx): Promise<Response | null> {
                         }
                     }
                 } catch (pushErr) {
-                    console.error(`[TestPush] Failed sending push to ${sub.endpoint.substring(0, 60)}...: Error: ${pushErr.message}`);
+                    console.error(`[TestPush] Failed sending push to ${sub.endpoint.substring(0, 60)}...: Error: ${errMsg(pushErr)}`);
                 }
             }
 
@@ -284,7 +286,7 @@ export async function handleTestRoutes(rc: RouteCtx): Promise<Response | null> {
                     await sendUserNotifications(alerts, env);
                     console.log('[test-notify-only] Done.');
                 } catch (e) {
-                    console.error('[test-notify-only] Error:', e.message);
+                    console.error('[test-notify-only] Error:', errMsg(e));
                 }
             })());
             return new Response('Processing started in background. Check /logs in ~30s.');
@@ -328,8 +330,7 @@ export async function handleTestRoutes(rc: RouteCtx): Promise<Response | null> {
             if (result.success) {
                 // If manual trigger, we optionally update the date so it doesn't run again today
                 const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
-                const madridFmt = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric' });
-                const currentDateStr = madridFmt.format(new Date());
+                const currentDateStr = fmtMadridDate(new Date());
                 await supabase.from('app_config').upsert({ key: 'last_daily_sent_date', value: currentDateStr }, { onConflict: 'key' });
                 return new Response(`Success: Daily forecast sent to ${result.count} users.`);
             }
@@ -347,7 +348,7 @@ export async function handleTestRoutes(rc: RouteCtx): Promise<Response | null> {
                 const text = await fetchAemetFullPrediction(env);
                 return new Response(JSON.stringify({ success: true, text }), { headers: { 'Content-Type': 'application/json' } });
             } catch (err) {
-                return new Response(JSON.stringify({ success: false, message: err.message }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+                return new Response(JSON.stringify({ success: false, message: errMsg(err) }), { status: 500, headers: { 'Content-Type': 'application/json' } });
             }
         }
 
@@ -385,10 +386,10 @@ export async function handleTestRoutes(rc: RouteCtx): Promise<Response | null> {
                 // Sin texto previo: error real. Con texto previo: se sirve ese
                 // (caducado) para no dejar la home sin predicción por un fallo puntual.
                 if (nationalPredictionCache) {
-                    log.warn('aemet', 'national prediction failed, serving stale cache', { error: err?.message });
+                    log.warn('aemet', 'national prediction failed, serving stale cache', { error: errMsg(err) });
                     return ok({ success: true, text: nationalPredictionCache.text, stale: true });
                 }
-                return ok({ success: false, message: err.message }, 502);
+                return ok({ success: false, message: errMsg(err) }, 502);
             }
         }
 
@@ -414,7 +415,7 @@ export async function handleTestRoutes(rc: RouteCtx): Promise<Response | null> {
                     }
                 });
             } catch (err) {
-                return new Response(`Proxy error: ${err.message}`, { status: 500 });
+                return new Response(`Proxy error: ${errMsg(err)}`, { status: 500 });
             }
         }
 

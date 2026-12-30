@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type { UserData } from '../types';
+import { logger } from '../utils/logger';
 export type { UserData };
 
 
@@ -35,7 +36,7 @@ export const saveUser = async (userData: UserData, password: string): Promise<vo
     });
 
     if (authError) {
-        console.error("Signup error:", authError);
+        logger.error("Signup error:", authError);
         throw new Error(authError.message);
     }
 };
@@ -85,7 +86,7 @@ export const updateUser = async (uid: string, userData: Partial<UserData>): Prom
         .eq('id', uid);
 
     if (dbError) {
-        console.error("Error updating user profile:", dbError);
+        logger.error("Error updating user profile:", dbError);
         throw new Error(dbError.message);
     }
 
@@ -101,7 +102,7 @@ export const updateUser = async (uid: string, userData: Partial<UserData>): Prom
         .single();
 
     if (finalUser) {
-        console.log("[userService] Triggering email confirmation for:", finalUser.email);
+        logger.debug("[userService] Triggering email confirmation for:", finalUser.email);
         const { data, error: funcError } = await supabase.functions.invoke('send-confirmation', {
             body: {
                 email: finalUser.email,
@@ -116,9 +117,9 @@ export const updateUser = async (uid: string, userData: Partial<UserData>): Prom
         });
 
         if (funcError) {
-            console.error("[userService] Error invoking send-confirmation:", funcError);
+            logger.error("[userService] Error invoking send-confirmation:", funcError);
         } else {
-            console.log("[userService] send-confirmation response:", data);
+            logger.debug("[userService] send-confirmation response:", data);
         }
     }
 };

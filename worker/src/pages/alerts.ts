@@ -2,7 +2,9 @@
    Extraído de src/index.ts (archivo único de ~5.400 líneas) para poder
    leerlo y hacer diff de forma cómoda. HTML estático: sin dependencias
    del resto del Worker. Ver ROADMAP «Sacar el HTML a módulos». ── */
-            export const alertsPageHtml = `<!DOCTYPE html>
+            import { PAGE_DATE_JS } from './clientDate';
+
+export const alertsPageHtml = `<!DOCTYPE html>
 <html lang="es"><head>
 <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Alertas Activas — MeteoAlerta</title>
@@ -80,9 +82,9 @@ tr:hover td{background:rgba(255,255,255,.025)}
   </div>
 </div>
 <div id="tw"><div class="spin">⏳ Cargando...</div></div>
-<script>
+<script>${PAGE_DATE_JS}
 const sv2emoji={Extreme:'🔴',Severe:'🟠',Moderate:'🟡',Minor:'🟢'};
-function fmtDate(d){return d?new Date(d).toLocaleString('es-ES',{timeZone:'Europe/Madrid',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—'}
+function fmtDate(d){return d?fmtMadridDateTime(d):'—'}
 function isSoon(d){return d && (new Date(d)-Date.now()) < 3*60*60*1000}
 async function load(){
   const sv=document.getElementById('fs').value,

@@ -11,7 +11,6 @@ export interface Env {
     TELEGRAM_CHAT_ID: string;
     GMAIL_USER: string;
     GMAIL_PASS: string;
-    RESEND_API_KEY?: string;
     VAPID_PUBLIC_KEY: string;
     VAPID_PRIVATE_KEY: string;
     WHATSAPP_API_KEY?: string;

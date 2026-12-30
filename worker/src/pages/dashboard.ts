@@ -2,6 +2,8 @@
    Extraído de src/index.ts (archivo único de ~5.400 líneas) para poder
    leerlo y hacer diff de forma cómoda. HTML estático: sin dependencias
    del resto del Worker. Ver ROADMAP «Sacar el HTML a módulos». ── */
+import { PAGE_DATE_JS } from './clientDate';
+
 export function getDashboardHtml(): string {
     return `
 <!DOCTYPE html>
@@ -626,7 +628,7 @@ export function getDashboardHtml(): string {
         </div>
     </div>
 
-    <script>
+    <script>${PAGE_DATE_JS}
         function switchTab(tabId, event) {
             document.querySelectorAll('.tab-content').forEach(function(c) { c.classList.remove('active'); });
             document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
@@ -649,15 +651,7 @@ export function getDashboardHtml(): string {
         function updateClock() {
             const clockEl = document.getElementById('clock-time');
             if (!clockEl) return;
-            const now = new Date();
-            const timeStr = new Intl.DateTimeFormat('es-ES', {
-                timeZone: 'Europe/Madrid',
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-                hour12: false
-            }).format(now);
-            clockEl.textContent = timeStr;
+            clockEl.textContent = fmtMadridClock(new Date());
         }
 
         async function loadConfig() {
@@ -837,12 +831,7 @@ export function getDashboardHtml(): string {
                 const data = await resp.json();
                 if (data.success) {
                     const alertOptions = data.alerts.map(function(a) {
-                        const date = new Date(a.created_at).toLocaleDateString('es-ES', {
-                            day: '2-digit',
-                            month: '2-digit',
-                            hour: '2-digit',
-                            minute: '2-digit'
-                        });
+                        const date = fmtMadridShort(a.created_at);
                         const label = '[' + (a.severity || 'INFO').toUpperCase() + '] ' + a.event + ' (' + (a.area_desc || 'EspaÃ±a') + ') - ' + date;
                         const val = a.aemet_id || a.id;
                         return '<option value="' + val + '">' + label + '</option>';

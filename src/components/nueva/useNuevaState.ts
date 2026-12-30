@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+﻿import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/auth-context';
 import { getAlerts, getNationalPrediction } from '../../services/aemet';
 import { saveAlertsCache, loadAlertsCache } from '../../services/alertsCache';
 import { filterAlertsByPreferences } from '../../services/alertFilter';
@@ -10,6 +10,7 @@ import type { WeatherAlert, NationalPrediction } from '../../types';
 import { usePushNotifications } from '../../hooks/usePushNotifications';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
+import { logger } from '../../utils/logger';
 import { useDarkMode } from '../../hooks/useDarkMode';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import { getAlertTiming, useNow } from '../../hooks/useAlertDynamics';
@@ -137,7 +138,7 @@ export function useNuevaState() {
       setLastUpdatedAt(Date.now());
       saveAlertsCache(relevant);
     } catch (error) {
-      console.error('[Alerts] No se pudieron cargar las alertas:', error);
+      logger.error('[Alerts] No se pudieron cargar las alertas:', error);
       const cached = loadAlertsCache();
       if (cached) {
         setAlerts(cached.alerts);
@@ -194,7 +195,7 @@ export function useNuevaState() {
         setUserZoneAlerts(alerts.filter(a => userZones.has((a.area || '').toLowerCase())));
         setZoneStatus('idle');
       } catch (err) {
-        console.error('[Zona] No se pudo cargar la zona del usuario:', err);
+        logger.error('[Zona] No se pudo cargar la zona del usuario:', err);
         if (!cancelled) {
           setUserZoneAlerts([]);
           setZoneStatus('error');
@@ -301,7 +302,7 @@ export function useNuevaState() {
       await refreshProfile();
       setSaveStatus({ ok: true, msg: 'Tus cambios se han guardado correctamente.' });
     } catch (err) {
-      console.error("Error saving settings:", err);
+      logger.error("Error saving settings:", err);
       setSaveStatus({ ok: false, msg: 'Error al guardar los ajustes. Inténtalo de nuevo.' });
     }
   };

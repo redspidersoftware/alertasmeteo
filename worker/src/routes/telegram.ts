@@ -18,7 +18,7 @@ export async function handleTelegramWebhook(rc: RouteCtx): Promise<Response | nu
                         if (parts.length < 2) {
                             await sendTelegramMessage(chatId, "¡Hola! Para vincular tu cuenta y recibir alertas automatizadas, envíame tu correo registrado escribiendo el comando:\n\n`/start tu_correo@gmail.com`", env);
                         } else {
-                            const email = parts[1].toLowerCase();
+                            const email = (parts[1] ?? '').toLowerCase();
                             const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
                             const { data: user, error: qErr } = await supabase.from('users').select('email').eq('email', email).maybeSingle();
 

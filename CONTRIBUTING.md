@@ -24,7 +24,7 @@ cp .env.example .env
 # Edita .env con tus credenciales (ver ENVIRONMENT.md)
 
 # 4. Base de datos (solo la primera vez)
-# Ejecuta supabase_schema.sql en el SQL Editor de Supabase
+# Aplica en orden los scripts de supabase/migrations/ (ver supabase/migrations/README.md)
 
 # 5. Servidor de desarrollo
 npm run dev
@@ -40,6 +40,7 @@ Visita `http://localhost:5173`.
 | `npm run build` | Build de producción (`tsc -b && vite build`) |
 | `npm run lint` | Lint con ESLint |
 | `npm run test` | Tests con Vitest (una pasada) |
+| `npm run test:coverage` | Tests con cobertura y umbral ≥ 60 % en `src/services` y `src/context` |
 | `npm run preview` | Previsualizar el build de producción |
 | `npm run images` | Optimizar imágenes PNG → WebP (sharp) |
 
@@ -53,9 +54,11 @@ Visita `http://localhost:5173`.
 3. **Ejecuta los checks** antes de hacer commit:
    ```bash
    npm run lint
-   npm run test
+   npm run test:coverage
    npm run build
    ```
+
+   Para cambios en el Worker o en Edge Functions, ejecuta también `npm test` / `npm run lint` / `npm run typecheck` en `worker/` y `deno lint` / `deno check` en `supabase/functions/`.
 4. **Commit con convención** (ver siguiente sección).
 5. **Abre un Pull Request** describiendo el qué y el porqué.
 

@@ -73,19 +73,19 @@ export const DEFAULT_SEVERITY_EMOJI = '⚠️';
 /** Acepta 'Extreme' o 'extreme'; devuelve 'Rojo'… (desconocido → 'Amarillo'). */
 export function severityEs(severity?: string | null): string {
     if (!severity) return DEFAULT_SEVERITY_ES;
-    return SEVERITY_ES[severity] || SEVERITY_ES[severity[0].toUpperCase() + severity.slice(1).toLowerCase()] || DEFAULT_SEVERITY_ES;
+    return SEVERITY_ES[severity] || SEVERITY_ES[severity.charAt(0).toUpperCase() + severity.slice(1).toLowerCase()] || DEFAULT_SEVERITY_ES;
 }
 
 /** 'Nivel Rojo'… (desconocido → `fallback`). */
 export function severityLabel(severity?: string | null, fallback: string = DEFAULT_SEVERITY_LABEL): string {
     if (!severity) return fallback;
-    return SEVERITY_LABEL[severity] || SEVERITY_LABEL[severity[0].toUpperCase() + severity.slice(1).toLowerCase()] || fallback;
+    return SEVERITY_LABEL[severity] || SEVERITY_LABEL[severity.charAt(0).toUpperCase() + severity.slice(1).toLowerCase()] || fallback;
 }
 
 /** Emoji (desconocido → `fallback`). */
 export function severityEmoji(severity?: string | null, fallback: string = DEFAULT_SEVERITY_EMOJI): string {
     if (!severity) return fallback;
-    return SEVERITY_EMOJI[severity] || SEVERITY_EMOJI[severity[0].toUpperCase() + severity.slice(1).toLowerCase()] || fallback;
+    return SEVERITY_EMOJI[severity] || SEVERITY_EMOJI[severity.charAt(0).toUpperCase() + severity.slice(1).toLowerCase()] || fallback;
 }
 
 /** Prioridad numérica; 'extreme' y 'Extreme' valen lo mismo (0 si se desconoce). */

@@ -41,7 +41,7 @@ function fmtArg(a: unknown): string {
         (...args: unknown[]) => {
             const first = args.length ? fmtArg(args[0]) : '';
             const tag = first.match(/^\[([^\]]+)\]/);
-            const scope = tag ? tag[1].trim().toLowerCase() : 'app';
+            const scope = tag ? (tag[1] ?? '').trim().toLowerCase() : 'app';
             const rest = args.slice(1).map(fmtArg).filter(s => s.length > 0).join(' ');
             logEvent(level, scope, rest ? `${first} ${rest}` : first);
         };

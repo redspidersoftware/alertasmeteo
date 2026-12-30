@@ -25,8 +25,8 @@ jobs:
       - run: npm ci
       - name: Lint (0 warnings)
         run: npm run lint -- --max-warnings=0
-      - name: Test
-        run: npm test
+      - name: Test con cobertura (umbral 60% en services y context)
+        run: npm test -- --coverage
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
       - name: Build
@@ -64,3 +64,26 @@ jobs:
         run: npm audit --audit-level=high
       - name: Bundle check
         run: npm run check
+
+  edge-functions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: supabase/functions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Lint
+        run: deno lint
+      - name: Typecheck
+        run: >-
+          deno check
+          admin-api/index.ts
+          admin-auth/index.ts
+          admin-worker/index.ts
+          delete-user/index.ts
+          direct-unsubscribe/index.ts
+          send-confirmation/index.ts

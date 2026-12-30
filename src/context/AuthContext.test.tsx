@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+﻿import type { ReactNode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -29,7 +29,8 @@ const mocks = vi.hoisted(() => {
 vi.mock('../lib/supabase', () => ({ supabase: mocks.supabase }));
 vi.mock('../services/userService', () => ({ getUserProfile: mocks.getUserProfile }));
 
-import { AuthProvider, useAuth } from './AuthContext';
+import { AuthProvider } from './AuthContext';
+import { useAuth } from './auth-context';
 
 const wrapper = ({ children }: { children: ReactNode }) => <AuthProvider>{children}</AuthProvider>;
 

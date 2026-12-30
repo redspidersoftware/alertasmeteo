@@ -7,7 +7,7 @@
    escribe `admin_token_not_before` en `app_config` y aquí se rechaza
    cualquier token emitido antes de esa fecha (lectura cacheada 30 s). */
 
-import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import type { Admin } from './config.ts'
 import { timingSafeEqual } from './cors.ts'
 
 const ADMIN_TOKEN_SECRET = Deno.env.get('ADMIN_TOKEN_SECRET')
@@ -17,7 +17,7 @@ const TOKEN_TTL_MS = 12 * 60 * 60 * 1000 // caducidad fija con la que emite el t
 let notBeforeCache: { value: number; at: number } | null = null
 
 /** Revocación global: el logout del panel escribe `admin_token_not_before`. */
-export async function getTokenNotBefore(admin: SupabaseClient): Promise<number> {
+export async function getTokenNotBefore(admin: Admin): Promise<number> {
     if (notBeforeCache && Date.now() - notBeforeCache.at < 30_000) return notBeforeCache.value
     let v = 0
     try {
@@ -31,7 +31,7 @@ export async function getTokenNotBefore(admin: SupabaseClient): Promise<number> 
     return v
 }
 
-export async function verifyToken(token: string, admin: SupabaseClient): Promise<boolean> {
+export async function verifyToken(token: string, admin: Admin): Promise<boolean> {
     if (!ADMIN_TOKEN_SECRET || !ADMIN_USERNAME || !token) return false
     const parts = token.split('.')
     if (parts.length !== 2) return false

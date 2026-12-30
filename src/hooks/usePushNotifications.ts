@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { logger } from '../utils/logger';
 
 const WORKER_BASE_URL = 'https://aemet-supabase-service.alertasmeteo.workers.dev';
 
@@ -87,11 +88,11 @@ export function usePushNotifications(userId: string | null): UsePushNotification
                 if (!cancelled) {
                     writeLinkedUser(userId);
                     setStatus('subscribed');
-                    console.log('[Push] Suscripción reasociada a la cuenta actual.');
+                    logger.debug('[Push] Suscripción reasociada a la cuenta actual.');
                 }
             } catch (e) {
                 // Sin red o Worker caído: se reintentará en el próximo arranque
-                console.warn('[Push] No se pudo reasociar la suscripción:', e instanceof Error ? e.message : e);
+                logger.warn('[Push] No se pudo reasociar la suscripción:', e instanceof Error ? e.message : e);
             }
         })();
         return () => { cancelled = true; };
@@ -99,7 +100,7 @@ export function usePushNotifications(userId: string | null): UsePushNotification
 
     const subscribe = useCallback(async () => {
         if (!userId) {
-            console.warn('[Push] No user id, cannot subscribe.');
+            logger.warn('[Push] No user id, cannot subscribe.');
             setError('Inicia sesión para activar las notificaciones push.');
             return;
         }
@@ -151,10 +152,10 @@ export function usePushNotifications(userId: string | null): UsePushNotification
             writeLinkedUser(userId);
             setStatus('subscribed');
             setError(null);
-            console.log('[Push] Successfully subscribed to push notifications.');
+            logger.debug('[Push] Successfully subscribed to push notifications.');
         } catch (e) {
             const msg = e instanceof Error && e.message ? e.message : 'Error desconocido';
-            console.error('[Push] Error subscribing:', msg);
+            logger.error('[Push] Error subscribing:', msg);
             // Antes el fallo era solo un console.error → el usuario veía el
             // interruptor en "desactivadas" sin saber qué había fallado.
             setError(`No se pudieron activar las notificaciones: ${msg}`);
@@ -190,10 +191,10 @@ export function usePushNotifications(userId: string | null): UsePushNotification
             writeLinkedUser(null);
             setStatus('unsubscribed');
             setError(null);
-            console.log('[Push] Successfully unsubscribed from push notifications.');
+            logger.debug('[Push] Successfully unsubscribed from push notifications.');
         } catch (e) {
             const msg = e instanceof Error && e.message ? e.message : 'Error desconocido';
-            console.error('[Push] Error unsubscribing:', msg);
+            logger.error('[Push] Error unsubscribing:', msg);
             setError(`No se pudieron desactivar las notificaciones: ${msg}`);
             setStatus('unsubscribed');
         }

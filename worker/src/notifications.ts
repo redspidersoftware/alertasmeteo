@@ -10,6 +10,8 @@ import type { Env } from './env';
 import type { AlertRow, NotificationLogRow, PushSubRow } from './types';
 import { getActiveAlertsMapUrl } from './maps';
 import { getMailTransport, buildUnsubscribeUrl, getGroupedAlertsHtml } from './emails';
+import { fmtMadridDateTime, fmtMadridLongDateTime } from './date';
+import { errMsg } from './errors';
 import {
     SEVERITY_COLOR, SEVERITY_ORDER_MAIN, SEVERITY_META, SEVERITY_RANK_LOWER,
     severityEs, severityEmoji, severityLabelEmoji, compareSeverityDesc,
@@ -76,8 +78,9 @@ export async function sendTelegramSummary(alerts: AlertRow[], env: Env, targetLe
     const MAX_LENGTH = 4000; // Telegram message limit is 4096 characters
 
     for (const sev of severityOrder) {
-        if (!groups[sev]) continue;
-        const events = Object.keys(groups[sev]).sort();
+        const sevGroups = groups[sev];
+        if (!sevGroups) continue;
+        const events = Object.keys(sevGroups).sort();
 
         for (const eventName of events) {
             const meta = severityMeta[sev] || { emoji: '⚪', label: sev };
@@ -90,11 +93,8 @@ export async function sendTelegramSummary(alerts: AlertRow[], env: Env, targetLe
                 currentMessage += sectionHeader;
             }
 
-            for (const a of groups[sev][eventName]) {
-                const dateStr = new Date(a.expires).toLocaleString('es-ES', {
-                    day: '2-digit', month: '2-digit', year: 'numeric',
-                    hour: '2-digit', minute: '2-digit'
-                });
+            for (const a of sevGroups[eventName] ?? []) {
+                const dateStr = fmtMadridDateTime(a.expires);
                 const line = `📍 ${a.area_desc} ⌚ Expira: ${dateStr}\n`;
 
                 if (currentMessage.length + line.length > MAX_LENGTH) {
@@ -134,7 +134,8 @@ function extractPhenomenon(event: string): string {
     return clean.trim();
 }
 
-function filterHighestSeverityAlerts(alerts: AlertRow[]): AlertRow[] {
+/** Agrupa avisos por fenómeno+zona y se queda con el de mayor gravedad. */
+export function filterHighestSeverityAlerts(alerts: AlertRow[]): AlertRow[] {
     const priority = SEVERITY_RANK_LOWER;
 
     const grouped = new Map<string, AlertRow>();
@@ -318,7 +319,7 @@ export async function sendUserNotifications(rawAlerts: AlertRow[], env: Env) {
                 logsToInsert.push({ type: 'email', recipient: email, alert_id: alert.notifKey, user_id: emailUserId });
             }
         } catch (mailErr) {
-            console.error(`[Notification] Grouped email failed for ${email}:`, mailErr.message);
+            console.error(`[Notification] Grouped email failed for ${email}:`, errMsg(mailErr));
         }
     }
 
@@ -328,13 +329,15 @@ export async function sendUserNotifications(rawAlerts: AlertRow[], env: Env) {
         try {
             mapUrl = await getActiveAlertsMapUrl(env);
         } catch (e) {
-            console.error("[Notification] Error generating map URL for Telegram:", e.message);
+            console.error("[Notification] Error generating map URL for Telegram:", errMsg(e));
         }
     }
 
     for (const [, userTgData] of tgNotifications.entries()) {
         if (userTgData.length === 0) continue;
-        const chatId = userTgData[0].chatId;
+        const firstTgEntry = userTgData[0];
+        if (!firstTgEntry) continue;
+        const chatId = firstTgEntry.chatId;
 
         // Utilizamos la funcion global de filtrado para mantener consistencia con email/push
         const rawAlerts = userTgData.map(d => d.alert);
@@ -355,7 +358,7 @@ export async function sendUserNotifications(rawAlerts: AlertRow[], env: Env) {
             tgText += `\n${emoji} <b>NUEVA ALERTA: ${event}</b>\n` +
                 `📍 <b>Zona:</b> ${alert.area_desc}\n` +
                 `⚠️ <b>Nivel:</b> ${severityEsTg}\n` +
-                `⌚ <b>Caduca:</b> ${new Date(alert.expires).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })}\n` +
+                `⌚ <b>Caduca:</b> ${fmtMadridLongDateTime(alert.expires ?? '')}\n` +
                 `📢 <i>${alert.instruction || 'Siga las recomendaciones de las autoridades.'}</i>\n` +
                 `----------------------------------------\n`;
         });
@@ -388,7 +391,7 @@ export async function sendUserNotifications(rawAlerts: AlertRow[], env: Env) {
                 console.error(`[Notification] Grouped Telegram error ${tgResp.status}`);
             }
         } catch (err) {
-            console.error(`[Notification] Grouped Telegram exception: ${err.message}`);
+            console.error(`[Notification] Grouped Telegram exception: ${errMsg(err)}`);
         }
     }
 
@@ -425,6 +428,7 @@ export async function sendUserNotifications(rawAlerts: AlertRow[], env: Env) {
 
             // 3. Build the push message (same payload for all subscriptions)
             const topAlert = [...uniqueAlerts].sort(compareSeverityDesc)[0];
+            if (!topAlert) continue;
             const label = severityLabelEmoji(topAlert.severity, 'Aviso meteorológico ⚠️');
             const title = uniqueAlerts.length === 1
                 ? `Aviso AEMET — ${label}`
@@ -473,7 +477,7 @@ export async function sendUserNotifications(rawAlerts: AlertRow[], env: Env) {
                         console.error(`[Notification] Push failed for user ${email} (${res.status}): ${sub.endpoint.substring(0, 40)}`);
                     }
                 } catch (pushErr) {
-                    console.error(`[Notification] Push exception for user ${email} (${sub.endpoint.substring(0, 40)}):`, pushErr.message);
+                    console.error(`[Notification] Push exception for user ${email} (${sub.endpoint.substring(0, 40)}):`, errMsg(pushErr));
                 }
             }
         }

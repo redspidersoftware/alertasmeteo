@@ -1,4 +1,5 @@
 import type { WeatherAlert, CapInfo, NationalPrediction } from '../types';
+import { logger } from '../utils/logger';
 
 const WORKER_BASE_URL = 'https://aemet-supabase-service.alertasmeteo.workers.dev';
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
@@ -71,7 +72,7 @@ const mapDbAlertToWeatherAlert = (row: SupabaseWeatherAlert): WeatherAlert => {
 // ─── getAlerts: lee desde la API del Worker (evita problemas de RLS de Supabase) ─
 export const getAlerts = async (): Promise<WeatherAlert[]> => {
     if (USE_MOCK) {
-        console.log("Using Mock Data");
+        logger.debug("Using Mock Data");
         return getMockAlerts();
     }
 
@@ -90,7 +91,7 @@ export const getAlerts = async (): Promise<WeatherAlert[]> => {
 
         return data.alerts.map(mapDbAlertToWeatherAlert);
     } catch (error) {
-        console.error("Failed to fetch alerts:", error);
+        logger.error("Failed to fetch alerts:", error);
         throw error;
     }
 };
@@ -112,7 +113,7 @@ export const getNationalPrediction = async (): Promise<NationalPrediction | null
         }
         return parseNationalPrediction(data.text);
     } catch (error) {
-        console.error("Failed to fetch national prediction:", error);
+        logger.error("Failed to fetch national prediction:", error);
         return null;
     }
 };
