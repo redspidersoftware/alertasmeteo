@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MapContainer, TileLayer, Polygon, Popup, Marker, useMap, useMapEvents } from 'react-leaflet';
 import type { LeafletMouseEvent } from 'leaflet';
 import type { LatLngTuple } from 'leaflet';
@@ -8,6 +8,7 @@ import { AlertCard } from './AlertCard';
 import { MapControls } from './MapControls';
 import { severityHex, severityKey, severityLabel, severityRank } from '../theme/severity';
 import { getAlertTiming, useSharedNow } from '../hooks/useAlertDynamics';
+import { collectPrefetchTileUrls, prefetchTileUrls } from '../utils/tilePrefetch';
 import 'leaflet/dist/leaflet.css';
 import { logger } from '../utils/logger';
 
@@ -114,6 +115,62 @@ const collectPoints = (alerts: WeatherAlert[]): AlertPoint[] => {
 };
 
 const severityVar = (severity?: string) => `var(--sev-${severityKey(severity)})`;
+
+const TILE_MAX_ZOOM = 18;
+const PREFETCH_DEBOUNCE_MS = 250;
+
+/**
+ * Precarga en segundo plano los tiles del anillo alrededor del viewport y los
+ * del siguiente zoom alrededor del centro, con debounce e idle callback para
+ * no competir con la carga de los tiles visibles.
+ */
+const TilePrefetcher = ({ url }: { url: string }) => {
+    const map = useMap();
+
+    useEffect(() => {
+        let timer: number | null = null;
+        let idleHandle: number | null = null;
+        let timeoutHandle: number | null = null;
+
+        const run = () => {
+            const bounds = map.getBounds();
+            const urls = collectPrefetchTileUrls(
+                url,
+                {
+                    west: bounds.getWest(),
+                    south: bounds.getSouth(),
+                    east: bounds.getEast(),
+                    north: bounds.getNorth(),
+                },
+                Math.round(map.getZoom()),
+                { maxZoom: TILE_MAX_ZOOM, ring: 1, nextZoom: true, centerRadius: 1 },
+            );
+            prefetchTileUrls(urls);
+        };
+
+        const schedule = () => {
+            if (timer !== null) window.clearTimeout(timer);
+            timer = window.setTimeout(() => {
+                if (typeof window.requestIdleCallback === 'function') {
+                    idleHandle = window.requestIdleCallback(() => run(), { timeout: 1500 });
+                } else {
+                    timeoutHandle = window.setTimeout(run, 200);
+                }
+            }, PREFETCH_DEBOUNCE_MS);
+        };
+
+        schedule();
+        map.on('moveend zoomend', schedule);
+        return () => {
+            map.off('moveend zoomend', schedule);
+            if (timer !== null) window.clearTimeout(timer);
+            if (idleHandle !== null) window.cancelIdleCallback(idleHandle);
+            if (timeoutHandle !== null) window.clearTimeout(timeoutHandle);
+        };
+    }, [map, url]);
+
+    return null;
+};
 
 /** Punto con halo del color de severidad; pulsa si alguna alerta es urgente. */
 const pinIcon = (severity: string, pulse: boolean) =>
@@ -297,10 +354,12 @@ export const MapView = ({ alerts, darkMode = false, onSelectAlert }: MapViewProp
                 zoomControl={false}
             >
                 {/* OSM (claro) / Esri Dark Gray Canvas (oscuro) — sin API key */}
+                <TilePrefetcher url={TILE_SOURCES[darkMode ? 'dark' : 'light'].url} />
                 <TileLayer
                     key={darkMode ? 'dark' : 'light'}
                     attribution={TILE_SOURCES[darkMode ? 'dark' : 'light'].attribution}
                     url={TILE_SOURCES[darkMode ? 'dark' : 'light'].url}
+                    maxZoom={TILE_MAX_ZOOM}
                 />
 
                 <MapControls />

@@ -9,10 +9,10 @@
 
 | Señal | Valor |
 |---|---|
-| Tests | **192/192** en 25 archivos (Vitest) + **68/68** del Worker en 9 archivos |
+| Tests | **204/204** en 27 archivos (Vitest) + **68/68** del Worker en 9 archivos |
 | Cobertura | **95,81 %** de líneas (`src/services` 99,48 %, `src/context` 88,17 %); umbral 60 % en CI |
 | Lint / typecheck | **0 errores, 0 warnings** (frontend, Worker y Edge Functions) |
-| Build | Chunk principal **203 KB** (57 KB gzip); precache PWA 1,28 MB |
+| Build | Chunk principal **205 KB** (57 KB gzip); precache PWA 1,28 MB |
 | Auditoría de dependencias | Raíz (completa): **0** · Worker: **0** |
 | Base de datos | `supabase/migrations/` **0001–0004 ejecutados y verificados** en producción (2026-12-28) |
 | Producción | Frontend en Vercel (bundle `index-CaHR4cdW.js`) · 6 Edge Functions desplegadas (2026-12-30) · Worker desplegado el 2026-12-30 (versión `d58dabc4-e733-4c38-8d83-4e539c9430c2`) · CI en verde (`4439d75`) |
@@ -23,7 +23,7 @@
 
 ### P0 — Hacer ya (operación y verificación)
 
-- ⬜ **Smoke test del panel tras `0004`** en producción: abrir Configuración, guardar un valor y releerlo (verifica que el Worker y las Edge Functions siguen leyendo `app_config.value` como `text`). *Criterio*: guardar/cancelar sin error y valor visible sin comillas. Incluye probar la TestCard «Resumen Telegram» en el panel.
+Sin pendientes abiertos.
 
 ### P1 — Siguiente iteración (calidad y estructura)
 
@@ -36,7 +36,6 @@ Sin pendientes abiertos.
 - ⬜ **Emails transaccionales**: bienvenida, resumen diario, alertas relevantes (base en `send-confirmation`).
 - ⬜ **Favoritos / alertas guardadas** por usuario.
 - ⬜ **Modo widget embebible** (iframe) para sitios de terceros.
-- ⬜ **Rendimiento**: precarga de tiles y virtualización de listas largas.
 - ⬜ **Accesibilidad WCAG 2.1 AA**: auditoría completa con herramientas automáticas y revisión manual.
 - ⬜ **Tests E2E** (Playwright) de login, alertas, baja de cuenta y panel admin.
 - ⬜ **Tests de Edge Functions**: cubrir `_shared/` (CORS, token admin, errores, borrado de cuenta).
@@ -56,7 +55,6 @@ Sin pendientes abiertos.
 
 | Ítem | Detalle | Prioridad |
 |---|---|---|
-| Smoke test del panel tras `0004` | Falta abrir Configuración en producción, guardar y releer un valor; y probar la TestCard «Resumen Telegram». | P0 |
 | Baseline `0001` no es `pg_dump` | Verificado contra producción (columnas, tipos, defaults, índices, RLS), pero sin prueba de restauración completa desde cero. | P2 |
 | `useAdminState.ts` | Hook de lógica del panel admin en un solo archivo (1.358 líneas, sin JSX); candidato a partir por dominio si vuelve a crecer. | P2 |
 | `worker/src/pages/dashboard.ts` | Plantilla HTML del dashboard del Worker (951 líneas, sin lógica de negocio). | P3 |

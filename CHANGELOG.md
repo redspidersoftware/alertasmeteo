@@ -7,6 +7,10 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
 ## [No publicado] — 2026-12-30
 
 ### Añadido
+- **Rendimiento del mapa y de las listas largas**:
+  - **Precarga de tiles**: nuevo `src/utils/tilePrefetch.ts` que calcula los tiles del anillo alrededor del viewport actual (1 tile de margen) y los del siguiente zoom alrededor del centro, con `TilePrefetcher` en `MapView` que aplica debounce de 250 ms e `requestIdleCallback` (con fallback) y se activa en `moveend`/`zoomend`; cada tile se descarga una sola vez (tope de 500 URLs en memoria) y respeta el `maxZoom` 18 de la capa.
+  - **Virtualización de listas**: nuevo `VirtualList` (`src/components/VirtualList.tsx`) que por debajo de 24 elementos renderiza el DOM completo y por encima solo monta la ventana visible + overscan, midiendo alturas reales con `ResizeObserver`; se aplica a la lista de alertas de `MapTab` (filas de zona + tarjetas, con scroll) y a la lista rápida de `AlertsTab`. `findVisibleRange` queda aislado en `src/utils/virtualList.ts`.
+  - Tests nuevos en `src/utils/tilePrefetch.test.ts` (8) y `src/components/VirtualList.test.tsx` (4); total **204/204** tests en 27 archivos. Chunk principal 205 KB (57 KB gzip) y precache PWA 1,28 MB, dentro del presupuesto.
 - **«Nieblas» como fenómeno seleccionable**: nueva constante `PHENOMENA_OPTIONS` en `src/services/alertFilter.ts` como fuente única de las opciones de Ajustes (`SettingsTab`); se sustituye la opción «visibilidad» por «nieblas» en `PHENOMENA_KEYWORDS` (sigue reconociendo eventos con «niebla» o «visibilidad»). La preferencia antigua guardada como `visibilidad` se normaliza a `nieblas` en el frontend (`normalizePhenomenon`) y en el Worker (`matchesPreferredPhenomena`), de modo que las notificaciones de «Aviso de nieblas…» se sigan recibiendo. Tests nuevos en `alertFilter.test.ts` y `notifications.test.ts`.
 
 ### Corregido
@@ -24,6 +28,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
   - `0002`: el índice vivo ya era la forma canónica `(user_id, type, alert_id)`; se añadió `idx_notification_logs_dedup_sin_usuario` para las filas sin `user_id`.
   - `0003`: creado `idx_users_postal_code` y eliminado `idx_app_config_key`.
   - `0004`: `app_config.value` convertida de `jsonb` a `text`; 25 filas, 0 con comillas envolventes (2 valores doblemente codificados normalizados). El script ahora usa `btrim` al convertir y añade un `UPDATE` idempotente para futuras ejecuciones.
+- **Smoke test del panel tras `0004` superado (2026-12-30)**: en producción se guardó y releyó un valor de Configuración tras recargar (visible sin comillas y con entrada en la auditoría del panel) y la TestCard «Resumen Telegram» envió correctamente el resumen al canal real de Telegram.
 
 ### Cambiado
 - **Despliegue a producción (2026-12-30)**: commit `4439d75` publicado en `main`; CI de GitHub Actions en verde. Worker desplegado en Cloudflare (versión `d58dabc4-e733-4c38-8d83-4e539c9430c2`, 1160,18 KiB) con `AEMET_API_KEY` re-subida sin comillas. Verificado `/api/national-prediction` → 200 con la predicción nacional y `/api/alerts` → 200 con 55 alertas activas. Sin cambios en frontend ni Edge Functions.

@@ -9,6 +9,10 @@ const rnd = (i: number, salt: number) => {
 };
 import { motion } from 'framer-motion';
 import { Countdown, VigenciaBar, NuevaBadge } from '../AlertDynamics';
+import { VirtualList } from '../VirtualList';
+
+const alertKey = (alert: { id: string }) => alert.id;
+const alertRowSize = () => 56;
 
 export const AlertsTab = () => {
   const { setCurrentTab, selectedAlert, setSelectedAlert, userZoneAlerts, copiedLinkId, visibleAlerts, detailTiming, shareAlert, shareAlertWhatsApp, shareAlertTelegram, copyAlertLink } = useNueva();
@@ -293,10 +297,14 @@ export const AlertsTab = () => {
                           {visibleAlerts.length > 0 && (
                             <div className="max-w-md mx-auto space-y-3">
                               <p className="text-[11px] font-bold uppercase text-ink-500 tracking-wider text-left border-b pb-1.5">Alertas activas ({visibleAlerts.length})</p>
-                              <div className="flex flex-col gap-2 max-h-[280px] overflow-y-auto pr-1">
-                                {visibleAlerts.map((a) => (
+                              <VirtualList
+                                items={visibleAlerts}
+                                getKey={alertKey}
+                                estimateSize={alertRowSize}
+                                gap={8}
+                                className="flex flex-col gap-2 max-h-[280px] overflow-y-auto pr-1"
+                                renderItem={(a) => (
                                   <button
-                                    key={a.id}
                                     onClick={() => setSelectedAlert(a)}
                                     className="w-full text-left p-3 rounded-lg border border-line/30 hover:bg-canvas flex items-center justify-between gap-2 text-xs transition-all"
                                   >
@@ -312,8 +320,8 @@ export const AlertsTab = () => {
                                     </span>
                                     <span className="material-symbols-outlined text-brand-ink text-sm">chevron_right</span>
                                   </button>
-                                ))}
-                              </div>
+                                )}
+                              />
                             </div>
                           )}
                         </div>

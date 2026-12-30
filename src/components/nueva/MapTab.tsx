@@ -5,9 +5,16 @@ import { Countdown, VigenciaBar, NuevaBadge } from '../AlertDynamics';
 import { EmptyState } from '../EmptyState';
 import { AnimatedCount } from '../AnimatedCount';
 import { AlertCardSkeleton, MapSkeleton, Skeleton } from '../Skeleton';
+import { VirtualList } from '../VirtualList';
 import { getAlertTiming } from '../../hooks/useAlertDynamics';
 import { severityCard, severityKey, severityLabel } from '../../theme/severity';
 import { lazy } from 'react';
+
+type AlertRow = ReturnType<typeof useNueva>['alertRows'][number];
+
+const rowKey = (row: AlertRow) => row.key;
+const estimateRowSize = (row: AlertRow) => (row.kind === 'zone' ? 32 : 132);
+const listScrollClass = 'flex flex-col gap-3 overflow-y-auto max-h-[350px] md:max-h-[450px] lg:max-h-[600px] pr-1.5 custom-scrollbar';
 
 // Leaflet pesa ~150 kB: se carga solo cuando toca pintar el mapa
 const MapView = lazy(() => import('../MapView').then((m) => ({ default: m.MapView })));
@@ -149,35 +156,35 @@ export const MapTab = () => {
                               : `${visibleAlerts.length} alertas activas`}
                         </p>
 
-                        <div className="flex flex-col gap-3 overflow-y-auto max-h-[350px] md:max-h-[450px] lg:max-h-[600px] pr-1.5 custom-scrollbar">
-                          {alertsError && alerts.length > 0 && (
-                            <div role="status" className="bg-[var(--sev-yellow-tint)] border border-[rgb(var(--sev-yellow-rgb)/0.4)] text-[var(--sev-yellow-ink)] rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-2">
-                              <span className="material-symbols-outlined text-sm">cloud_off</span>
-                              Sin conexión · mostrando datos guardados
-                            </div>
-                          )}
-                          {alertsLoading ? (
-                            <>
-                              {[0, 1, 2].map((i) => (
-                                <AlertCardSkeleton key={i} />
-                              ))}
-                            </>
-                          ) : alertsError && alerts.length === 0 ? (
-                            <div className="bg-[var(--danger-tint)] border border-[rgb(var(--sev-red-rgb)/0.25)] rounded-xl p-8 text-center text-[var(--danger-ink)]">
-                              <span className="material-symbols-outlined text-3xl text-[var(--sev-red)] mb-2">cloud_off</span>
-                              <p className="text-sm font-semibold">No se pudo conectar</p>
-                              <p className="text-xs opacity-80 mt-1">Comprueba tu conexión e inténtalo de nuevo.</p>
-                              <button
-                                type="button"
-                                onClick={() => void handleRefreshAlerts()}
-                                disabled={refreshing}
-                                className="mt-4 px-4 py-2 rounded-xl bg-brand text-white text-xs font-bold hover:bg-brand-600 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
-                              >
-                                {refreshing ? 'Reintentando…' : 'Reintentar'}
-                              </button>
-                            </div>
-                          ) : visibleAlerts.length === 0 ? (
-                            effectiveZoneOnly ? (
+                        {alertsError && alerts.length > 0 && (
+                          <div role="status" className="bg-[var(--sev-yellow-tint)] border border-[rgb(var(--sev-yellow-rgb)/0.4)] text-[var(--sev-yellow-ink)] rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-2">
+                            <span className="material-symbols-outlined text-sm">cloud_off</span>
+                            Sin conexión · mostrando datos guardados
+                          </div>
+                        )}
+                        {alertsLoading ? (
+                          <div className={listScrollClass}>
+                            {[0, 1, 2].map((i) => (
+                              <AlertCardSkeleton key={i} />
+                            ))}
+                          </div>
+                        ) : alertsError && alerts.length === 0 ? (
+                          <div className="bg-[var(--danger-tint)] border border-[rgb(var(--sev-red-rgb)/0.25)] rounded-xl p-8 text-center text-[var(--danger-ink)]">
+                            <span className="material-symbols-outlined text-3xl text-[var(--sev-red)] mb-2">cloud_off</span>
+                            <p className="text-sm font-semibold">No se pudo conectar</p>
+                            <p className="text-xs opacity-80 mt-1">Comprueba tu conexión e inténtalo de nuevo.</p>
+                            <button
+                              type="button"
+                              onClick={() => void handleRefreshAlerts()}
+                              disabled={refreshing}
+                              className="mt-4 px-4 py-2 rounded-xl bg-brand text-white text-xs font-bold hover:bg-brand-600 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                            >
+                              {refreshing ? 'Reintentando…' : 'Reintentar'}
+                            </button>
+                          </div>
+                        ) : visibleAlerts.length === 0 ? (
+                          <div className={listScrollClass}>
+                            {effectiveZoneOnly ? (
                               <EmptyState
                                 icon="location_on"
                                 title="Sin alertas en tu zona"
@@ -193,10 +200,16 @@ export const MapTab = () => {
                                 primaryAction={{ label: 'Actualizar alertas', onClick: () => void handleRefreshAlerts() }}
                                 secondaryAction={{ label: 'Ir a Ajustes', onClick: () => setCurrentTab('settings') }}
                               />
-                            )
-                          ) : (
-                            <AnimatePresence mode="popLayout">
-                            {alertRows.map((row) => {
+                            )}
+                          </div>
+                        ) : (
+                          <VirtualList
+                            items={alertRows}
+                            getKey={rowKey}
+                            estimateSize={estimateRowSize}
+                            gap={12}
+                            className={listScrollClass}
+                            renderItem={(row, { virtualized }) => {
                               if (row.kind === 'zone') {
                                 return (
                                   <motion.div
@@ -204,7 +217,7 @@ export const MapTab = () => {
                                     initial={{ opacity: 0, y: -4 }}
                                     animate={{ opacity: 1, y: 0 }}
                                     exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                                    className="sticky top-0 z-10 -mx-1 px-1 pt-1 pb-0.5 bg-canvas/95 backdrop-blur-sm flex items-center justify-between gap-2"
+                                    className={`${virtualized ? '' : 'sticky top-0 z-10'} -mx-1 px-1 pt-1 pb-0.5 bg-canvas/95 backdrop-blur-sm flex items-center justify-between gap-2`}
                                   >
                                     <span className="text-[11px] font-extrabold uppercase tracking-wider text-ink-500 truncate">
                                       {row.zone}
@@ -339,10 +352,9 @@ export const MapTab = () => {
                                   </div>
                                 </motion.article>
                               );
-                            })}
-                            </AnimatePresence>
-                          )}
-                        </div>
+                            }}
+                          />
+                        )}
                       </aside>
                     </motion.div>
   );
