@@ -3,7 +3,7 @@ import type { Env } from './env';
 import type { SupabaseRT } from './config';
 import { cfgGet, ALERTS_LOCK_KEY, cfgSet, ALERTS_LOCK_TTL_MS, ALERTS_FAILS_KEY, FAIL_ALERT_THRESHOLD, FAIL_ALERT_EVERY, DAILY_SUMMARY_FAILS_KEY } from './config';
 import { createClient } from '@supabase/supabase-js';
-import { fetchWithRetry } from './maps';
+import { fetchWithRetry, normalizeAemetApiKey } from './maps';
 import { getMailTransport } from './emails';
 import { log } from './log';
 import { sendDailySummary } from './daily';
@@ -115,7 +115,7 @@ export async function handleAlerts(env: Env) {
         // 1. Get the latest alerts URL from AEMET (with retry support)
         const aemetUrl = `https://opendata.aemet.es/opendata/api/avisos_cap/ultimoelaborado/area/esp`;
         const response = await fetchWithRetry(aemetUrl, {
-            headers: { 'api_key': env.AEMET_API_KEY }
+            headers: { 'api_key': normalizeAemetApiKey(env.AEMET_API_KEY) }
         }, env);
 
         if (!response.ok) {

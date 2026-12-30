@@ -206,6 +206,17 @@ describe('runAlertsCheck: lock del cron', () => {
         expect(state.upserts).toEqual([]);
     });
 
+    it('envía la API key de AEMET normalizada (sin comillas)', async () => {
+        state.store.set(ALERTS_LOCK_KEY, '0');
+        const fetchMock = vi.fn().mockResolvedValue(new Response('error', { status: 500 }));
+        vi.stubGlobal('fetch', fetchMock);
+
+        await runAlertsCheck({ ...env, AEMET_API_KEY: '"clave-entre-comillas"' });
+
+        const [, init] = fetchMock.mock.calls[0];
+        expect((init as RequestInit).headers).toEqual({ api_key: 'clave-entre-comillas' });
+    });
+
     it('no lanza si el lock está libre y el chequeo falla', async () => {
         state.store.set(ALERTS_LOCK_KEY, '0');
         // AEMET responde 500: handleAlerts falla, pero el cron registra el fallo y libera el lock.

@@ -150,10 +150,23 @@ export async function fetchWithRetry(url: string, options: RequestInit, env: Env
     throw new Error("Failed after maximum retries");
 }
 
+/** Normaliza la API key de AEMET: quita espacios y comillas envolventes
+    (frecuentes al copiar el valor de `.dev.vars` al secreto del Worker). */
+export function normalizeAemetApiKey(raw: string | undefined): string {
+    let key = (raw || '').trim();
+    while (
+        key.length >= 2 &&
+        ((key.startsWith('"') && key.endsWith('"')) || (key.startsWith("'") && key.endsWith("'")))
+    ) {
+        key = key.slice(1, -1).trim();
+    }
+    return key;
+}
+
 export async function fetchAemetFullPrediction(env: Env): Promise<string> {
     const url = 'https://opendata.aemet.es/opendata/api/prediccion/nacional/hoy';
     const resp = await fetchWithRetry(url, {
-        headers: { 'api_key': env.AEMET_API_KEY || '' }
+        headers: { 'api_key': normalizeAemetApiKey(env.AEMET_API_KEY) }
     }, env);
     if (!resp.ok) throw new Error(`AEMET API error: ${resp.statusText}`);
     const meta = await resp.json() as AemetMetaResponse;
