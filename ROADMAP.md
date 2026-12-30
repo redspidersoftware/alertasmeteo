@@ -9,13 +9,13 @@
 
 | Señal | Valor |
 |---|---|
-| Tests | **192/192** en 25 archivos (Vitest) + **63/63** del Worker en 8 archivos |
+| Tests | **192/192** en 25 archivos (Vitest) + **68/68** del Worker en 9 archivos |
 | Cobertura | **95,81 %** de líneas (`src/services` 99,48 %, `src/context` 88,17 %); umbral 60 % en CI |
 | Lint / typecheck | **0 errores, 0 warnings** (frontend, Worker y Edge Functions) |
 | Build | Chunk principal **203 KB** (57 KB gzip); precache PWA 1,28 MB |
 | Auditoría de dependencias | Raíz (completa): **0** · Worker: **0** |
 | Base de datos | `supabase/migrations/` **0001–0004 ejecutados y verificados** en producción (2026-12-28) |
-| Producción | Frontend en Vercel (bundle `index-CaHR4cdW.js`) · 6 Edge Functions desplegadas (2026-12-30) · Worker desplegado el 2026-12-30 (versión `4b981617-5055-4ca6-98a1-d39163df78f9`) · CI en verde (`0f8d3a5`) |
+| Producción | Frontend en Vercel (bundle `index-CaHR4cdW.js`) · 6 Edge Functions desplegadas (2026-12-30) · Worker desplegado el 2026-12-30 (versión `d58dabc4-e733-4c38-8d83-4e539c9430c2`) · CI en verde (`4439d75`) |
 
 ---
 
@@ -24,7 +24,6 @@
 ### P0 — Hacer ya (operación y verificación)
 
 - ⬜ **Smoke test del panel tras `0004`** en producción: abrir Configuración, guardar un valor y releerlo (verifica que el Worker y las Edge Functions siguen leyendo `app_config.value` como `text`). *Criterio*: guardar/cancelar sin error y valor visible sin comillas. Incluye probar la TestCard «Resumen Telegram» en el panel.
-- ⬜ **`/api/national-prediction` devuelve 502 `AEMET API error: Unauthorized`** (detectado el 2026-12-30 tras el despliegue): `/api/alerts` responde 200 con avisos, pero la descarga de la predicción nacional recibe 401 de AEMET. Revisar la `AEMET_API_KEY` del Worker, el cupo o el endpoint `prediccion/nacional/hoy`. *Criterio*: el endpoint responde 200 con el texto de predicción.
 
 ### P1 — Siguiente iteración (calidad y estructura)
 
