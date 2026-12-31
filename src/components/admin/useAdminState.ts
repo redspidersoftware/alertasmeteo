@@ -7,12 +7,15 @@ import { useDarkMode } from '../../hooks/useDarkMode';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import type { ConfirmRequest } from './ConfirmDialog';
 import { SERVICE_HEX } from '../../theme/admin';
-import type { AdminUser, AdminStats, WorkerUser, WeatherAlert, NotifLog, PostalMapping, WStats, LStats, AuditEntry, ServiceHealth, CoverageInfo, Tab } from './types';
+import type { AdminUser, AdminStats, WeatherAlert, NotifLog, PostalMapping, WStats, LStats, ServiceHealth, CoverageInfo, Tab } from './types';
 import { TOKEN_KEY, ADMIN_USER_KEY, ADMIN_TS_KEY, ADMIN_WARNED_KEY, GAPS_SNAPSHOT_KEY, TOTAL_POSTAL_PAGES } from './types';
-import { parseV, parseHours, parseLevels, parseAudit, dayKey, weekStart, normalizeZone, alertZoneKeys, extractFnError, gapZones, newGapKeys, orphanZones, errMsg } from './helpers';
+import { parseV, parseHours, parseAudit, dayKey, weekStart, normalizeZone, alertZoneKeys, extractFnError, gapZones, newGapKeys, orphanZones, errMsg } from './helpers';
 import { formatClockTime, madridDateKey } from '../../utils/date';
 import { CI_CACHE_KEY } from './CiStatus';
 import { useTestSelects } from './useTestSelects';
+import { useAdminLoaders } from './useAdminLoaders';
+import { useAdminConfig } from './useAdminConfig';
+import { useAdminTests } from './useAdminTests';
 
 /** Estado y lógica del panel de administración (extraído de AdminPage). */
 export function useAdminState() {
@@ -28,24 +31,8 @@ export function useAdminState() {
     const [tab, setTab] = useState<Tab>('panel');
     // Pestañas ya cargadas con marca de tiempo: el TTL evita servir datos
     // caducos al re-entrar en una pestaña (antes era un Set que nunca expiraba).
-    const loaded = useRef<Map<string, number>>(new Map());
-    // Cargas en curso: evita peticiones duplicadas (auto-refresco solapado,
-    // doble lanzamiento desde el buscador global, CP descargándose 2 veces…)
-    const inFlight = useRef<Set<string>>(new Set());
-    const LOADED_TTL = 5 * 60 * 1000;
-    const LOADED_TTL_POSTAL = 10 * 60 * 1000; // la base de CP son 38 páginas
-    const isFresh = (key: string) => {
-        const t = loaded.current.get(key);
-        if (t === undefined) return false;
-        return Date.now() - t < (key === 'postal' ? LOADED_TTL_POSTAL : LOADED_TTL);
-    };
-    const markLoaded = (key: string) => { loaded.current.set(key, Date.now()); };
-    const beginLoad = (key: string) => {
-        if (inFlight.current.has(key)) return false;
-        inFlight.current.add(key);
-        return true;
-    };
-    const endLoad = (key: string) => { inFlight.current.delete(key); };
+    const loaders = useAdminLoaders();
+    const { loaded, inFlight, isFresh, markLoaded, beginLoad, endLoad, clearLoads } = loaders;
     const [toast, setToast] = useState<{ type: 'ok' | 'err' | 'warn'; msg: string } | null>(null);
 
     // Panel
@@ -99,27 +86,7 @@ export function useAdminState() {
     const [postalModal, setPostalModal] = useState<{ cp: string; zone: string; prov: string; isNew: boolean; customZone?: boolean } | null>(null);
     const [postalSaving, setPostalSaving] = useState(false);
 
-    // Config
-    const [cfg, setCfg] = useState<Record<string, string>>({});
-    const [cfgLoading, setCfgLoading] = useState(false);
-    // Si la carga falla y `cfg` queda vacío, NO se pinta el formulario:
-    // parecerían valores reales los del estado por defecto
-    const [cfgError, setCfgError] = useState<string | null>(null);
-    // Campos del borrador con cambios sin guardar (bloquean el auto-refresco)
-    const [dirtyFields, setDirtyFields] = useState<Set<string>>(new Set());
-    const [savingBlock, setSavingBlock] = useState<string | null>(null);
-    const dirtyRef = useRef(false);
-    useEffect(() => { dirtyRef.current = dirtyFields.size > 0; }, [dirtyFields]);
-    const markDirty = (f: string) => setDirtyFields(prev => { const n = new Set(prev); n.add(f); return n; });
-    const clearDirty = (fs: string[]) => setDirtyFields(prev => { const n = new Set(prev); fs.forEach(f => n.delete(f)); return n; });
 
-    // Tests
-    const [testResult, setTestResult] = useState<Record<string, { loading: boolean; ok?: boolean; msg: string }>>({});
-    const [workerLoading, setWorkerLoading] = useState(false);
-    const [workerError, setWorkerError] = useState<string | null>(null);
-    const [workerAlerts, setWorkerAlerts] = useState<WeatherAlert[]>([]);
-    const [workerUsers, setWorkerUsers] = useState<WorkerUser[]>([]);
-    const [nationalPrediction, setNationalPrediction] = useState<string>('Cargando...');
 
     // Tendencias (30 días) + ficha de usuario + buscador global
     const [logs30, setLogs30] = useState<NotifLog[]>([]);
@@ -136,25 +103,10 @@ export function useAdminState() {
     // A1 · preview de destinatarios de una alerta
     const [previewAlert, setPreviewAlert] = useState<WeatherAlert | null>(null);
 
-    // C2 · borrador editable de la configuración (sin getElementById)
-    const [cfgDraft, setCfgDraft] = useState({
-        tgHours: '', tgLevels: ['red', 'orange'] as string[],
-        aemetInterval: '15', aemetRetry: '2',
-        dailyTime: '', supportEmail: '',
-    });
 
     // C2 · selects controlados de la pestaña Tests
     const testSel = useTestSelects();
 
-    // C2 · rellena el borrador de configuración a partir de los valores cargados
-    const syncCfgDraft = (c: Record<string, string>) => setCfgDraft({
-        tgHours: parseHours(c.telegram_summary_hours ?? '', [9, 17]).join(', '),
-        tgLevels: parseLevels(c.telegram_summary_levels ?? ''),
-        aemetInterval: String(c.aemet_check_interval_minutes || '15'),
-        aemetRetry: String(c.aemet_retry_delay_seconds || '2'),
-        dailyTime: c.daily_forecast_time || '',
-        supportEmail: c.support_email || '',
-    });
 
     /* ── Confirmaciones estilizadas (sustituyen a window.confirm) ── */
     const [confirmReq, setConfirmReq] = useState<ConfirmRequest | null>(null);
@@ -193,55 +145,6 @@ export function useAdminState() {
         setToast({ type, msg });
         window.setTimeout(() => setToast(null), 3800);
     };
-
-    // `goto` se define más abajo y cambia en cada render; los efectos lo leen
-    // a través de una ref estable para no invalidar sus dependencias.
-    const gotoRef = useRef<(t: Tab, force?: boolean) => void>(() => {});
-
-    useEffect(() => {
-        if (token) { loaded.current.clear(); gotoRef.current('panel', true); }
-    }, [token]);
-
-    // Aviso de caducidad: el token HMAC del panel vive 12 h; avisamos 1 h antes
-    useEffect(() => {
-        if (!token) return undefined;
-        const check = () => {
-            const ts = Number(sessionStorage.getItem(ADMIN_TS_KEY) || 0);
-            if (!ts) return;
-            if (Date.now() - ts > 11 * 3600 * 1000 && !sessionStorage.getItem(ADMIN_WARNED_KEY)) {
-                sessionStorage.setItem(ADMIN_WARNED_KEY, '1');
-                notify('err', 'La sesión del panel caduca en ~1 hora. Guarda tu trabajo: podrás volver a entrar con tus credenciales.');
-            }
-        };
-        check();
-        const iv = window.setInterval(check, 5 * 60 * 1000);
-        return () => window.clearInterval(iv);
-    }, [token]);
-
-    // A2 · auto-refresco: recarga la pestaña activa cada 2 min si la pestaña del
-    // navegador está visible. Se salta cuando molestaría: mientras se escribe en
-    // un campo, con un modal abierto, en Configuración con cambios sin guardar y
-    // en Códigos Postales (descarga de 38 páginas ? solo manual).
-    useEffect(() => {
-        if (!token || !autoRefresh) return undefined;
-        const refresh = () => {
-            if (document.hidden) return;
-            const ae = document.activeElement as HTMLElement | null;
-            if (ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return;
-            if (postalModal || previewAlert || selUser || confirmReq) return;
-            if (tab === 'codigos') return;
-            if (tab === 'config' && dirtyRef.current) return;
-            // Si la carga anterior sigue corriendo, nos saltamos este tick:
-            // refrescar en paralelo duplicaba peticiones (p. ej. las 38 páginas de CP)
-            if (inFlight.current.size > 0) return;
-            gotoRef.current(tab, true);
-            setLastRefresh(new Date());
-        };
-        const iv = window.setInterval(refresh, 2 * 60 * 1000);
-        const onVis = () => { if (!document.hidden) refresh(); };
-        document.addEventListener('visibilitychange', onVis);
-        return () => { window.clearInterval(iv); document.removeEventListener('visibilitychange', onVis); };
-    }, [token, autoRefresh, tab, postalModal, previewAlert, selUser, confirmReq]);
 
     const invoke = async (fn: string, body: Record<string, unknown>) => {
         // Timeout de 30 s: si una Edge Function se cuelga, antes el spinner
@@ -294,6 +197,72 @@ export function useAdminState() {
         alertsCache.current = { key: 'active-500', t: Date.now(), data };
         return data;
     };
+
+    /* Dominios extraídos: configuración y tests */
+    const config = useAdminConfig({ callWorker, notify, loaders });
+    const {
+        cfg, setCfg, cfgLoading, setCfgLoading, cfgError, setCfgError,
+        dirtyFields, setDirtyFields, dirtyRef, markDirty, clearDirty,
+        savingBlock, setSavingBlock, cfgDraft, setCfgDraft, syncCfgDraft,
+        auditRef, auditChain, logAudit,
+        loadConfig, saveRawConfig, saveConfigValues, resetConfig,
+    } = config;
+
+    const tests = useAdminTests({ callWorker, callApi, fetchActiveAlerts, alerts, users, testSel, loaders });
+    const {
+        testResult, setTestResult, workerLoading, setWorkerLoading, workerError, setWorkerError,
+        workerAlerts, setWorkerAlerts, workerUsers, setWorkerUsers, nationalPrediction, setNationalPrediction,
+        loadWorkerData, runTest, runSupabaseConnTest, runAemetConnTest, resetTests,
+    } = tests;
+
+    // `goto` se define más abajo y cambia en cada render; los efectos lo leen
+    // a través de una ref estable para no invalidar sus dependencias.
+    const gotoRef = useRef<(t: Tab, force?: boolean) => void>(() => {});
+
+    useEffect(() => {
+        if (token) { clearLoads(); gotoRef.current('panel', true); }
+    }, [token, clearLoads]);
+
+    // Aviso de caducidad: el token HMAC del panel vive 12 h; avisamos 1 h antes
+    useEffect(() => {
+        if (!token) return undefined;
+        const check = () => {
+            const ts = Number(sessionStorage.getItem(ADMIN_TS_KEY) || 0);
+            if (!ts) return;
+            if (Date.now() - ts > 11 * 3600 * 1000 && !sessionStorage.getItem(ADMIN_WARNED_KEY)) {
+                sessionStorage.setItem(ADMIN_WARNED_KEY, '1');
+                notify('err', 'La sesión del panel caduca en ~1 hora. Guarda tu trabajo: podrás volver a entrar con tus credenciales.');
+            }
+        };
+        check();
+        const iv = window.setInterval(check, 5 * 60 * 1000);
+        return () => window.clearInterval(iv);
+    }, [token]);
+
+    // A2 · auto-refresco: recarga la pestaña activa cada 2 min si la pestaña del
+    // navegador está visible. Se salta cuando molestaría: mientras se escribe en
+    // un campo, con un modal abierto, en Configuración con cambios sin guardar y
+    // en Códigos Postales (descarga de 38 páginas ? solo manual).
+    useEffect(() => {
+        if (!token || !autoRefresh) return undefined;
+        const refresh = () => {
+            if (document.hidden) return;
+            const ae = document.activeElement as HTMLElement | null;
+            if (ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return;
+            if (postalModal || previewAlert || selUser || confirmReq) return;
+            if (tab === 'codigos') return;
+            if (tab === 'config' && dirtyRef.current) return;
+            // Si la carga anterior sigue corriendo, nos saltamos este tick:
+            // refrescar en paralelo duplicaba peticiones (p. ej. las 38 páginas de CP)
+            if (inFlight.current.size > 0) return;
+            gotoRef.current(tab, true);
+            setLastRefresh(new Date());
+        };
+        const iv = window.setInterval(refresh, 2 * 60 * 1000);
+        const onVis = () => { if (!document.hidden) refresh(); };
+        document.addEventListener('visibilitychange', onVis);
+        return () => { window.clearInterval(iv); document.removeEventListener('visibilitychange', onVis); };
+    }, [token, autoRefresh, tab, postalModal, previewAlert, selUser, confirmReq, dirtyRef, inFlight]);
 
     /* ── PANEL ── */
     const loadPanel = async (force = false) => {
@@ -574,262 +543,6 @@ export function useAdminState() {
             (p.province || '').toLowerCase().includes(q));
     }, [postal, postalSearch]);
 
-    /* ── CONFIG ── */
-    const loadConfig = async (force = false) => {
-        if (isFresh('config') && !force) return;
-        if (!beginLoad('config')) return;
-        setCfgLoading(true);
-        setCfgError(null);
-        try {
-            const data = await callWorker({ action: 'get-config' });
-            setCfg(data.config || {});
-            auditRef.current = parseAudit(data.config?.admin_audit_log);
-            // No pisamos el borrador si hay cambios sin guardar (p. ej. por auto-refresco)
-            if (!dirtyRef.current) syncCfgDraft(data.config || {});
-            markLoaded('config');
-        } catch (err) {
-            const msg = errMsg(err, 'Error cargando configuración');
-            setCfgError(msg); notify('err', msg);
-        }
-        finally { setCfgLoading(false); endLoad('config'); }
-    };
-
-    /** Guarda una clave; devuelve true/false y avisa del error en pantalla. */
-    const saveRawConfig = async (key: string, value: string) => {
-        try {
-            await callWorker({ action: 'save-config', key, value });
-            setCfg(prev => ({ ...prev, [key]: value }));
-            return true;
-        } catch (err) {
-            notify('err', `No se pudo guardar "${key}": ${errMsg(err, 'error de conexión')}`);
-            return false;
-        }
-    };
-
-    // Registro de auditoría: se encadena en serie para que dos acciones seguidas
-    // no se pisen (antes cada entrada leía `cfg` en crudo y la segunda pisaba a
-    // la primera porque ninguna esperaba a guardar la anterior)
-    const auditRef = useRef<AuditEntry[] | null>(null);
-    const auditChain = useRef<Promise<void>>(Promise.resolve());
-    const logAudit = (what: string) => {
-        const entry: AuditEntry = { t: new Date().toISOString(), who: sessionStorage.getItem(ADMIN_USER_KEY) || 'admin', what };
-        auditChain.current = auditChain.current.then(async () => {
-            const base = auditRef.current ?? parseAudit(cfg.admin_audit_log);
-            const next = [entry, ...base].slice(0, 100);
-            auditRef.current = next;
-            await saveRawConfig('admin_audit_log', JSON.stringify(next));
-        });
-    };
-
-    /**
-     * Guarda un bloque de configuración con feedback (spinner + toast),
-     * y si algo falla hace rollback de las claves ya escritas para no
-     * dejar la configuración guardada a medias.
-     */
-    const saveConfigValues = async (
-        entries: [string, string][],
-        okMsg = '¡Guardado!',
-        block?: string,
-        dirtyKeys: string[] = [],
-    ) => {
-        if (block) setSavingBlock(block);
-        const prev: Record<string, string> = {};
-        const written: string[] = [];
-        try {
-            for (const [k, v] of entries) {
-                prev[k] = cfg[k] ?? '';
-                await callWorker({ action: 'save-config', key: k, value: v });
-                written.push(k);
-                setCfg(p => ({ ...p, [k]: v }));
-            }
-            clearDirty(dirtyKeys);
-            logAudit(`Configuración actualizada: ${entries.map(e => e[0]).join(', ')}`);
-            notify('ok', okMsg);
-            return true;
-        } catch (err) {
-            // Rollback best-effort de lo que ya se había escrito
-            for (const k of written) {
-                try {
-                    await callWorker({ action: 'save-config', key: k, value: prev[k] ?? '' });
-                    setCfg(p => ({ ...p, [k]: prev[k] ?? '' }));
-                } catch { /* sin red no hay rollback: se avisa abajo */ }
-            }
-            const saved = written.length > 0 ? ` Se revirtieron ${written.length} cambio${written.length > 1 ? 's' : ''}.` : '';
-            notify('err', `${errMsg(err, 'Error al guardar')}.${saved}`);
-            return false;
-        } finally {
-            if (block) setSavingBlock(null);
-        }
-    };
-
-    /* ── TESTS ── */
-    const loadWorkerData = async (force = false) => {
-        if (isFresh('tests') && !force) return;
-        if (!beginLoad('tests')) return;
-        setWorkerLoading(true);
-        setWorkerError(null);
-        try {
-            const [alertsRes, usersRes, predRes] = await Promise.allSettled([
-                fetchActiveAlerts(force),
-                callWorker({ action: 'get-users' }),
-                callWorker({ action: 'run-test', path: '/test-national-prediction' }),
-            ]);
-
-            let fAlerts: WeatherAlert[] = [];
-            if (alertsRes.status === 'fulfilled' && Array.isArray(alertsRes.value.alerts) && alertsRes.value.alerts.length > 0) {
-                fAlerts = alertsRes.value.alerts;
-            } else if (alerts.length > 0) {
-                fAlerts = alerts;
-            } else {
-                try {
-                    const recent = await callWorker({ action: 'get-weather-alerts', params: { limit: '50' } });
-                    if (recent.alerts?.length) fAlerts = recent.alerts;
-                } catch { /* ignore */ }
-            }
-            setWorkerAlerts(fAlerts);
-
-            let fUsers: WorkerUser[] = [];
-            if (usersRes.status === 'fulfilled' && Array.isArray(usersRes.value.users) && usersRes.value.users.length > 0) {
-                fUsers = usersRes.value.users;
-            } else if (users.length > 0) {
-                fUsers = users.map(u => ({ id: u.id, email: u.email }));
-            }
-            setWorkerUsers(fUsers);
-
-            // Preseleccionar valores por defecto para que los selects nunca queden vacíos
-            const firstAlert = fAlerts[0];
-            if (firstAlert) {
-                const firstAlertId = firstAlert.aemet_id || firstAlert.id;
-                testSel.ensure('info-id', firstAlertId);
-                testSel.ensure('email-id', firstAlertId);
-                testSel.ensure('push-id', firstAlertId);
-            }
-            if (fUsers.length > 0) {
-                const firstUserWithEmail = fUsers.find(u => u.email)?.email || '';
-                const firstUserId = fUsers[0]?.id;
-                if (firstUserWithEmail) {
-                    testSel.ensure('email-to', firstUserWithEmail);
-                    testSel.ensure('map-to', firstUserWithEmail);
-                }
-                if (firstUserId) {
-                    testSel.ensure('push-user', firstUserId);
-                }
-            }
-
-            setNationalPrediction(predRes.status === 'fulfilled'
-                ? (predRes.value.data?.text || predRes.value.text || 'Sin datos')
-                : 'Error cargando la predicción nacional');
-
-            // Si fallaron las tres fuentes y no hay datos previos, avisamos en
-            // pantalla (antes los selects quedaban con "No hay datos disponibles"
-            // sin explicar por qué)
-            const allFailed = alertsRes.status === 'rejected' && usersRes.status === 'rejected' && predRes.status === 'rejected';
-            if (allFailed && fAlerts.length === 0 && fUsers.length === 0) {
-                setWorkerError('No se pudieron cargar los datos de tests (alertas, usuarios y predicción nacional). Comprueba la conexión y reintenta.');
-            } else {
-                markLoaded('tests');
-            }
-        } catch (err) {
-            setWorkerError(errMsg(err, 'Error cargando los datos de tests'));
-        } finally { setWorkerLoading(false); endLoad('tests'); }
-    };
-
-    const runTest = async (id: string, path: string, params?: Record<string, string>, showImage = false) => {
-        setTestResult(prev => ({ ...prev, [id]: { loading: true, msg: 'Ejecutando...' } }));
-        try {
-            const data = await callWorker({ action: 'run-test', path, params });
-            const innerData = data.data;
-            const isInnerError = innerData && typeof innerData === 'object' && (
-                innerData.success === false ||
-                innerData.ok === false ||
-                Boolean(innerData.error)
-            );
-            const isSuccess = Boolean(data.success && !isInnerError && (!data.status || data.status < 400));
-
-            const imgUrl = showImage && (
-                (typeof innerData?.url === 'string' && innerData.url) ||
-                (typeof innerData?.imageUrl === 'string' && innerData.imageUrl) ||
-                (typeof innerData?.image_url === 'string' && innerData.image_url) ||
-                (typeof innerData?.mapUrl === 'string' && innerData.mapUrl) ||
-                (typeof data.text === 'string' && (data.text.startsWith('http') || data.text.startsWith('data:image/')) && data.text.trim())
-            );
-
-            if (imgUrl) {
-                setTestResult(prev => ({ ...prev, [id]: { loading: false, ok: true, msg: imgUrl } }));
-            } else {
-                const pretty = innerData ? JSON.stringify(innerData, null, 2) : (data.text || (isSuccess ? 'OK' : 'Error en la respuesta'));
-                setTestResult(prev => ({ ...prev, [id]: { loading: false, ok: isSuccess, msg: pretty } }));
-            }
-        } catch (err) {
-            setTestResult(prev => ({ ...prev, [id]: { loading: false, ok: false, msg: errMsg(err, 'Error') } }));
-        }
-    };
-
-    const runSupabaseConnTest = async () => {
-        setTestResult(prev => ({ ...prev, 'supabase-conn': { loading: true, msg: 'Probando conexión con Supabase...' } }));
-        try {
-            const start = performance.now();
-            const data = await callApi({ action: 'list' });
-            const elapsed = Math.round(performance.now() - start);
-            const userCount = Array.isArray(data.users) ? data.users.length : 0;
-            const verified = data.stats?.verified ?? 0;
-            setTestResult(prev => ({
-                ...prev,
-                'supabase-conn': {
-                    loading: false,
-                    ok: true,
-                    msg: `Conexión con Supabase OK (${elapsed} ms)\n\n• Base de datos (Postgres): Accesible\n• Auth Admin API: Accesible\n• Total usuarios: ${userCount}\n• Verificados: ${verified}`,
-                },
-            }));
-        } catch (err) {
-            setTestResult(prev => ({
-                ...prev,
-                'supabase-conn': {
-                    loading: false,
-                    ok: false,
-                    msg: `Fallo de conexión con Supabase: ${errMsg(err, 'Error desconocido')}`,
-                },
-            }));
-        }
-    };
-
-    /* La comprobación de AEMET pasa por el Worker (clave del servidor):
-       la clave ya no vive en el bundle del navegador (deuda técnica cerrada). */
-    const runAemetConnTest = async () => {
-        setTestResult(prev => ({ ...prev, 'aemet-conn': { loading: true, msg: 'Consultando API OpenData de AEMET (desde el Worker)...' } }));
-        try {
-            const data = await callWorker({ action: 'run-test', path: '/test-national-prediction' });
-            const inner = data?.data as { success?: boolean; text?: string; message?: string } | undefined;
-            const text = (inner && typeof inner.text === 'string' && inner.text) || (typeof data?.text === 'string' ? data.text : '');
-            const failed = !data?.success || (inner && inner.success === false) || !text;
-            if (failed) {
-                const detail = (inner && inner.message) || data?.text || `Respuesta inesperada (HTTP ${data?.status ?? 's/d'})`;
-                setTestResult(prev => ({
-                    ...prev,
-                    'aemet-conn': { loading: false, ok: false, msg: `AEMET no respondió correctamente:\n\n${detail}` },
-                }));
-                return;
-            }
-            setTestResult(prev => ({
-                ...prev,
-                'aemet-conn': {
-                    loading: false,
-                    ok: true,
-                    msg: `Conexión con AEMET OK (vía Worker, clave en el servidor)\n\n• Clave API: válida\n• Predicción nacional descargada: ${text.length} caracteres`,
-                },
-            }));
-        } catch (err) {
-            setTestResult(prev => ({
-                ...prev,
-                'aemet-conn': {
-                    loading: false,
-                    ok: false,
-                    msg: `Error al conectar con AEMET: ${errMsg(err, 'Error de red')}`,
-                },
-            }));
-        }
-    };
-
     const logout = (reason?: string) => {
         // Revoca el token en el servidor (fire-and-forget): admin-api y
         // admin-worker dejan de aceptarlo al instante; si la llamada falla,
@@ -844,15 +557,14 @@ export function useAdminState() {
         sessionStorage.removeItem(CI_CACHE_KEY);
         setToken(null);
         // Limpia todo el estado de la sesión anterior (evita parpadeos al reentrar)
-        loaded.current.clear();
+        clearLoads();
         alertsCache.current = null;
         setUsers([]); setStats(null); setUsersError(null);
         setAlerts([]); setWStats({ extreme: 0, severe: 0, moderate: 0, minor: 0, total: 0 });
         setLogs([]); setLStats({ email: 0, telegram: 0, push: 0, total: 0 }); setLogs30([]);
         setMapAlerts([]); setPostal([]); setPostalFailed(0); setPostalSearch('');
-        setCfg({}); setCfgDraft({ tgHours: '', tgLevels: ['red', 'orange'], aemetInterval: '15', aemetRetry: '2', dailyTime: '', supportEmail: '' });
-        setDirtyFields(new Set()); setSavingBlock(null); setPanelError(null);
-        setTestResult({}); setWorkerAlerts([]); setWorkerUsers([]); setNationalPrediction('Cargando...');
+        resetConfig(); setPanelError(null);
+        resetTests();
         setSelUser(null); setGSearch(''); setGOpen(false); setPreviewAlert(null); setPostalModal(null);
         // Filtros, búsquedas y selects de la pestaña anterior
         setWForm({ severity: '', area: '', active: 'true', limit: '100' });
@@ -865,7 +577,6 @@ export function useAdminState() {
         setWorkerError(null); setWorkerLoading(false);
         // Inventario de zonas sin CP de la sesión anterior
         setGapActive([]); setGapArchived([]); setGapsError(null); setGapSearch('');
-        auditRef.current = null; auditChain.current = Promise.resolve();
         testSel.reset();
         setLastRefresh(null);
         setUsername(''); setPassword('');
@@ -1169,8 +880,6 @@ export function useAdminState() {
         setTab,
         loaded,
         inFlight,
-        LOADED_TTL,
-        LOADED_TTL_POSTAL,
         isFresh,
         markLoaded,
         beginLoad,
@@ -1253,8 +962,7 @@ export function useAdminState() {
         setCfgError,
         dirtyFields,
         setDirtyFields,
-        savingBlock,
-        setSavingBlock,
+        savingBlock, setSavingBlock,
         dirtyRef,
         markDirty,
         clearDirty,

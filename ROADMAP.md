@@ -53,11 +53,9 @@ Sin pendientes abiertos.
 
 ## Deuda técnica abierta
 
-| Ítem | Detalle | Prioridad |
-|---|---|---|
-| Baseline `0001` no es `pg_dump` | Verificado contra producción (columnas, tipos, defaults, índices, RLS), pero sin prueba de restauración completa desde cero. | P2 |
-| `useAdminState.ts` | Hook de lógica del panel admin en un solo archivo (1.358 líneas, sin JSX); candidato a partir por dominio si vuelve a crecer. | P2 |
-| `worker/src/pages/dashboard.ts` | Plantilla HTML del dashboard del Worker (951 líneas, sin lógica de negocio). | P3 |
+Sin deuda técnica abierta a 2026-12-31. Lo completado queda registrado en [CHANGELOG.md](CHANGELOG.md).
+
+- **Baseline `0001`**: sigue siendo una reconstrucción SQL verificada contra producción (no un `pg_dump`). El procedimiento para generar el dump real, contrastarlo y probar una restauración completa desde cero está documentado en [supabase/migrations/README.md](supabase/migrations/README.md); requiere Docker/Podman o credenciales de producción y se ejecuta manualmente.
 
 ## Cómo usar este archivo
 

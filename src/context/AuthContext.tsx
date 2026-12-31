@@ -4,6 +4,7 @@ import type { UserData } from '../types';
 import { getUserProfile } from '../services/userService';
 import { AuthContext } from './auth-context';
 import { logger } from '../utils/logger';
+import { WORKER_BASE_URL } from '../lib/runtime';
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const [user, setUser] = useState<UserData | null>(null);
@@ -167,7 +168,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
         // 2) Fallback: Worker de Cloudflare (plantilla de correo propia)
         logger.warn('resetPasswordForEmail falló, probando el Worker:', error.message);
-        const response = await fetch('https://aemet-supabase-service.alertasmeteo.workers.dev/api/send-recovery-email', {
+        const response = await fetch(`${WORKER_BASE_URL}/api/send-recovery-email`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

@@ -8,6 +8,7 @@ import type { Env } from './env';
 import type { AlertRow } from './types';
 import { SEVERITY_PILL_COLORS, severityEs } from './severity';
 import { fmtMadridLongDateTime } from './date';
+import { appUrl as resolveAppUrl, DEFAULT_APP_URL } from './origins';
 
 /** Transportador Gmail reutilizable (equivalente a host smtp.gmail.com:465),
     con timeouts para no colgar si SMTP no responde. */
@@ -43,7 +44,7 @@ async function hmacHex(secret: string, message: string): Promise<string> {
 /** URL de `/unsubscribe` con token firmado y caducidad. Si falta el secret
     se devuelve sin token (la página mostrará el formulario con contraseña). */
 export async function buildUnsubscribeUrl(email: string, env: Env): Promise<string> {
-    const base = `https://alertasmeteo.vercel.app/unsubscribe?email=${encodeURIComponent(email)}`;
+    const base = `${resolveAppUrl(env)}/unsubscribe?email=${encodeURIComponent(email)}`;
     if (!env.UNSUBSCRIBE_SECRET) return base;
     const exp = Math.floor(Date.now() / 1000) + UNSUB_TTL_SECONDS;
     const sig = await hmacHex(env.UNSUBSCRIBE_SECRET, `${email.toLowerCase().trim()}|${exp}`);
@@ -86,7 +87,7 @@ export function maButton(href: string, label: string): string {
 }
 
 export function maPage(title: string, content: string, opts: { appUrl?: string | undefined; unsubscribe?: string | undefined } = {}): string {
-    const appUrl = opts.appUrl || 'https://alertasmeteo.vercel.app'
+    const appUrl = opts.appUrl || DEFAULT_APP_URL
     const unsub = opts.unsubscribe ? `
             <p style="margin:14px 0 0;font-size:12.5px;color:#64748b;line-height:1.6;">
                 ¿Ya no deseas recibir estos correos?

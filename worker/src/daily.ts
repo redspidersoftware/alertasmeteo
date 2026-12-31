@@ -5,6 +5,7 @@ import { fetchAemetFullPrediction, getActiveAlertsMapUrl } from './maps';
 import { maPage, MA_FONT, maEscape, getMailTransport, maPill, maButton } from './emails';
 import { fmtMadridDate, fmtMadridTimeLong, madridOffsetMs, ymdMadrid } from './date';
 import { errMsg } from './errors';
+import { appUrl, appDisplayUrl } from './origins';
 
 export async function sendDailyForecastsToAll(env: Env, channel: string = 'all'): Promise<{ success: boolean, message?: string, count?: number }> {
     console.log(`[DailyAutomation] Starting daily forecast distribution (Channel: ${channel})...`);
@@ -46,7 +47,7 @@ export async function sendDailyForecastsToAll(env: Env, channel: string = 'all')
 
         const caption = `☀️ *PREVISIÓN DIARIA AEMET (${dateStr})*\n\n` +
             `🔹 *Fenómenos Significativos:*\n${fenomenos}\n\n` +
-            `🌍 Gestiona tu suscripción: alertasmeteo.vercel.app`;
+            `🌍 Gestiona tu suscripción: ${appDisplayUrl(env)}`;
         const finalCaption = caption.length > 1000 ? caption.substring(0, 997) + "..." : caption;
 
         let sentCount = 0;
@@ -218,7 +219,7 @@ export async function sendDailySummary(env: Env): Promise<{ success: boolean, me
         <pre style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;white-space:pre-wrap;font-size:13.5px;color:#334155;line-height:1.6;margin:0;font-family:${MA_FONT};">${maEscape(userDetails)}</pre>
 
         <p style="color:#94a3b8;font-size:12.5px;margin:22px 0 0;">Generado automáticamente por MeteoAlerta Service.</p>
-    `, { appUrl: 'https://alertasmeteo.vercel.app' })
+    `, { appUrl: appUrl(env) })
 
     // Send Email
     const transporter = getMailTransport(env);
@@ -270,15 +271,15 @@ export async function sendTestMapEmail(testEmail: string, origin: string, env: E
             ${maPill('🟡 Amarillo (Moderado)', '#fef9c3', '#a16207')}
         </div>
 
-        ${maButton('https://alertasmeteo.vercel.app/', 'Ver mapa interactivo en vivo')}
+        ${maButton(appUrl(env) + '/', 'Ver mapa interactivo en vivo')}
 
         <p style="color:#94a3b8;font-size:12.5px;margin:16px 0 0;line-height:1.6;">Nota: las ubicaciones en el mapa son representaciones aproximadas por provincia o comunidad autónoma de la alerta original.</p>
-    `, { appUrl: 'https://alertasmeteo.vercel.app' })
+    `, { appUrl: appUrl(env) })
 
     const transporter = getMailTransport(env);
 
     try {
-        const textBody = `🗺️ Test: Mapa de Alertas AEMET\n\nEl mapa de alertas se ha generado correctamente. Por favor, abre este correo en un cliente compatible con HTML para ver el mapa de alertas.\n\nEnlace al mapa: https://alertasmeteo.vercel.app/`;
+        const textBody = `🗺️ Test: Mapa de Alertas AEMET\n\nEl mapa de alertas se ha generado correctamente. Por favor, abre este correo en un cliente compatible con HTML para ver el mapa de alertas.\n\nEnlace al mapa: ${appUrl(env)}/`;
         await transporter.sendMail({
             from: `"MeteoAlerta" <${env.GMAIL_USER}>`,
             to: testEmail,

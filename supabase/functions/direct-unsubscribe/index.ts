@@ -1,45 +1,19 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { corsFor, timingSafeEqual } from '../_shared/cors.ts'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.95.3'
+import { corsFor } from '../_shared/cors.ts'
 import { deleteAccount } from '../_shared/delete-account.ts'
 import { HttpError, toHttpError } from '../_shared/errors.ts'
+import { verifyUnsubscribeToken } from '../_shared/unsubscribe.ts'
 
 const UNSUBSCRIBE_SECRET = Deno.env.get('UNSUBSCRIBE_SECRET')
 
-/* Los enlaces ANTIGUOS (sin caducidad, formato `<hex>` puro) se aceptan solo
-   hasta esta fecha: quien recibió un correo antes del 2026-12-20 tiene margen
-   para darse de baja, pero el enlace no vale para siempre. Después → 401. */
-const LEGACY_ACCEPT_UNTIL = Date.parse('2027-03-21T00:00:00Z')
-
-async function verifyToken(email: string, token: string): Promise<boolean> {
-    if (!UNSUBSCRIBE_SECRET) return false
-    const key = await crypto.subtle.importKey(
-        "raw",
-        new TextEncoder().encode(UNSUBSCRIBE_SECRET),
-        { name: "HMAC", hash: "SHA-256" },
-        false,
-        ["sign"]
-    )
-    const norm = email.toLowerCase().trim()
-    const sign = async (msg: string): Promise<string> => {
-        const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(msg))
-        return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('')
-    }
-
-    // Formato nuevo (desde 2026-12-20): `<hex>.<exp>` → firma HMAC de
-    // "email|exp" y el enlace CADUCA (90 días). Lo generan el Worker
-    // (correos de alertas) y send-confirmation (email de confirmación).
-    const dot = token.lastIndexOf('.')
-    if (dot !== -1) {
-        const exp = Number(token.slice(dot + 1))
-        if (!Number.isFinite(exp) || exp * 1000 < Date.now()) return false
-        return timingSafeEqual(await sign(`${norm}|${exp}`), token.slice(0, dot))
-    }
-
-    // Formato antiguo (sin caducidad): solo por compatibilidad con los correos
-    // ya enviados y hasta LEGACY_ACCEPT_UNTIL; después se rechaza.
-    if (Date.now() > LEGACY_ACCEPT_UNTIL) return false
-    return timingSafeEqual(await sign(norm), token)
+/* Los enlaces antiguos (sin caducidad, formato `<hex>` puro) se aceptan solo
+   hasta LEGACY_ACCEPT_UNTIL (ver _shared/unsubscribe.ts): quien recibió un
+   correo antes del 2026-12-20 tiene margen para darse de baja, pero el enlace
+   no vale para siempre. Después → 401. */
+function verifyToken(email: string, token: string): Promise<boolean> {
+    if (!UNSUBSCRIBE_SECRET) return Promise.resolve(false)
+    return verifyUnsubscribeToken(email, token, UNSUBSCRIBE_SECRET)
 }
 
 serve(async (req: Request) => {

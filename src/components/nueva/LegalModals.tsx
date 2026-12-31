@@ -1,6 +1,7 @@
 import { useNueva } from './NuevaContext';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { APP_URL, APP_DISPLAY_URL } from '../../lib/runtime';
 
 export const LegalModals = () => {
   const { showToSModal, setShowToSModal, showPrivacyModal, setShowPrivacyModal, tosPanelRef, privacyPanelRef, closeToSModal, closePrivacyModal } = useNueva();
@@ -62,7 +63,7 @@ export const LegalModals = () => {
 
                 <p>
                   Por favor, lea atentamente estos Términos de Servicio (&ldquo;Términos&rdquo;) antes de utilizar el sitio web{' '}
-                  <a href="https://alertasmeteo.vercel.app" target="_blank" rel="noopener noreferrer" className="text-brand-ink font-bold hover:underline">alertasmeteo.vercel.app</a>{' '}
+                  <a href={APP_URL} target="_blank" rel="noopener noreferrer" className="text-brand-ink font-bold hover:underline">{APP_DISPLAY_URL}</a>{' '}
                   (el &ldquo;Servicio&rdquo;) operado por MeteoAlerta España (&ldquo;nosotros&rdquo;, &ldquo;nuestro&rdquo;).
                 </p>
                 <p>

@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.95.3'
 import { corsFor, timingSafeEqual } from '../_shared/cors.ts'
 import { cfgGet, cfgSet } from '../_shared/config.ts'
 import { HttpError, toHttpError } from '../_shared/errors.ts'

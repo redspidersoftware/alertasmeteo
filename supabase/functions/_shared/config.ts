@@ -7,7 +7,7 @@
    vacía y si una escritura falla se registra en el log — nunca rompemos
    la función por un problema de la BD. */
 
-import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.95.3'
 
 export type Admin = SupabaseClient
 

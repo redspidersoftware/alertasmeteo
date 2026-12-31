@@ -10,6 +10,7 @@ import { sendDailySummary, sendDailyForecastsToAll, sendTestMapEmail } from '../
 import { sendTestEmail } from '../senders';
 import { sendUserNotifications, sendTelegramSummary } from '../notifications';
 import { severityLabel, severityEmoji } from '../severity';
+import { appUrl } from '../origins';
 import { fmtMadridDate, fmtMadridTimeShort } from '../date';
 import { errMsg } from '../errors';
 
@@ -229,7 +230,7 @@ export async function handleTestRoutes(rc: RouteCtx): Promise<Response | null> {
             let successCount = 0;
             const pushMessage = {
                 data: {
-                    title, body, icon: '/icons/icon-192x192.png', badge: '/icons/icon-72x72.png', url: 'https://alertasmeteo.vercel.app/'
+                    title, body, icon: '/icons/icon-192x192.png', badge: '/icons/icon-72x72.png', url: appUrl(env) + '/'
                 }
             };
             const vapid = {

@@ -1,7 +1,6 @@
 import type { WeatherAlert, CapInfo, NationalPrediction } from '../types';
 import { logger } from '../utils/logger';
-
-const WORKER_BASE_URL = 'https://aemet-supabase-service.alertasmeteo.workers.dev';
+import { WORKER_BASE_URL } from '../lib/runtime';
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
 
 // ─── Tipos de Supabase ───────────────────────────────────────────────────────

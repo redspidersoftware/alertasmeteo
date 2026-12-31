@@ -6,6 +6,7 @@ import { sendWhatsAppMessageLegacy } from './daily';
 import { severityEmoji } from './severity';
 import { fmtMadridDate, fmtMadridLongDateTime } from './date';
 import { errMsg } from './errors';
+import { appUrl, appDisplayUrl } from './origins';
 
 export async function sendTestEmail(alertId: string, testEmail: string, env: Env): Promise<{ success: boolean, message: string }> {
     const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
@@ -28,7 +29,7 @@ export async function sendTestEmail(alertId: string, testEmail: string, env: Env
     const event = alert.event || 'Aviso';
 
     try {
-        const textBody = `[TEST] ⚠️ Alertas AEMET\n\nSe ha recibido una alerta de prueba: ${event} (${severity}) en ${alert.area_desc || 'tu zona'}.\n\nPara ver más detalles, accede a la web: https://alertasmeteo.vercel.app/`;
+        const textBody = `[TEST] ⚠️ Alertas AEMET\n\nSe ha recibido una alerta de prueba: ${event} (${severity}) en ${alert.area_desc || 'tu zona'}.\n\nPara ver más detalles, accede a la web: ${appUrl(env)}/`;
         await transporter.sendMail({
             from: `"MeteoAlerta" <${env.GMAIL_USER}>`,
             to: testEmail,
@@ -218,7 +219,7 @@ export async function sendIntegratedWhatsAppPrediction(phone: string, env: Env):
         const dateStr = fmtMadridDate(new Date());
         const caption = `☀️ *PREDICCIÓN NACIONAL AEMET (${dateStr})*\n\n` +
             `🔹 *Fenómenos Significativos:*\n${fenomenos}\n\n` +
-            `🌍 Alertas en tiempo real: alertasmeteo.vercel.app`;
+            `🌍 Alertas en tiempo real: ${appDisplayUrl(env)}`;
 
         const finalCaption = caption.length > 1000 ? caption.substring(0, 997) + "..." : caption;
         return await sendWhatsAppFile(phone, mapUrl, "mapa_alertas.png", finalCaption, env);

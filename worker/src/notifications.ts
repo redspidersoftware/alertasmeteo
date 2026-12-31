@@ -10,6 +10,7 @@ import type { Env } from './env';
 import type { AlertRow, NotificationLogRow, PushSubRow } from './types';
 import { getActiveAlertsMapUrl } from './maps';
 import { getMailTransport, buildUnsubscribeUrl, getGroupedAlertsHtml } from './emails';
+import { appUrl } from './origins';
 import { fmtMadridDateTime, fmtMadridLongDateTime } from './date';
 import { errMsg } from './errors';
 import {
@@ -376,7 +377,7 @@ export async function sendUserNotifications(rawAlerts: AlertRow[], env: Env) {
                 `----------------------------------------\n`;
         });
 
-        tgText += `\n🌍 <a href="https://alertasmeteo.vercel.app/">Ver mapa interactivo en vivo</a>`;
+        tgText += `\n🌍 <a href="${appUrl(env)}/">Ver mapa interactivo en vivo</a>`;
 
         try {
             // Enviar el mapa de la península (como en el reporte diario)

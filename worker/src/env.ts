@@ -21,4 +21,6 @@ export interface Env {
     SESSION_SECRET?: string;
     UNSUBSCRIBE_SECRET?: string; // Firma de los links de baja de los correos
     CORS_ORIGINS?: string; // Orígenes extra permitidos en CORS, separados por coma
+    APP_URL?: string; // URL pública del frontend (por defecto alertasmeteo.vercel.app)
+    WORKER_URL?: string; // URL pública de este Worker (por defecto workers.dev)
 }

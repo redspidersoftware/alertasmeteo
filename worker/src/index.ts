@@ -1,7 +1,7 @@
 import type { Env } from './env';
 import type { RouteCtx } from './routes/types';
 import type { ScheduledEvent, WorkerCtx } from './types';
-import { DAILY_FAILS_KEY } from './config';
+import { DAILY_FAILS_KEY, purgeExpiredRateLimitKeys, readCronConfig } from './config';
 import { corsHeadersFor, verifySessionToken, isAllowedOrigin, rateLimitHit } from './auth';
 import { createClient } from '@supabase/supabase-js';
 import { getDashboardHtml } from './pages/dashboard';
@@ -24,16 +24,21 @@ export default {
         // 1. Check dynamic cron interval
         try {
             const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
-            const { data: config, error: configError } = await supabase.from('app_config').select('key, value');
+            // Limpieza de contadores de rate-limit caducados (no bloquea el cron)
+            ctx.waitUntil(purgeExpiredRateLimitKeys(supabase)
+                .then(res => { if (res.deleted > 0) log.info('cron', 'rate-limit keys purged', { deleted: res.deleted, scanned: res.scanned }); })
+                .catch(e => log.warn('cron', 'rate-limit purge failed', { error: errMsg(e) })));
 
-            if (configError) {
-                log.error('cron', 'config fetch failed', { error: configError.message });
+            const cronCfg = await readCronConfig(supabase);
+
+            if (!cronCfg.ok) {
+                log.error('cron', 'config fetch failed');
                 // Fallback: run handleAlerts anyway (con lock y contadores de fallo)
                 ctx.waitUntil(runAlertsCheck(env).catch((e: { message?: string }) => log.error('cron', 'fallback check failed', { error: e?.message || String(e) })));
             } else {
-                const checkIntervalMin = parseInt(config?.find(r => r.key === 'aemet_check_interval_minutes')?.value || '15', 10);
-                const lastCheckTimeStr = config?.find(r => r.key === 'last_alerts_check_time')?.value || '0';
-                const lastCheckTime = parseInt(String(lastCheckTimeStr).replace(/^"|"$/g, ''), 10) || 0;
+                const config = cronCfg.config;
+                const checkIntervalMin = parseInt(config['aemet_check_interval_minutes'] || '15', 10);
+                const lastCheckTime = parseInt(config['last_alerts_check_time'] || '0', 10) || 0;
                 const nowMs = Date.now();
 
                 const timeSinceLastCheckMin = (nowMs - lastCheckTime) / (1000 * 60);
@@ -47,8 +52,8 @@ export default {
                 }
 
                 // 2. Dynamic Daily Forecast Check
-                const targetTime = config?.find(r => r.key === 'daily_forecast_time')?.value || '08:30';
-                const lastSentId = (config?.find(r => r.key === 'last_daily_sent_id')?.value || '').toString().replace(/^"|"$/g, '');
+                const targetTime = config['daily_forecast_time'] || '08:30';
+                const lastSentId = (config['last_daily_sent_id'] || '').toString();
 
                 const now = new Date();
                 const { hour, minute, day, month, year } = madridDateTimeParts(now);

@@ -1,10 +1,11 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.95.3'
 import { corsFor } from '../_shared/cors.ts'
 import { verifyToken } from '../_shared/admin-token.ts'
 import { HttpError, toHttpError } from '../_shared/errors.ts'
+import { resolveWorkerUrl } from '../_shared/origins.ts'
 
-const WORKER_URL = (Deno.env.get('WORKER_URL') || 'https://aemet-supabase-service.alertasmeteo.workers.dev').replace(/\/$/, '')
+const WORKER_URL = resolveWorkerUrl()
 const WORKER_USER = Deno.env.get('WORKER_USER')
 const WORKER_PASS = Deno.env.get('WORKER_PASS')
 

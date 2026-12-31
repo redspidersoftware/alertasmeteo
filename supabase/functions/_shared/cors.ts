@@ -9,13 +9,9 @@
    `Access-Control-Allow-Origin`, así que el navegador bloquea la respuesta
    para ese sitio. */
 
-export const ALLOWED_ORIGINS = new Set([
-    'https://alertasmeteo.vercel.app',
-    'https://www.alertasmeteo.vercel.app',
-    'https://aemet-supabase-service.alertasmeteo.workers.dev',
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-])
+import { ALLOWED_ORIGINS, resolveAppUrl } from './origins.ts'
+
+export { ALLOWED_ORIGINS }
 
 /** Cabeceras CORS para la respuesta: refleja el origen si está permitido. */
 export function corsFor(req: Request): Record<string, string> {
@@ -25,7 +21,10 @@ export function corsFor(req: Request): Record<string, string> {
         'Vary': 'Origin',
     }
     const origin = req.headers.get('Origin') || ''
-    const extra = (Deno.env.get('CORS_ORIGINS') || '').split(',').map(s => s.trim()).filter(Boolean)
+    const extra = [
+        resolveAppUrl(),
+        ...(Deno.env.get('CORS_ORIGINS') || '').split(',').map(s => s.trim()).filter(Boolean),
+    ]
     if (origin && (ALLOWED_ORIGINS.has(origin) || extra.includes(origin))) {
         headers['Access-Control-Allow-Origin'] = origin
     }

@@ -14,6 +14,8 @@ Se configuran en el archivo local `.env` (desarrollo) y en el dashboard de Verce
 | `VITE_SUPABASE_URL` | Sí | `https://xxxx.supabase.co` | URL del proyecto Supabase. |
 | `VITE_SUPABASE_ANON_KEY` | Sí | `eyJhbGciOi...` | Clave anónima pública de Supabase. |
 | `VITE_GITHUB_REPO` | No | `redspidersoftware/alertasmeteo` | Repo cuyo CI se muestra en el admin (pestaña Tests). Debe ser público para leer la API de GitHub sin token. |
+| `VITE_WORKER_URL` | No | `https://aemet-supabase-service.alertasmeteo.workers.dev` | URL base del Cloudflare Worker (ver `src/lib/runtime.ts`). Si se omite se usa producción. |
+| `VITE_APP_URL` | No | `https://alertasmeteo.vercel.app` | URL pública de la app para textos legales y enlaces. Si se omite se usa producción. |
 
 ### Archivo `.env.example`
 
@@ -62,7 +64,9 @@ Se configuran en **Supabase Dashboard → Edge Functions → Secrets** (o con `s
 |---|---|
 | `ADMIN_TOKEN_SECRET` | Mismo secreto que `admin-auth`. |
 | `ADMIN_USERNAME` | Mismo usuario que `admin-auth`. |
-| `WORKER_URL` | URL base del Worker (defecto: `https://aemet-supabase-service.alertasmeteo.workers.dev`). |
+| `WORKER_URL` | URL base del Worker (defecto: `https://aemet-supabase-service.alertasmeteo.workers.dev`, ver `supabase/functions/_shared/origins.ts`). |
+| `APP_URL` | URL pública del frontend para CORS y plantillas de correo (defecto: `https://alertasmeteo.vercel.app`). |
+| `CORS_ORIGINS` | Orígenes extra permitidos en CORS, separados por comas (opcional). |
 | `WORKER_USER` | Usuario para autenticarse en el Worker (`/login`). |
 | `WORKER_PASS` | Contraseña para autenticarse en el Worker. |
 
@@ -74,6 +78,8 @@ Se configuran en **Supabase Dashboard → Edge Functions → Secrets** (o con `s
 | `SMTP_PASS` | Contraseña SMTP. |
 | `UNSUBSCRIBE_SECRET` | Secreto HMAC para el link de baja en los correos. |
 | `SUPPORT_EMAIL` | Dirección de destino del soporte (defecto: `ochentainueve@gmail.com`). Puede ser sobrescrita por configuración del Worker. |
+| `APP_URL` | URL pública del frontend para los enlaces de los correos (defecto: `https://alertasmeteo.vercel.app`). |
+| `CORS_ORIGINS` | Orígenes extra permitidos en CORS, separados por comas (opcional). |
 | `WORKER_URL` / `WORKER_USER` / `WORKER_PASS` | Para invocar tests del Worker. |
 
 El link de baja que genera tiene la forma: `/unsubscribe?email=...&token=...`
@@ -95,6 +101,14 @@ El link de baja que genera tiene la forma: `/unsubscribe?email=...&token=...`
 ## Cloudflare Worker (fuera de este repo)
 
 El Worker `aemet-supabase-service` gestiona: ingesta de AEMET (cron), emails, Telegram, push y tests de servicios. Sus credenciales (usuario/contraseña del login) se guardan como secrets del Worker y se consumen desde `WORKER_USER`/`WORKER_PASS` en las Edge Functions.
+
+Variables opcionales del Worker (secrets/vars de Cloudflare, ver `worker/src/env.ts` y `worker/src/origins.ts`):
+
+| Variable | Defecto | Descripción |
+|---|---|---|
+| `APP_URL` | `https://alertasmeteo.vercel.app` | URL pública del frontend usada en enlaces de correos, Telegram y redirecciones de recuperación. |
+| `WORKER_URL` | `https://aemet-supabase-service.alertasmeteo.workers.dev` | URL pública del propio Worker. |
+| `CORS_ORIGINS` | — | Orígenes adicionales permitidos en CORS, separados por comas. |
 
 ---
 

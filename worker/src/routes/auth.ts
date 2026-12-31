@@ -7,6 +7,7 @@ import { getLoginHtml } from '../pages/login';
 import { getMailTransport, maPage, maEscape, maButton } from '../emails';
 import { log } from '../log';
 import { errMsg } from '../errors';
+import { appUrl } from '../origins';
 
 export async function handleAuthRoutes(rc: RouteCtx): Promise<Response | null> {
     const { request, pathname, env, origin, corsHeaders } = rc;
@@ -55,7 +56,7 @@ export async function handleAuthRoutes(rc: RouteCtx): Promise<Response | null> {
                     type: 'recovery',
                     email: email,
                     options: {
-                        redirectTo: 'https://alertasmeteo.vercel.app/'
+                        redirectTo: appUrl(env) + '/'
                     }
                 });
 
@@ -86,7 +87,7 @@ export async function handleAuthRoutes(rc: RouteCtx): Promise<Response | null> {
                     <div style="margin-top:18px;background:#fffbeb;border-left:3px solid #f59e0b;border-radius:0 10px 10px 0;padding:14px 16px;">
                         <p style="margin:0;font-size:13.5px;color:#92400e;line-height:1.6;">Si tú no has solicitado este cambio, puedes ignorar este correo de forma segura. Tu contraseña seguirá siendo la misma.</p>
                     </div>
-                `, { appUrl: 'https://alertasmeteo.vercel.app/' })
+                `, { appUrl: appUrl(env) + '/' })
 
                 await transporter.sendMail({
                     from: `"MeteoAlerta" <${env.GMAIL_USER}>`,

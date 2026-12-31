@@ -6,15 +6,16 @@ import { createClient } from '@supabase/supabase-js';
 import { postalCodesPageHtml } from '../pages/postalCodes';
 import { usersPageHtml } from '../pages/users';
 import { errMsg } from '../errors';
+import { listDashboardConfig } from '../config';
 
 export async function handleApiRoutes(rc: RouteCtx): Promise<Response | null> {
     const { request, url, pathname, env, corsHeaders } = rc;
         if (pathname === '/api/config') {
             const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
-            const { data: config, error } = await supabase.from('app_config').select('key, value');
+            const { data: config, error } = await listDashboardConfig(supabase);
             if (error) return new Response(JSON.stringify({ success: false, message: error.message }), { headers: { 'Content-Type': 'application/json' } });
 
-            const configObj = Object.fromEntries(config.map(r => [r.key, r.value]));
+            const configObj = Object.fromEntries((config ?? []).map(r => [r.key, r.value]));
             return new Response(JSON.stringify({ success: true, config: configObj }), { headers: { 'Content-Type': 'application/json' } });
         }
 

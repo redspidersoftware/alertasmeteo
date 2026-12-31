@@ -1,13 +1,16 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import nodemailer from "npm:nodemailer"
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import nodemailer from "npm:nodemailer@11.4.1"
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.95.3'
 import { corsFor, timingSafeEqual } from '../_shared/cors.ts'
+import { resolveAppUrl, resolveWorkerUrl } from '../_shared/origins.ts'
+import { contactHtml, preferencesHtml, testHtml } from '../_shared/email-templates.ts'
+import { generateUnsubscribeToken } from '../_shared/unsubscribe.ts'
 
 const SMTP_USER = Deno.env.get('SMTP_USER')
 const SMTP_PASS = Deno.env.get('SMTP_PASS')
 const UNSUBSCRIBE_SECRET = Deno.env.get('UNSUBSCRIBE_SECRET')
 const SUPPORT_EMAIL = Deno.env.get('SUPPORT_EMAIL') || 'ochentainueve@gmail.com'
-const WORKER_URL = (Deno.env.get('WORKER_URL') || 'https://aemet-supabase-service.alertasmeteo.workers.dev').replace(/\/$/, '')
+const WORKER_URL = resolveWorkerUrl()
 const WORKER_USER = Deno.env.get('WORKER_USER')
 const WORKER_PASS = Deno.env.get('WORKER_PASS')
 const ADMIN_PASS = Deno.env.get('ADMIN_PASS')
@@ -78,266 +81,6 @@ async function rateLimitEmail(admin: ReturnType<typeof serviceClient>, ip: strin
     }
 }
 
-const UNSUB_TTL_SECONDS = 90 * 24 * 60 * 60 // 90 días: el enlace caduca
-
-async function generateToken(email: string): Promise<string> {
-    const exp = Math.floor(Date.now() / 1000) + UNSUB_TTL_SECONDS
-    const key = await crypto.subtle.importKey(
-        "raw",
-        new TextEncoder().encode(UNSUBSCRIBE_SECRET),
-        { name: "HMAC", hash: "SHA-256" },
-        false,
-        ["sign"]
-    )
-    // Token con caducidad: `<hex>.<exp>` (firma de "email|exp"). Lo verifica
-    // la Edge Function `direct-unsubscribe`.
-    const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${email.toLowerCase().trim()}|${exp}`))
-    const hex = Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('')
-    return `${hex}.${exp}`
-}
-
-const escapeHtml = (v: string): string => String(v)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-
-/* ────────────────────────────────────────────────────────────
-   Plantillas HTML de correo (diseño responsive, estilos en línea
-   para compatibilidad con clientes de correo + @media para móvil).
-   ──────────────────────────────────────────────────────────── */
-
-const BRAND = {
-    name: 'MeteoAlerta',
-    tagline: 'Alertas meteorológicas en tiempo real',
-    primary: '#003f87',
-    accent: '#2563eb',
-    ink: '#1e293b',
-    muted: '#64748b',
-    light: '#f8fafc',
-    border: '#e2e8f0',
-}
-
-// Estilos globales: sólo clases para los media queries; el CSS crítico
-// va en línea en cada elemento por si el cliente bloquea <style>.
-const baseStyles = `
-    <style>
-        .ma-body { -webkit-text-size-adjust: 100%; }
-        @media (max-width: 480px) {
-            .ma-card { border-radius: 0 !important; border-left: none !important; border-right: none !important; }
-            .ma-pad { padding: 22px 18px !important; }
-            .ma-head { padding: 22px 18px !important; }
-            .ma-foot { padding: 18px 14px !important; }
-            .ma-btn a { display: block !important; width: 100% !important; box-sizing: border-box; text-align: center; }
-            .ma-h1 { font-size: 21px !important; }
-        }
-    </style>
-`
-
-function pill(text: string, bg: string, fg: string): string {
-    return `<span style="display:inline-block;background:${bg};color:${fg};font-size:12.5px;font-weight:600;padding:5px 12px;border-radius:999px;margin:0 6px 6px 0;line-height:1.4;">${escapeHtml(text)}</span>`
-}
-
-function severityPill(sev: string): string {
-    const map: Record<string, [string, string]> = {
-        red: ['#fee2e2', '#b91c1c'],
-        orange: ['#ffedd5', '#c2410c'],
-        yellow: ['#fef9c3', '#a16207'],
-        green: ['#dcfce7', '#15803d'],
-    }
-    const label = ({
-        red: 'Rojo (Extremo)',
-        orange: 'Naranja (Importante)',
-        yellow: 'Amarillo (Riesgo)',
-        green: 'Sin riesgo',
-    } as Record<string, string>)[sev] || sev
-    const [bg, fg] = map[sev] || ['#e2e8f0', '#334155']
-    return pill(label, bg, fg)
-}
-
-function button(href: string, label: string): string {
-    return `
-        <table role="presentation" cellpadding="0" cellspacing="0" class="ma-btn" style="margin:24px 0 8px;">
-            <tr>
-                <td style="background:${BRAND.accent};border-radius:10px;">
-                    <a href="${href}" style="display:inline-block;background:${BRAND.accent};color:#ffffff;font-size:15px;font-weight:600;text-decoration:none;padding:13px 28px;border-radius:10px;">
-                        ${escapeHtml(label)}
-                    </a>
-                </td>
-            </tr>
-        </table>
-    `
-}
-
-function footer(appUrl: string, opts: { unsubscribe?: string } = {}): string {
-    const unsub = opts.unsubscribe ? `
-        <p style="margin:14px 0 0;font-size:12.5px;color:${BRAND.muted};line-height:1.6;">
-            ¿Ya no deseas recibir estos correos?
-            <a href="${opts.unsubscribe}" style="color:#dc2626;font-weight:600;text-decoration:underline;">
-                Darse de baja y eliminar mi cuenta
-            </a>
-        </p>` : ''
-    return `
-        <td class="ma-foot" style="background:${BRAND.light};border-top:1px solid ${BRAND.border};padding:20px 32px;text-align:center;">
-            <p style="margin:0;font-size:13px;color:${BRAND.muted};line-height:1.7;">
-                <strong style="color:${BRAND.primary};">${BRAND.name}</strong> · Avisos y prevención meteorológica<br>
-                <a href="${appUrl}" style="color:${BRAND.accent};text-decoration:none;">${appUrl.replace(/^https?:\/\//, '')}</a>
-            </p>
-            ${unsub}
-            <p style="margin:12px 0 0;font-size:11px;color:#94a3b8;">
-                © ${new Date().getFullYear()} ${BRAND.name}. Este es un mensaje automático.
-            </p>
-        </td>
-    `
-}
-
-function page(opts: { title: string; content: string; appUrl: string; unsubscribe?: string; token?: string }): string {
-    const unsubLink = opts.unsubscribe
-        ? `${opts.appUrl}/unsubscribe?email=${encodeURIComponent(opts.unsubscribe)}&token=${opts.token || ''}`
-        : ''
-    return `<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
-<meta name="supported-color-schemes" content="light">
-<title>${escapeHtml(opts.title)}</title>
-${baseStyles}
-</head>
-<body class="ma-body" style="margin:0;padding:0;background:#eef2f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f7;">
-<tr><td align="center" style="padding:28px 12px;">
-    <table role="presentation" width="100%" class="ma-card" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid ${BRAND.border};border-radius:16px;overflow:hidden;box-shadow:0 4px 16px rgba(15,23,42,0.06);">
-        <tr>
-            <td class="ma-head" style="background:linear-gradient(135deg,${BRAND.primary} 0%,${BRAND.accent} 100%);padding:26px 32px;">
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-                    <tr>
-                        <td style="vertical-align:middle;">
-                            <span style="font-size:24px;line-height:1;">⛅</span>
-                            <span style="color:#ffffff;font-size:21px;font-weight:700;letter-spacing:-0.4px;vertical-align:middle;">&nbsp;${BRAND.name}</span>
-                            <div style="color:#bfdbfe;font-size:12.5px;margin-top:6px;">${BRAND.tagline}</div>
-                        </td>
-                    </tr>
-                </table>
-            </td>
-        </tr>
-        <tr>
-            <td class="ma-pad" style="padding:28px 32px;">
-                ${opts.content}
-            </td>
-        </tr>
-        ${footer(opts.appUrl, { unsubscribe: unsubLink })}
-    </table>
-</td></tr>
-</table>
-</body>
-</html>`
-}
-
-function h1(text: string): string {
-    return `<h1 class="ma-h1" style="margin:0 0 12px;font-size:24px;font-weight:700;color:${BRAND.ink};letter-spacing:-0.5px;line-height:1.3;">${escapeHtml(text)}</h1>`
-}
-
-function paragraph(text: string): string {
-    return `<p style="margin:0 0 16px;font-size:15px;color:${BRAND.ink};line-height:1.65;">${escapeHtml(text)}</p>`
-}
-
-function labelRow(label: string, valueHtml: string): string {
-    return `
-        <tr>
-            <td style="padding:13px 0;border-bottom:1px solid ${BRAND.border};vertical-align:top;">
-                <div style="font-size:11px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;color:${BRAND.muted};margin-bottom:7px;">${escapeHtml(label)}</div>
-                <div style="font-size:14.5px;color:${BRAND.ink};line-height:1.6;">${valueHtml}</div>
-            </td>
-        </tr>
-    `
-}
-
-function metaCard(rowsHtml: string): string {
-    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.light};border:1px solid ${BRAND.border};border-radius:12px;margin:0 0 20px;padding:0 18px;box-sizing:border-box;">${rowsHtml}</table>`
-}
-
-/** Correo de prueba SMTP (GET): confirma que la conexión funciona. */
-function testHtml(): string {
-    const fecha = new Date().toLocaleString('es-ES', { dateStyle: 'long', timeStyle: 'short' })
-    const content = `
-        <div style="text-align:center;margin:4px 0 20px;">
-            <span style="display:inline-block;width:52px;height:52px;line-height:52px;border-radius:50%;background:#dcfce7;color:#15803d;font-size:26px;font-weight:700;">✓</span>
-        </div>
-        ${h1('Conexión SMTP correcta')}
-        <p style="margin:0 0 20px;font-size:15px;color:${BRAND.ink};line-height:1.65;text-align:center;">
-            La conexión SMTP funciona correctamente. Nodemailer ha enviado este correo de prueba sin problemas.
-        </p>
-        ${metaCard(`
-            ${labelRow('Resultado', '<span style="color:#15803d;font-weight:600;">Correcto</span>')}
-            ${labelRow('Fecha', escapeHtml(fecha))}
-        `)}
-    `
-    return page({ title: 'Prueba de conexión SMTP', content, appUrl: 'https://alertasmeteo.vercel.app' })
-}
-
-/** Correo del formulario de contacto (llega al buzón de soporte). */
-function contactHtml(opts: { name: string; email: string; subject: string; message: string; appUrl: string }): string {
-    const content = `
-        <div style="margin:0 0 18px;">
-            <span style="display:inline-block;background:#eff6ff;color:#1d4ed8;font-size:11.5px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;padding:5px 12px;border-radius:999px;">Formulario de contacto</span>
-        </div>
-        ${h1('Nuevo mensaje de contacto')}
-        ${metaCard(`
-            ${labelRow('De', `${escapeHtml(opts.name)} &lt;${escapeHtml(opts.email)}&gt;`)}
-            ${labelRow('Asunto', escapeHtml(opts.subject))}
-        `)}
-        <div style="border-left:3px solid ${BRAND.accent};background:${BRAND.light};border-radius:0 10px 10px 0;padding:16px 18px;">
-            <p style="margin:0;font-size:15px;color:${BRAND.ink};line-height:1.65;white-space:pre-wrap;">${escapeHtml(opts.message)}</p>
-        </div>
-    `
-    return page({ title: opts.subject, content, appUrl: opts.appUrl })
-}
-
-/** Confirmación de preferencias actualizadas (lo recibe el usuario). */
-function preferencesHtml(opts: {
-    name: string
-    appUrl: string
-    severities: string[]
-    eventTypes: string[]
-    dailyForecast: boolean
-    unsubscribeEmail: string
-    unsubscribeToken: string
-}): string {
-    const sevHtml = opts.severities.length
-        ? opts.severities.map(severityPill).join('')
-        : pill('Todas', '#e2e8f0', '#334155')
-    const typeHtml = opts.eventTypes.length
-        ? opts.eventTypes.map(t => pill(t, '#eff6ff', '#1d4ed8')).join('')
-        : pill('Todos', '#e2e8f0', '#334155')
-    const dailyHtml = opts.dailyForecast
-        ? pill('Activado', '#dcfce7', '#15803d')
-        : pill('Desactivado', '#e2e8f0', '#475569')
-
-    const content = `
-        ${h1(`¡Hola, ${opts.name}!`)}
-        ${paragraph('Hemos actualizado tus preferencias de visualización de alertas meteorológicas. A partir de ahora verás los avisos filtrados según esta configuración.')}
-        ${metaCard(`
-            ${labelRow('Resumen diario Telegram', dailyHtml)}
-            ${labelRow('Niveles de gravedad', sevHtml)}
-            ${labelRow('Tipos de avisos', typeHtml)}
-        `)}
-        ${button(opts.appUrl, 'Abrir MeteoAlerta')}
-        <p style="margin:16px 0 0;font-size:13.5px;color:${BRAND.muted};line-height:1.6;">
-            Puedes cambiar estos filtros en cualquier momento desde tu perfil dentro de la aplicación.
-        </p>
-    `
-    return page({
-        title: 'Preferencias actualizadas',
-        content,
-        appUrl: opts.appUrl,
-        unsubscribe: opts.unsubscribeEmail,
-        token: opts.unsubscribeToken,
-    })
-}
-
 serve(async (req: Request) => {
     if (req.method === 'OPTIONS') {
         return new Response('ok', { headers: corsFor(req) })
@@ -379,12 +122,12 @@ serve(async (req: Request) => {
         if (isTest) {
             email = SMTP_USER
             subject = "Prueba de conexión SMTP (Nodemailer)"
-            html = testHtml()
+            html = testHtml(resolveAppUrl())
         } else {
             const payload = await req.json()
             const type = payload.type || 'confirmation'
             const name = payload.name || 'Usuario'
-            const appUrl = payload.appUrl || "https://alertasmeteo.vercel.app"
+            const appUrl = payload.appUrl || resolveAppUrl()
 
             if (type === 'contact') {
                 subject = `[Contacto] ${payload.subject || 'Sin asunto'}`
@@ -423,7 +166,7 @@ serve(async (req: Request) => {
                     ? [...preferences.preferredEventTypes].sort()
                     : []
                 const dailyForecast = preferences.dailyForecast !== false
-                const token = await generateToken(email)
+                const token = await generateUnsubscribeToken(email, UNSUBSCRIBE_SECRET)
 
                 subject = "Tus preferencias de alertas han sido actualizadas"
                 html = preferencesHtml({

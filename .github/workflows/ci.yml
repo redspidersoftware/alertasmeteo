@@ -80,7 +80,7 @@ jobs:
         run: deno lint
       - name: Typecheck
         run: >-
-          deno check
+          deno check --frozen
           admin-api/index.ts
           admin-auth/index.ts
           admin-worker/index.ts

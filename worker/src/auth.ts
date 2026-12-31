@@ -5,7 +5,7 @@
 import type { Env } from './env';
 import { createClient } from '@supabase/supabase-js';
 import { log } from './log';
-import { cfgGet, cfgSet } from './config';
+import { cfgGet, cfgSet, cfgDelete } from './config';
 import type { SupabaseRT } from './config';
 
 /* ══ Seguridad del Worker ══════════════════════════════════════════
@@ -17,20 +17,8 @@ import type { SupabaseRT } from './config';
    · Rate-limit de login persistente en app_config (por usuario y por IP).
    ─────────────────────────────────────────────────────────────────── */
 
-export const WORKER_ORIGIN = 'https://aemet-supabase-service.alertasmeteo.workers.dev';
-export const ALLOWED_ORIGINS = new Set([
-    'https://alertasmeteo.vercel.app',
-    'https://www.alertasmeteo.vercel.app',
-    WORKER_ORIGIN,
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-]);
-
-export function isAllowedOrigin(origin: string, env?: Env): boolean {
-    if (ALLOWED_ORIGINS.has(origin)) return true;
-    const extra = (env?.CORS_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
-    return extra.includes(origin);
-}
+import { ALLOWED_ORIGINS, WORKER_ORIGIN, isAllowedOrigin } from './origins';
+export { ALLOWED_ORIGINS, WORKER_ORIGIN, isAllowedOrigin };
 
 /** Cabeceras CORS: solo se refleja el Origin si está en la lista blanca. */
 export function corsHeadersFor(request: Request, env?: Env): Record<string, string> {
@@ -166,14 +154,13 @@ export async function registerLoginFailure(supabase: SupabaseRT, key: string, ma
     const count = (parseInt(parts[0] ?? '0', 10) || 0) + 1;
     const alreadyLocked = parseInt(parts[1] ?? '0', 10) || 0;
     const until = count >= maxFails ? Date.now() + LOGIN_LOCK_MS : alreadyLocked;
-    await cfgSet(supabase, key, `${count}.${until}`, 'Intentos fallidos de login; se bloquea al llegar al máximo');
+    // Tercer campo: última vez que falló (lo usa la limpieza de claves caducadas)
+    await cfgSet(supabase, key, `${count}.${until}.${Date.now()}`, 'Intentos fallidos de login; se bloquea al llegar al máximo');
     log.warn('auth', 'login attempt failed', { target: key, count, locked: until > Date.now() });
 }
 
 export async function clearLoginFailures(supabase: SupabaseRT, keys: string[]): Promise<void> {
-    for (const key of keys) {
-        await cfgSet(supabase, key, '0.0', 'Intentos fallidos de login; se bloquea al llegar al máximo');
-    }
+    await cfgDelete(supabase, keys);
 }
 
 /* ── Rate-limit genérico por ventana (mismo esquema que el login) ──

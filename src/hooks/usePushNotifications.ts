@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { logger } from '../utils/logger';
-
-const WORKER_BASE_URL = 'https://aemet-supabase-service.alertasmeteo.workers.dev';
+import { WORKER_BASE_URL } from '../lib/runtime';
 
 export type PushStatus = 'unsupported' | 'denied' | 'subscribed' | 'unsubscribed' | 'loading';
 
