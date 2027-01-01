@@ -31,8 +31,9 @@ export const RecoveryScreen = () => {
                   <div className="flex flex-col gap-1">
                     <label className="text-xs font-semibold text-ink ml-1" htmlFor="new-password">Nueva contraseña</label>
                     <input
-                      className="w-full px-4 py-3 bg-canvas border border-line rounded-lg text-sm text-ink focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-all"
+                      className="w-full px-4 py-3 bg-canvas border border-line rounded-lg text-sm text-ink focus:border-brand focus:ring-1 focus:ring-brand transition-all"
                       id="new-password"
+                      autoComplete="new-password"
                       type="password"
                       placeholder="••••••••"
                       value={newPassword}
@@ -44,8 +45,9 @@ export const RecoveryScreen = () => {
                   <div className="flex flex-col gap-1">
                     <label className="text-xs font-semibold text-ink ml-1" htmlFor="new-password-confirm">Repetir contraseña</label>
                     <input
-                      className="w-full px-4 py-3 bg-canvas border border-line rounded-lg text-sm text-ink focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-all"
+                      className="w-full px-4 py-3 bg-canvas border border-line rounded-lg text-sm text-ink focus:border-brand focus:ring-1 focus:ring-brand transition-all"
                       id="new-password-confirm"
+                      autoComplete="new-password"
                       type="password"
                       placeholder="••••••••"
                       value={newPasswordConfirm}
@@ -57,7 +59,7 @@ export const RecoveryScreen = () => {
 
                   {authError && (
                     <div role="alert" className="bg-[var(--danger-tint)] border border-[rgb(var(--sev-red-rgb)/0.25)] p-3 rounded-lg flex items-start gap-2 text-[var(--danger-ink)] text-xs font-semibold">
-                      <span className="material-symbols-outlined text-sm flex-shrink-0 mt-0.5">error</span>
+                      <span className="material-symbols-outlined text-sm flex-shrink-0 mt-0.5" aria-hidden="true">error</span>
                       <p>{authError}</p>
                     </div>
                   )}
@@ -65,10 +67,13 @@ export const RecoveryScreen = () => {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full py-3 bg-brand text-white font-bold text-sm rounded-lg shadow-sm hover:bg-brand-500 transition-all active:scale-[0.98] flex justify-center items-center gap-2 disabled:opacity-60"
+                    className="w-full py-3 bg-brand text-white font-bold text-sm rounded-lg shadow-sm hover:bg-brand-500 transition-all active:scale-[0.98] flex justify-center items-center gap-2 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
                   >
                     {loading ? (
-                      <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <>
+                        <span aria-hidden="true" className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        <span className="sr-only">Guardando contraseña…</span>
+                      </>
                     ) : (
                       'Guardar contraseña'
                     )}
@@ -76,7 +81,7 @@ export const RecoveryScreen = () => {
                   <button
                     type="button"
                     onClick={() => { clearRecoveryMode(); setAuthError(null); }}
-                    className="text-xs text-ink-500 hover:text-ink-700 font-semibold transition-colors bg-transparent border-none p-0 font-inherit cursor-pointer"
+                    className="text-xs text-ink-500 hover:text-ink-700 font-semibold transition-colors bg-transparent border-none p-0 font-inherit cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                   >
                     Cancelar
                   </button>
@@ -101,7 +106,7 @@ export const AuthLoadingScreen = () => {
             aria-label="Cargando tu sesión"
           >
             <img alt="" width={64} height={64} className="w-16 h-16 rounded-xl object-contain opacity-80" src="/logo.webp" />
-            <span className="w-6 h-6 border-2 border-line border-t-brand rounded-full animate-spin" />
+            <span aria-hidden="true" className="w-6 h-6 border-2 border-line border-t-brand rounded-full animate-spin" />
             <p className="text-xs font-bold text-ink-500">Cargando tu sesión…</p>
           </motion.div>
   );

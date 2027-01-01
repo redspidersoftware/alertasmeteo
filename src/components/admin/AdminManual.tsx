@@ -55,15 +55,15 @@ export const AdminManual = ({ onClose }: Props) => {
                 className="w-full max-w-4xl h-[86vh] flex flex-col bg-surface rounded-3xl shadow-2xl overflow-hidden outline-none">
                 <div className="px-5 sm:px-6 py-4 bg-gradient-to-r from-brand to-brand-500 text-white flex items-center justify-between flex-shrink-0">
                     <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="material-symbols-outlined" style={{ fontSize: 22 }}>menu_book</span>
+                        <span className="material-symbols-outlined" style={{ fontSize: 22 }} aria-hidden="true">menu_book</span>
                         <div className="min-w-0">
-                            <h3 id="manual-title" className="font-extrabold truncate">Manual del administrador</h3>
-                            <p className="text-xs text-white/70 truncate">MeteoAlerta · cómo operar el panel</p>
+                            <h2 id="manual-title" className="font-extrabold truncate">Manual del administrador</h2>
+                            <p className="text-xs text-white truncate">MeteoAlerta · cómo operar el panel</p>
                         </div>
                     </div>
-                    <button onClick={onClose} aria-label="Cerrar el manual"
-                        className="hover:bg-white/20 rounded-lg p-1 transition-colors flex-shrink-0">
-                        <span className="material-symbols-outlined" style={{ fontSize: 20 }}>close</span>
+                    <button type="button" onClick={onClose} aria-label="Cerrar el manual"
+                        className="hover:bg-white/20 rounded-lg p-1 transition-colors flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                        <span className="material-symbols-outlined" style={{ fontSize: 20 }} aria-hidden="true">close</span>
                     </button>
                 </div>
                 <div className="flex-1 overflow-y-auto overscroll-contain px-5 sm:px-8 py-6 bg-canvas">
@@ -73,7 +73,7 @@ export const AdminManual = ({ onClose }: Props) => {
                     <p className="text-[11px] text-ink-500 truncate">
                         Fuente: <span className="font-mono font-bold">MANUAL_ADMIN.md</span> del repositorio (se actualiza en cada release)
                     </p>
-                    <button onClick={onClose}
+                    <button type="button" onClick={onClose}
                         className={`${BTN} px-4 py-2 bg-surface border border-line text-ink-700 hover:border-brand/60 hover:text-brand-ink flex-shrink-0`}>
                         Cerrar
                     </button>

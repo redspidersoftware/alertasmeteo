@@ -134,8 +134,8 @@ export const CiStatus = () => {
             title="Integración Continua (GitHub Actions)"
             sub={`Último estado de lint, tests y build en ${REPO}`}
             action={
-                <button onClick={() => void refresh(true)} disabled={loading} className={`${BTN} h-9 px-3.5 bg-surface border border-line text-ink hover:bg-surface-3`}>
-                    <span className="material-symbols-outlined" style={{ fontSize: 15 }}>refresh</span>
+                <button type="button" onClick={() => void refresh(true)} disabled={loading} aria-busy={loading} className={`${BTN} h-9 px-3.5 bg-surface border border-line text-ink hover:bg-surface-3`}>
+                    <span className="material-symbols-outlined" style={{ fontSize: 15 }} aria-hidden="true">refresh</span>
                     {loading ? 'Actualizando…' : 'Actualizar'}
                 </button>
             }
@@ -154,7 +154,7 @@ export const CiStatus = () => {
                 <div className="space-y-4">
                     {/* ── Resultado destacado ── */}
                     <div className="flex items-start gap-3.5 p-4 rounded-xl border border-line/30 bg-canvas">
-                        <span className={`material-symbols-outlined ${statusStyle(latest.status, latest.conclusion).cls}`} style={{ fontSize: 30 }}>
+                        <span className={`material-symbols-outlined ${statusStyle(latest.status, latest.conclusion).cls}`} style={{ fontSize: 30 }} aria-hidden="true">
                             {statusStyle(latest.status, latest.conclusion).icon}
                         </span>
                         <div className="min-w-0 flex-1">
@@ -171,7 +171,7 @@ export const CiStatus = () => {
                                 Rama <span className="font-bold">{latest.head_branch}</span> · {rel(latest.updated_at)}
                             </p>
                             <a href={latest.html_url} target="_blank" rel="noreferrer" className={`${BTN} mt-2.5 h-8 px-3 bg-brand text-white hover:opacity-90`}>
-                                <span className="material-symbols-outlined" style={{ fontSize: 14 }}>open_in_new</span>
+                                <span className="material-symbols-outlined" style={{ fontSize: 14 }} aria-hidden="true">open_in_new</span>
                                 Ver ejecución
                             </a>
                         </div>
@@ -186,7 +186,7 @@ export const CiStatus = () => {
                                     const st = statusStyle(s.status, s.conclusion);
                                     return (
                                         <li key={s.name} className="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-line/20 bg-surface">
-                                            <span className={`material-symbols-outlined ${st.cls}`} style={{ fontSize: 16 }}>{st.icon}</span>
+                                            <span className={`material-symbols-outlined ${st.cls}`} style={{ fontSize: 16 }} aria-hidden="true">{st.icon}</span>
                                             <span className="text-xs text-ink-700 flex-1 truncate">{s.name}</span>
                                             <span className={`text-[10px] font-bold uppercase ${st.cls}`}>{st.label}</span>
                                         </li>
@@ -205,10 +205,10 @@ export const CiStatus = () => {
                                     const st = statusStyle(r.status, r.conclusion);
                                     return (
                                         <li key={r.id} className="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-line/20">
-                                            <span className={`material-symbols-outlined ${st.cls}`} style={{ fontSize: 16 }}>{st.icon}</span>
+                                            <span className={`material-symbols-outlined ${st.cls}`} style={{ fontSize: 16 }} aria-hidden="true">{st.icon}</span>
                                             <span className="text-xs text-ink-700 flex-1 truncate">{r.name} #{r.run_number}</span>
                                             <span className="text-[11px] text-ink-500">{rel(r.updated_at)}</span>
-                                            <a href={r.html_url} target="_blank" rel="noreferrer" className="material-symbols-outlined text-ink-500 hover:text-brand" style={{ fontSize: 16 }} title="Ver en GitHub">open_in_new</a>
+                                            <a href={r.html_url} target="_blank" rel="noreferrer" aria-label={`Ver ejecución ${r.name} #${r.run_number} en GitHub`} className="material-symbols-outlined text-ink-500 hover:text-brand" style={{ fontSize: 16 }} title="Ver en GitHub"><span aria-hidden="true">open_in_new</span></a>
                                         </li>
                                     );
                                 })}

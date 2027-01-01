@@ -93,7 +93,7 @@ docs: añadir guía de arquitectura
 - **TypeScript estricto**: sin `any` salvo justificación; usa tipos de `src/types/index.ts`.
 - **Componentes**: funciones con hooks; los pesados se cargan con `lazy()` en `App.tsx`.
 - **Estilos**: Tailwind + tokens semánticos del sistema de diseño; no colores hardcodeados.
-- **Accesibilidad**: foco visible, `aria-*`, focus trap en modales (`useModalFocus`), respeto a `prefers-reduced-motion`.
+- **Accesibilidad (WCAG 2.1 AA)**: foco visible, `aria-*`, focus trap en modales (`useModalFocus`), respeto a `prefers-reduced-motion`, etiquetas en todos los campos y tests con axe-core (`src/test/a11y.test.tsx`).
 - **Servicios**: la lógica de red vive en `src/services/`, no en los componentes.
 
 ## Tests

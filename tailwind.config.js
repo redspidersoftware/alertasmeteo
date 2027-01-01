@@ -53,9 +53,11 @@ export default {
         // ── Canales de notificación (botones/acciones sólidas del admin) ──
         // Colores de marca de cada canal: fijos a propósito (texto blanco
         // encima), no responden al modo oscuro.
+        // Tonos oscurecidos para que el texto blanco de los botones cumpla
+        // contraste AA (≥ 4,5:1) tanto en modo claro como oscuro.
         channel: {
-          email: '#0ea5e9',
-          telegram: '#0088cc',
+          email: '#0369a1',
+          telegram: '#00668f',
           push: '#5e35b1',
         },
       },

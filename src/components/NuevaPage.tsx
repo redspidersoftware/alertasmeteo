@@ -93,7 +93,7 @@ export const NuevaPage = () => {
           role="status"
           className="w-full flex items-center justify-center gap-2 bg-[var(--sev-orange)] text-white text-xs font-extrabold px-4 py-2 text-center"
         >
-          <span className="material-symbols-outlined" style={{ fontSize: 16 }}>wifi_off</span>
+          <span className="material-symbols-outlined" style={{ fontSize: 16 }} aria-hidden="true">wifi_off</span>
           Sin conexión a internet · los datos pueden no estar actualizados
         </div>
       )}

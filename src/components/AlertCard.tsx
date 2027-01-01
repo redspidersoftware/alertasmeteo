@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import type { WeatherAlert } from '../types';
-import { memo, useState } from 'react';
+import { memo, useId, useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { getAlertTiming, useSharedNow } from '../hooks/useAlertDynamics';
 import { Countdown, VigenciaBar, NuevaBadge } from './AlertDynamics';
@@ -78,11 +78,11 @@ const WeatherEffects = ({ type, isTooltip }: { type: string | null, isTooltip?: 
     if (!type) return null;
 
     if (type === 'storm') {
-        return <div className="absolute inset-0 weather-lightning pointer-events-none z-0" />;
+        return <div aria-hidden="true" className="absolute inset-0 weather-lightning pointer-events-none z-0" />;
     }
 
     return (
-        <div className={`absolute inset-0 overflow-hidden pointer-events-none z-0 ${isTooltip ? 'opacity-40' : 'opacity-80'}`}>
+        <div aria-hidden="true" className={`absolute inset-0 overflow-hidden pointer-events-none z-0 ${isTooltip ? 'opacity-40' : 'opacity-80'}`}>
             {/* Base Color Overlays for temperature/dust/thaw */}
             {type === 'heat' && <div className="absolute inset-0 bg-orange-500/10 mix-blend-overlay animate-pulse duration-[4s]" />}
             {type === 'cold' && <div className="absolute inset-0 bg-blue-300/10 mix-blend-overlay animate-pulse duration-[4s]" />}
@@ -116,6 +116,7 @@ const WeatherEffects = ({ type, isTooltip }: { type: string | null, isTooltip?: 
 
 export const AlertCard = memo(function AlertCard({ alert, isTooltip = false }: AlertCardProps) {
     const [expanded, setExpanded] = useState(false);
+    const detailsId = useId();
     const { t } = useLanguage();
     const styles = severityCard(alert.severity);
     const sevKey = severityKey(alert.severity);
@@ -159,7 +160,7 @@ export const AlertCard = memo(function AlertCard({ alert, isTooltip = false }: A
 
             <div className="relative flex items-start gap-3 p-4">
                 <div className={`${styles.chip} ${isTooltip ? 'p-2' : 'p-2.5'} rounded-xl flex-shrink-0`}>
-                    <span className="material-symbols-outlined" style={{ fontSize: isTooltip ? 20 : 24 }}>warning</span>
+                    <span className="material-symbols-outlined" style={{ fontSize: isTooltip ? 20 : 24 }} aria-hidden="true">warning</span>
                 </div>
 
                 <div className="flex-1 min-w-0">
@@ -180,7 +181,7 @@ export const AlertCard = memo(function AlertCard({ alert, isTooltip = false }: A
                     </h3>
 
                     <div className="flex items-center gap-1.5 mt-1.5 text-ink-700">
-                        <span className="material-symbols-outlined text-[14px]">location_on</span>
+                        <span className="material-symbols-outlined text-[14px]" aria-hidden="true">location_on</span>
                         <span className={`text-[11px] font-semibold ${isTooltip ? 'truncate' : ''}`}>{alert.area}</span>
                     </div>
 
@@ -188,7 +189,7 @@ export const AlertCard = memo(function AlertCard({ alert, isTooltip = false }: A
                     <div className="mt-2 space-y-1.5">
                         <VigenciaBar progress={timing.progress} />
                         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-ink-500">
-                            <span className="material-symbols-outlined text-[14px]">schedule</span>
+                            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
                             <Countdown timing={timing} />
                         </div>
                     </div>
@@ -202,6 +203,9 @@ export const AlertCard = memo(function AlertCard({ alert, isTooltip = false }: A
                             {expanded ? (
                                 <motion.div
                                     key="expanded"
+                                    id={detailsId}
+                                    role="region"
+                                    aria-label={`Detalles de ${alert.headline}`}
                                     initial={{ height: 0, opacity: 0 }}
                                     animate={{ height: "auto", opacity: 1 }}
                                     exit={{ height: 0, opacity: 0 }}
@@ -211,7 +215,7 @@ export const AlertCard = memo(function AlertCard({ alert, isTooltip = false }: A
                                     <div className="mt-4 pt-4 border-t border-line/40 space-y-4">
                                         <div className="space-y-2">
                                             <div className="flex items-center gap-2 text-brand-ink font-bold text-[11px] uppercase tracking-widest">
-                                                <span className="material-symbols-outlined text-[16px]">info</span>
+                                                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">info</span>
                                                 {t('alert.description')}
                                             </div>
                                             <p className="text-xs leading-relaxed text-ink-700 bg-surface-3 p-3 rounded-xl border border-line/30">
@@ -232,7 +236,7 @@ export const AlertCard = memo(function AlertCard({ alert, isTooltip = false }: A
 
                                         <div className="flex items-center justify-between gap-2 pt-1">
                                             <div className="flex items-center gap-2 text-[11px] font-bold text-ink-500 bg-surface-2 px-3 py-1.5 rounded-full">
-                                                <span className="material-symbols-outlined text-[14px] text-brand-ink">schedule</span>
+                                                <span className="material-symbols-outlined text-[14px] text-brand-ink" aria-hidden="true">schedule</span>
                                                 <span className="uppercase tracking-wider">{t('alert.expires')}</span>
                                                 {fmtDT(alert.expires)}
                                             </div>
@@ -240,10 +244,12 @@ export const AlertCard = memo(function AlertCard({ alert, isTooltip = false }: A
                                             <button
                                                 type="button"
                                                 onClick={(e) => { e.stopPropagation(); setExpanded(false); }}
+                                                aria-expanded={true}
+                                                aria-controls={detailsId}
                                                 className={iconBtn}
                                             >
                                                 <span>Ver menos</span>
-                                                <span className="material-symbols-outlined text-[16px] rotate-180">expand_more</span>
+                                                <span className="material-symbols-outlined text-[16px] rotate-180" aria-hidden="true">expand_more</span>
                                             </button>
                                         </div>
                                     </div>
@@ -257,10 +263,16 @@ export const AlertCard = memo(function AlertCard({ alert, isTooltip = false }: A
                                     transition={{ duration: 0.2 }}
                                     className="mt-3"
                                 >
-                                    <span className={`${iconBtn} opacity-70 group-hover:opacity-100 transition-opacity`}>
+                                    <button
+                                        type="button"
+                                        onClick={(e) => { e.stopPropagation(); setExpanded(true); }}
+                                        aria-expanded={false}
+                                        aria-controls={detailsId}
+                                        className={`${iconBtn} opacity-70 group-hover:opacity-100 transition-opacity`}
+                                    >
                                         <span>Ver más detalles</span>
-                                        <span className="material-symbols-outlined text-[16px] group-hover:translate-y-0.5 transition-transform">expand_more</span>
-                                    </span>
+                                        <span className="material-symbols-outlined text-[16px] group-hover:translate-y-0.5 transition-transform" aria-hidden="true">expand_more</span>
+                                    </button>
                                 </motion.div>
                             )}
                         </AnimatePresence>

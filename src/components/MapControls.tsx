@@ -24,10 +24,10 @@ export const MapControls = () => {
     return (
         <div className="absolute right-4 bottom-12 z-[1000] flex flex-col gap-2">
             <button type="button" className={btnClass} aria-label="Acercar mapa" onClick={() => map.zoomIn()}>
-                <span className="material-symbols-outlined">add</span>
+                <span className="material-symbols-outlined" aria-hidden="true">add</span>
             </button>
             <button type="button" className={btnClass} aria-label="Alejar mapa" onClick={() => map.zoomOut()}>
-                <span className="material-symbols-outlined">remove</span>
+                <span className="material-symbols-outlined" aria-hidden="true">remove</span>
             </button>
             <button
                 type="button"
@@ -36,7 +36,7 @@ export const MapControls = () => {
                 onClick={handleLocate}
                 disabled={locating}
             >
-                <span className={`material-symbols-outlined ${locating ? 'animate-pulse' : ''}`}>my_location</span>
+                <span className={`material-symbols-outlined ${locating ? 'animate-pulse' : ''}`} aria-hidden="true">my_location</span>
             </button>
         </div>
     );

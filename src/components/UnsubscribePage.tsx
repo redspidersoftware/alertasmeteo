@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { supabase } from '../lib/supabase';
-import { motion, AnimatePresence } from 'framer-motion';
+import { MotionConfig, motion, AnimatePresence } from 'framer-motion';
 import { logger } from '../utils/logger';
 
 export const UnsubscribePage = () => {
@@ -78,6 +78,7 @@ export const UnsubscribePage = () => {
     };
 
     return (
+        <MotionConfig reducedMotion="user">
         <div className="min-h-screen bg-[#f7f9ff] flex items-center justify-center p-5 font-['Hanken_Grotesk',sans-serif]">
             <AnimatePresence mode="wait">
                 {linkEmail && linkToken && !success ? (
@@ -92,7 +93,7 @@ export const UnsubscribePage = () => {
                     >
                         <header className="flex flex-col items-center text-center gap-3">
                             <div className="w-16 h-16 bg-red-50 rounded-3xl flex items-center justify-center shadow-md border border-red-100">
-                                <span className="material-symbols-outlined text-red-600" style={{ fontSize: 32 }}>person_off</span>
+                                <span className="material-symbols-outlined text-red-600" style={{ fontSize: 32 }} aria-hidden="true">person_off</span>
                             </div>
                             <h1 className="text-2xl font-extrabold text-[#181c20] tracking-tight">
                                 Darse de baja
@@ -104,7 +105,7 @@ export const UnsubscribePage = () => {
 
                         <section className="bg-white rounded-2xl shadow-lg border border-[#ebeef3] p-6 sm:p-8 flex flex-col gap-5">
                             <div className="bg-red-50 border border-red-100 rounded-xl p-4 flex items-start gap-3">
-                                <span className="material-symbols-outlined text-red-500 mt-0.5" style={{ fontSize: 20 }}>warning</span>
+                                <span className="material-symbols-outlined text-red-500 mt-0.5" style={{ fontSize: 20 }} aria-hidden="true">warning</span>
                                 <p className="text-xs text-red-800 leading-relaxed font-semibold">
                                     Esta acción es <strong>irreversible</strong>. Se eliminarán tu perfil, preferencias, código postal, correo y suscripciones de notificaciones.
                                 </p>
@@ -116,25 +117,27 @@ export const UnsubscribePage = () => {
                             </div>
 
                             {linkError && (
-                                <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
-                                    <span className="material-symbols-outlined text-red-500" style={{ fontSize: 18 }}>error</span>
+                                <div role="alert" className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+                                    <span className="material-symbols-outlined text-red-500" style={{ fontSize: 18 }} aria-hidden="true">error</span>
                                     <p className="text-xs text-red-700">{linkError}</p>
                                 </div>
                             )}
 
                             <button
+                                type="button"
                                 onClick={handleDirectUnsubscribe}
                                 disabled={loading}
-                                className="h-12 w-full rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-white font-bold text-sm shadow-md hover:shadow-lg disabled:opacity-60 transition-all flex items-center justify-center gap-2"
+                                aria-busy={loading}
+                                className="h-12 w-full rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-white font-bold text-sm shadow-md hover:shadow-lg disabled:opacity-60 transition-all flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
                             >
                                 {loading ? (
                                     <>
-                                        <span className="material-symbols-outlined animate-spin" style={{ fontSize: 18 }}>progress_activity</span>
+                                        <span className="material-symbols-outlined animate-spin" style={{ fontSize: 18 }} aria-hidden="true">progress_activity</span>
                                         Eliminando...
                                     </>
                                 ) : (
                                     <>
-                                        <span className="material-symbols-outlined" style={{ fontSize: 18 }}>delete_forever</span>
+                                        <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">delete_forever</span>
                                         Eliminar mi cuenta definitivamente
                                     </>
                                 )}
@@ -156,7 +159,7 @@ export const UnsubscribePage = () => {
                     >
                         <header className="flex flex-col items-center text-center gap-3">
                             <div className="w-16 h-16 bg-red-50 rounded-3xl flex items-center justify-center shadow-md border border-red-100">
-                                <span className="material-symbols-outlined text-red-600" style={{ fontSize: 32 }}>person_off</span>
+                                <span className="material-symbols-outlined text-red-600" style={{ fontSize: 32 }} aria-hidden="true">person_off</span>
                             </div>
                             <h1 className="text-2xl font-extrabold text-[#181c20] tracking-tight">
                                 {t('unsub.title')}
@@ -171,62 +174,71 @@ export const UnsubscribePage = () => {
                                 
                                 {/* Warning Box */}
                                 <div className="bg-red-50 border border-red-100 rounded-xl p-4 flex items-start gap-3">
-                                    <span className="material-symbols-outlined text-red-500 mt-0.5" style={{ fontSize: 20 }}>warning</span>
+                                    <span className="material-symbols-outlined text-red-500 mt-0.5" style={{ fontSize: 20 }} aria-hidden="true">warning</span>
                                     <p className="text-xs text-red-800 leading-relaxed font-semibold">
                                         {t('unsub.warning')}
                                     </p>
                                 </div>
 
                                 {error && (
-                                    <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
-                                        <span className="material-symbols-outlined text-red-500" style={{ fontSize: 18 }}>error</span>
+                                    <div role="alert" className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+                                        <span className="material-symbols-outlined text-red-500" style={{ fontSize: 18 }} aria-hidden="true">error</span>
                                         <p className="text-xs text-red-700">{error}</p>
                                     </div>
                                 )}
 
                                 {/* Correo electrónico */}
                                 <div className="flex flex-col gap-1">
-                                    <label className="text-xs font-semibold text-[#181c20] ml-1">
+                                    <label htmlFor="unsub-email" className="text-xs font-semibold text-[#181c20] ml-1">
                                         {t('form.email')}
                                     </label>
                                     <div className="relative group">
-                                        <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-[#727784] group-focus-within:text-red-500 transition-colors">
+                                        <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-[#727784] group-focus-within:text-red-500 transition-colors" aria-hidden="true">
                                             mail
                                         </span>
                                         <input
+                                            id="unsub-email"
+                                            name="email"
+                                            autoComplete="email"
                                             type="email"
                                             value={formData.email}
                                             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                                             required
                                             placeholder="tu@email.com"
-                                            className="w-full h-12 pl-12 pr-4 rounded-xl border border-[#c2c6d4] bg-[#f7f9ff] text-sm text-[#181c20] placeholder:text-[#727784] outline-none transition-all focus:border-red-500 focus:ring-2 focus:ring-red-500/20"
+                                            className="w-full h-12 pl-12 pr-4 rounded-xl border border-[#c2c6d4] bg-[#f7f9ff] text-sm text-[#181c20] placeholder:text-[#5f6472] outline-none transition-all focus:border-red-600 focus:ring-2 focus:ring-red-600"
                                         />
                                     </div>
                                 </div>
 
                                 {/* Contraseña */}
                                 <div className="flex flex-col gap-1">
-                                    <label className="text-xs font-semibold text-[#181c20] ml-1">
+                                    <label htmlFor="unsub-password" className="text-xs font-semibold text-[#181c20] ml-1">
                                         {t('unsub.password')}
                                     </label>
                                     <div className="relative group">
-                                        <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-[#727784] group-focus-within:text-red-500 transition-colors">
+                                        <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-[#727784] group-focus-within:text-red-500 transition-colors" aria-hidden="true">
                                             lock
                                         </span>
                                         <input
+                                            id="unsub-password"
+                                            name="password"
+                                            autoComplete="current-password"
                                             type={showPassword ? 'text' : 'password'}
                                             value={formData.phone}
                                             onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                                             required
                                             placeholder="••••••••"
-                                            className="w-full h-12 pl-12 pr-12 rounded-xl border border-[#c2c6d4] bg-[#f7f9ff] text-sm text-[#181c20] placeholder:text-[#727784] outline-none transition-all focus:border-red-500 focus:ring-2 focus:ring-red-500/20"
+                                            className="w-full h-12 pl-12 pr-12 rounded-xl border border-[#c2c6d4] bg-[#f7f9ff] text-sm text-[#181c20] placeholder:text-[#5f6472] outline-none transition-all focus:border-red-600 focus:ring-2 focus:ring-red-600"
                                         />
                                         <button
                                             type="button"
+                                            aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                                            aria-pressed={showPassword}
+                                            aria-controls="unsub-password"
                                             onClick={() => setShowPassword(!showPassword)}
-                                            className="absolute right-4 top-1/2 -translate-y-1/2 text-[#727784] hover:text-[#181c20] transition-colors flex items-center"
+                                            className="absolute right-4 top-1/2 -translate-y-1/2 text-[#5f6472] hover:text-[#181c20] transition-colors flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
                                         >
-                                            <span className="material-symbols-outlined" style={{ fontSize: 20 }}>
+                                            <span className="material-symbols-outlined" style={{ fontSize: 20 }} aria-hidden="true">
                                                 {showPassword ? 'visibility_off' : 'visibility'}
                                             </span>
                                         </button>
@@ -236,11 +248,12 @@ export const UnsubscribePage = () => {
                                 <button
                                     type="submit"
                                     disabled={loading}
-                                    className="h-12 w-full mt-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-white font-bold text-sm shadow-md hover:shadow-lg disabled:opacity-60 transition-all flex items-center justify-center gap-2"
+                                    aria-busy={loading}
+                                    className="h-12 w-full mt-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-white font-bold text-sm shadow-md hover:shadow-lg disabled:opacity-60 transition-all flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
                                 >
                                     {loading ? (
                                         <>
-                                            <span className="material-symbols-outlined animate-spin" style={{ fontSize: 18 }}>progress_activity</span>
+                                            <span className="material-symbols-outlined animate-spin" style={{ fontSize: 18 }} aria-hidden="true">progress_activity</span>
                                             Eliminando...
                                         </>
                                     ) : (
@@ -255,7 +268,7 @@ export const UnsubscribePage = () => {
                                 to="/"
                                 className="text-sm text-[#003f87] font-bold hover:underline flex items-center gap-1 mx-auto w-fit"
                             >
-                                <span className="material-symbols-outlined" style={{ fontSize: 16 }}>arrow_back</span>
+                                <span className="material-symbols-outlined" style={{ fontSize: 16 }} aria-hidden="true">arrow_back</span>
                                 {t('unsub.back')}
                             </Link>
                         </div>
@@ -271,7 +284,7 @@ export const UnsubscribePage = () => {
                     >
                         <header className="flex flex-col items-center text-center gap-3">
                             <div className="w-16 h-16 bg-[#e8f5e9] rounded-3xl flex items-center justify-center shadow-lg">
-                                <span className="material-symbols-outlined text-[#2e7d32]" style={{ fontSize: 32 }}>check_circle</span>
+                                <span className="material-symbols-outlined text-[#2e7d32]" style={{ fontSize: 32 }} aria-hidden="true">check_circle</span>
                             </div>
                             <h1 className="text-2xl font-extrabold text-[#181c20] tracking-tight">
                                 {t('unsub.success.title')}
@@ -293,5 +306,6 @@ export const UnsubscribePage = () => {
                 )}
             </AnimatePresence>
         </div>
+        </MotionConfig>
     );
 };

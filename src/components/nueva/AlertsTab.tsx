@@ -27,11 +27,11 @@ export const AlertsTab = () => {
                       className="space-y-6 max-w-4xl mx-auto"
                     >
                       <div className="flex justify-between items-center mb-4">
-                        <button
+                        <button type="button"
                           onClick={() => setCurrentTab('map')}
                           className="flex items-center gap-1.5 text-brand-ink font-bold text-xs hover:underline transition-all bg-surface px-3 py-1.5 rounded-lg border border-line/30 shadow-sm"
                         >
-                          <span className="material-symbols-outlined text-sm">arrow_back</span>
+                          <span className="material-symbols-outlined text-sm" aria-hidden="true">arrow_back</span>
                           <span>Volver al Mapa</span>
                         </button>
                       </div>
@@ -49,7 +49,7 @@ export const AlertsTab = () => {
                             }}
                           >
                             {/* Effects Container */}
-                            <div className={`pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-2xl ${selectedAlert.event?.toLowerCase().includes('tormenta') ? 'lightning-flash' : ''}`}>
+                            <div aria-hidden="true" className={`pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-2xl ${selectedAlert.event?.toLowerCase().includes('tormenta') ? 'lightning-flash' : ''}`}>
                               {/* Rain Effect */}
                               {(selectedAlert.event?.toLowerCase().includes('lluvia') || selectedAlert.event?.toLowerCase().includes('tormenta')) && (
                                 Array.from({ length: 30 }).map((_, i) => (
@@ -90,7 +90,7 @@ export const AlertsTab = () => {
                             
                             <div className="relative z-10 px-5 py-3 flex flex-wrap justify-between items-center gap-2 border-b border-line/10 bg-surface-3/70">
                               <div className="flex items-center gap-2">
-                                <span className="w-3.5 h-3.5 rounded-full animate-ping"
+                                <span aria-hidden="true" className="w-3.5 h-3.5 rounded-full animate-ping"
                                   style={{
                                     backgroundColor: `var(--sev-${selectedAlert.severity === 'red' || selectedAlert.severity === 'orange' ? selectedAlert.severity : 'yellow'})`
                                   }}
@@ -98,9 +98,9 @@ export const AlertsTab = () => {
                                 <span className="text-[11px] font-bold uppercase tracking-widest"
                                   style={{
                                     color: selectedAlert.severity === 'red'
-                                      ? 'var(--sev-red)'
+                                      ? 'var(--sev-red-ink)'
                                       : selectedAlert.severity === 'orange'
-                                        ? 'var(--sev-orange)'
+                                        ? 'var(--sev-orange-ink)'
                                         : 'var(--sev-yellow-deep)'
                                   }}
                                 >
@@ -110,25 +110,27 @@ export const AlertsTab = () => {
                               </div>
                               <div className="flex items-center gap-2">
                                 <div className="flex items-center gap-1.5 bg-surface px-3 py-1 rounded-lg border border-line/20 text-[11px] font-semibold text-ink-700">
-                                  <span className="material-symbols-outlined text-xs">schedule</span>
+                                  <span className="material-symbols-outlined text-xs" aria-hidden="true">schedule</span>
                                   <span className="hidden sm:inline tabular-nums">Expira: {fmtDT(selectedAlert.expires)}</span>
                                   <span className="sm:hidden tabular-nums">{formatClockTime(selectedAlert.expires)}</span>
                                 </div>
                                 <button
+                                  type="button"
                                   onClick={() => shareAlert(selectedAlert)}
                                   className="flex items-center gap-1 bg-brand text-white px-3 py-1 rounded-lg text-[11px] font-bold hover:bg-brand-500 transition-all"
                                   title="Compartir alerta"
+                                  aria-label="Compartir alerta"
                                 >
-                                  <span className="material-symbols-outlined text-xs">share</span>
+                                  <span className="material-symbols-outlined text-xs" aria-hidden="true">share</span>
                                   <span className="hidden sm:inline">Compartir</span>
                                 </button>
                               </div>
                             </div>
                             <div className="relative z-10 p-6 space-y-4">
                               <div>
-                                <h3 className="text-xl font-extrabold text-ink leading-tight">{selectedAlert.event}</h3>
+                                <h2 className="text-xl font-extrabold text-ink leading-tight">{selectedAlert.event}</h2>
                                 <div className="flex items-center gap-1.5 text-brand-ink font-bold mt-1.5">
-                                  <span className="material-symbols-outlined text-xs">location_on</span>
+                                  <span className="material-symbols-outlined text-xs" aria-hidden="true">location_on</span>
                                   <span className="text-xs uppercase">{selectedAlert.area}</span>
                                 </div>
                               </div>
@@ -140,7 +142,7 @@ export const AlertsTab = () => {
                                   transition={{ duration: 0.3, delay: 0.12 }}
                                   className="flex items-center gap-3 bg-canvas/80 border border-line/30 p-3 rounded-xl"
                                 >
-                                  <span className={`material-symbols-outlined text-lg ${detailTiming.urgent ? 'text-[var(--sev-red)]' : 'text-brand-ink'}`}>
+                                  <span className={`material-symbols-outlined text-lg ${detailTiming.urgent ? 'text-[var(--danger)]' : 'text-brand-ink'}`} aria-hidden="true">
                                     hourglass_bottom
                                   </span>
                                   <div className="flex-1 min-w-0">
@@ -168,36 +170,36 @@ export const AlertsTab = () => {
                               </div>
                               {/* Share buttons row */}
                               <div className="flex flex-wrap gap-2 pt-1">
-                                <button
+                                <button type="button"
                                   onClick={() => shareAlert(selectedAlert)}
                                   className="flex items-center gap-1.5 bg-canvas border border-line/40 px-3 py-2 rounded-lg text-xs font-bold text-ink-700 hover:bg-surface-2 hover:border-brand/40 transition-all"
                                 >
-                                  <span className="material-symbols-outlined text-sm text-brand-ink">ios_share</span>
+                                  <span className="material-symbols-outlined text-sm text-brand-ink" aria-hidden="true">ios_share</span>
                                   Compartir
                                 </button>
-                                <button
+                                <button type="button"
                                   onClick={() => shareAlertWhatsApp(selectedAlert)}
-                                  className="flex items-center gap-1.5 bg-[#25d366]/10 border border-[#25d366]/30 px-3 py-2 rounded-lg text-xs font-bold text-[#128c7e] dark:text-green-400 hover:bg-[#25d366]/20 transition-all"
+                                  className="flex items-center gap-1.5 bg-[#25d366]/10 border border-[#25d366]/30 px-3 py-2 rounded-lg text-xs font-bold text-[#0f6b5c] dark:text-green-400 hover:bg-[#25d366]/20 transition-all"
                                 >
-                                  <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                                  <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                                     <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
                                   </svg>
                                   WhatsApp
                                 </button>
-                                <button
+                                <button type="button"
                                   onClick={() => shareAlertTelegram(selectedAlert)}
-                                  className="flex items-center gap-1.5 bg-[#0088cc]/10 border border-[#0088cc]/30 px-3 py-2 rounded-lg text-xs font-bold text-[#0088cc] dark:text-sky-300 hover:bg-[#0088cc]/20 transition-all"
+                                  className="flex items-center gap-1.5 bg-[#0088cc]/10 border border-[#0088cc]/30 px-3 py-2 rounded-lg text-xs font-bold text-[#00668f] dark:text-sky-300 hover:bg-[#0088cc]/20 transition-all"
                                 >
-                                  <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                                  <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                                     <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.2-.08-.06-.19-.04-.27-.02-.12.02-1.96 1.25-5.54 3.69-.52.36-1 .53-1.42.52-.47-.01-1.37-.26-2.03-.48-.82-.27-1.47-.42-1.42-.88.03-.24.35-.49.97-.75 3.81-1.65 6.35-2.75 7.61-3.3 3.61-1.56 4.36-1.83 4.85-1.84.11 0 .35.03.5.16.13.12.17.28.18.39.01.07.01.14 0 .2z"/>
                                   </svg>
                                   Telegram
                                 </button>
-                                <button
+                                <button type="button"
                                   onClick={() => copyAlertLink(selectedAlert)}
                                   className="flex items-center gap-1.5 bg-canvas border border-line/40 px-3 py-2 rounded-lg text-xs font-bold text-ink-700 hover:bg-surface-2 hover:border-brand/40 transition-all"
                                 >
-                                  <span className="material-symbols-outlined text-sm text-brand-ink">
+                                  <span className="material-symbols-outlined text-sm text-brand-ink" aria-hidden="true">
                                     {copiedLinkId === selectedAlert.id ? 'check' : 'link'}
                                   </span>
                                   {copiedLinkId === selectedAlert.id ? '¡Copiado!' : 'Copiar enlace'}
@@ -213,7 +215,7 @@ export const AlertsTab = () => {
                             transition={{ duration: 0.35, delay: 0.08 }}
                             className="bg-surface p-6 rounded-2xl border border-line/30 shadow-sm space-y-3">
                             <div className="flex items-center gap-2">
-                              <span className="material-symbols-outlined text-brand-ink">monitoring</span>
+                              <span className="material-symbols-outlined text-brand-ink" aria-hidden="true">monitoring</span>
                               <h3 className="font-bold text-sm text-ink">Detalle Técnico</h3>
                             </div>
                             <p className="text-xs text-ink-700 leading-relaxed whitespace-pre-line">
@@ -228,7 +230,7 @@ export const AlertsTab = () => {
                             transition={{ duration: 0.35, delay: 0.16 }}
                             className="bg-brand text-white p-6 rounded-2xl shadow-sm space-y-4">
                             <div className="flex items-center gap-2">
-                              <span className="material-symbols-outlined text-[#acc7ff]">safety_check</span>
+                              <span className="material-symbols-outlined text-[#acc7ff]" aria-hidden="true">safety_check</span>
                               <h3 className="font-bold text-sm">Instrucciones de Seguridad</h3>
                             </div>
                             <div className="bg-white/10 p-4 rounded-xl backdrop-blur-sm border border-white/10 text-xs leading-relaxed">
@@ -251,7 +253,7 @@ export const AlertsTab = () => {
                               <a href="tel:112" className="flex items-center justify-between p-4 bg-surface rounded-xl shadow-sm border border-line/10 active:bg-red-50 transition-all group">
                                 <div className="flex items-center gap-3">
                                   <div className="w-10 h-10 rounded-full bg-[var(--danger-tint)] flex items-center justify-center text-[var(--danger)]">
-                                    <span className="material-symbols-outlined">emergency</span>
+                                    <span className="material-symbols-outlined" aria-hidden="true">emergency</span>
                                   </div>
                                   <div>
                                     <p className="font-bold text-xs text-ink">Emergencias</p>
@@ -264,7 +266,7 @@ export const AlertsTab = () => {
                               <a href="tel:061" className="flex items-center justify-between p-4 bg-surface rounded-xl shadow-sm border border-line/10 active:bg-blue-50 transition-all group">
                                 <div className="flex items-center gap-3">
                                   <div className="w-10 h-10 rounded-full bg-[#d7e2ff] flex items-center justify-center text-[#003f87]">
-                                    <span className="material-symbols-outlined">medical_services</span>
+                                    <span className="material-symbols-outlined" aria-hidden="true">medical_services</span>
                                   </div>
                                   <div>
                                     <p className="font-bold text-xs text-ink">Urgencias Sanitarias</p>
@@ -281,13 +283,12 @@ export const AlertsTab = () => {
                           <div className="mx-auto w-16 h-16 rounded-full bg-[var(--sev-yellow-tint)] flex items-center justify-center">
                             <span
                               className="material-symbols-outlined text-3xl text-[var(--sev-yellow-deep)]"
-                              style={{ fontVariationSettings: "'FILL' 1" }}
-                            >
+                              style={{ fontVariationSettings: "'FILL' 1" }} aria-hidden="true">
                               warning
                             </span>
                           </div>
                           <div>
-                            <h3 className="font-bold text-base text-ink">Selecciona una alerta para ver sus detalles</h3>
+                            <h2 className="font-bold text-base text-ink">Selecciona una alerta para ver sus detalles</h2>
                             <p className="text-xs text-ink-500 mt-1">
                               {visibleAlerts.length > 0
                                 ? 'Pulsa cualquiera de las alertas activas listadas abajo, o bien cualquier alerta en el mapa.'
@@ -304,12 +305,13 @@ export const AlertsTab = () => {
                                 gap={8}
                                 className="flex flex-col gap-2 max-h-[280px] overflow-y-auto pr-1"
                                 renderItem={(a) => (
-                                  <button
+                                  <button type="button"
                                     onClick={() => setSelectedAlert(a)}
                                     className="w-full text-left p-3 rounded-lg border border-line/30 hover:bg-canvas flex items-center justify-between gap-2 text-xs transition-all"
                                   >
                                     <span className="flex items-center gap-2 min-w-0">
                                       <span
+                                        aria-hidden="true"
                                         className="w-2.5 h-2.5 rounded-full flex-shrink-0"
                                         style={{ backgroundColor: `var(--sev-${a.severity})` }}
                                       />
@@ -318,7 +320,7 @@ export const AlertsTab = () => {
                                         <span className="text-xs font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-[#d7e2ff] text-[#003f87] flex-shrink-0">Tu zona</span>
                                       )}
                                     </span>
-                                    <span className="material-symbols-outlined text-brand-ink text-sm">chevron_right</span>
+                                    <span className="material-symbols-outlined text-brand-ink text-sm" aria-hidden="true">chevron_right</span>
                                   </button>
                                 )}
                               />

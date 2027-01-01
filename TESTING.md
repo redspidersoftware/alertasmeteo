@@ -33,7 +33,7 @@ cd worker && npm test
 
 - Proveedor: `@vitest/coverage-v8` (configurado en [`vitest.config.ts`](vitest.config.ts)).
 - Se mide `src/services/**` y `src/context/**` con un **umbral mínimo del 60 % de líneas** (global y por carpeta). Si baja, `npm test -- --coverage` falla.
-- El CI ejecuta `npm test -- --coverage` en cada push/PR; el último dato es **95,75 %** de líneas conjunto (99,47 % en `services`, 88,17 % en `context`).
+- El CI ejecuta `npm test -- --coverage` en cada push/PR; el último dato es **95,80 %** de líneas conjunto (99,48 % en `services`, 88,17 % en `context`).
 
 ## Convención de ubicación
 
@@ -66,6 +66,7 @@ Solo se detectan archivos `src/**/*.{test,ts,tsx}` (ver `include` en `vitest.con
 | `src/components/UnsubscribePage.test.tsx` | Baja con email/contraseña y enlace directo, errores y visibilidad |
 | `src/components/NuevaPage.test.tsx` | Flujos login/registro/recuperación, pestañas y aviso offline |
 | `src/utils/relativeTime.test.ts` | Formato de tiempos relativos ("hace 2 min", etc.) |
+| `src/test/a11y.test.tsx` | Auditoría WCAG 2.1 AA con axe-core sobre componentes clave y navegación por teclado |
 
 El Worker mantiene su propia suite en `worker/test/` (rutas, cron, deduplicación, fechas, errores, auth/sesiones y severidad).
 

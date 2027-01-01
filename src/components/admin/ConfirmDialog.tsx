@@ -64,8 +64,7 @@ export const ConfirmDialog = ({ request }: Props) => {
                     >
                         <span
                             className="material-symbols-outlined"
-                            style={{ fontSize: 20, color: danger ? 'var(--err-ink)' : 'var(--ok-ink)' }}
-                        >
+                            style={{ fontSize: 20, color: danger ? 'var(--err-ink)' : 'var(--ok-ink)' }} aria-hidden="true">
                             {danger ? 'warning' : 'check_circle'}
                         </span>
                     </span>
@@ -78,16 +77,16 @@ export const ConfirmDialog = ({ request }: Props) => {
                     <button
                         type="button"
                         onClick={close}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl text-xs font-bold px-4 py-2.5 bg-surface-3 text-ink-700 hover:bg-surface-2 transition-all active:scale-[.97]"
+                        className="inline-flex items-center justify-center gap-2 rounded-xl text-xs font-bold px-4 py-2.5 bg-surface-3 text-ink-700 hover:bg-surface-2 transition-all active:scale-[.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
                     >
                         Cancelar
                     </button>
                     <button
                         type="button"
                         onClick={() => request.resolve(true)}
-                        className={`inline-flex items-center justify-center gap-2 rounded-xl text-xs font-bold px-4 py-2.5 text-white shadow hover:brightness-110 transition-all active:scale-[.97] ${danger ? 'bg-[var(--err)]' : 'bg-brand'}`}
+                        className={`inline-flex items-center justify-center gap-2 rounded-xl text-xs font-bold px-4 py-2.5 text-white shadow hover:brightness-110 transition-all active:scale-[.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${danger ? 'bg-[var(--err-solid)]' : 'bg-brand'}`}
                     >
-                        <span className="material-symbols-outlined" style={{ fontSize: 15 }}>
+                        <span className="material-symbols-outlined" style={{ fontSize: 15 }} aria-hidden="true">
                             {danger ? 'delete' : 'check'}
                         </span>
                         {request.confirmLabel || 'Confirmar'}

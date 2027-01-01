@@ -64,9 +64,11 @@ export const AppHeader = ({
                         style={{ backgroundColor: sevTint, color: sevInk }}
                     >
                         <span
+                            aria-hidden="true"
                             className="w-2 h-2 rounded-full animate-pulse"
                             style={{ backgroundColor: sevColor }}
                         />
+                        <span className="sr-only">{alertCount} alertas activas, severidad máxima:</span>
                         <AnimatedCount value={alertCount} />
                         <span className="hidden sm:inline">
                             · {severityLabel(topSeverity ?? undefined)}
@@ -74,7 +76,7 @@ export const AppHeader = ({
                     </span>
                 )}
 
-                <span className="hidden md:inline text-[11px] font-bold text-ink-500 tabular-nums whitespace-nowrap">
+                <span aria-live="polite" className="hidden md:inline text-[11px] font-bold text-ink-500 tabular-nums whitespace-nowrap">
                     {loading
                         ? 'Cargando…'
                         : lastUpdatedAt !== null
@@ -86,10 +88,11 @@ export const AppHeader = ({
                     type="button"
                     onClick={onRefresh}
                     disabled={refreshing || loading}
-                    aria-label="Actualizar alertas ahora"
+                    aria-label={refreshing ? 'Actualizando alertas…' : 'Actualizar alertas ahora'}
+                    aria-busy={refreshing}
                     className="flex items-center justify-center w-9 h-9 rounded-xl border border-line/40 text-brand-ink hover:bg-surface-2 transition-all disabled:opacity-50"
                 >
-                    <span className={`material-symbols-outlined text-lg ${refreshing ? 'animate-spin' : ''}`}>
+                    <span className={`material-symbols-outlined text-lg ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true">
                         refresh
                     </span>
                 </button>
@@ -101,7 +104,7 @@ export const AppHeader = ({
                     title={darkMode ? 'Modo claro' : 'Modo oscuro'}
                     aria-label={darkMode ? 'Desactivar modo oscuro' : 'Activar modo oscuro'}
                 >
-                    <span className="material-symbols-outlined text-lg">
+                    <span className="material-symbols-outlined text-lg" aria-hidden="true">
                         {darkMode ? 'light_mode' : 'dark_mode'}
                     </span>
                 </button>

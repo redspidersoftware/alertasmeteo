@@ -43,8 +43,7 @@ export const EmptyState = ({
                 className={`material-symbols-outlined text-3xl ${
                     tone === 'success' ? 'text-[var(--sev-green-ink)]' : 'text-brand-ink'
                 }`}
-                style={{ fontVariationSettings: "'FILL' 1" }}
-            >
+                style={{ fontVariationSettings: "'FILL' 1" }} aria-hidden="true">
                 {icon}
             </span>
         </div>

@@ -130,7 +130,7 @@ export const AdminMap = ({ points, loading, onEditCp, onNewCp }: AdminMapProps) 
         return (
             <section className="bg-surface rounded-2xl border border-line/30 shadow-sm overflow-hidden">
                 <div className="py-16 text-center">
-                    <div className="w-7 h-7 border-2 border-brand/25 border-t-brand rounded-full animate-spin mx-auto mb-3" />
+                    <div aria-hidden="true" className="w-7 h-7 border-2 border-brand/25 border-t-brand rounded-full animate-spin mx-auto mb-3" />
                     <p className="text-xs font-semibold text-ink-500">Cargando alertas activas y códigos postales...</p>
                 </div>
             </section>
@@ -142,7 +142,7 @@ export const AdminMap = ({ points, loading, onEditCp, onNewCp }: AdminMapProps) 
             <section className="bg-surface rounded-2xl border border-line/30 shadow-sm overflow-hidden">
                 <div className="py-16 text-center">
                     <div className="w-14 h-14 rounded-2xl bg-surface-3 flex items-center justify-center mx-auto mb-3">
-                        <span className="material-symbols-outlined text-ink-500" style={{ fontSize: 28 }}>map</span>
+                        <span className="material-symbols-outlined text-ink-500" style={{ fontSize: 28 }} aria-hidden="true">map</span>
                     </div>
                     <p className="text-sm font-bold text-ink-700">Sin alertas activas</p>
                     <p className="text-xs text-ink-500 mt-1">Ningún código postal tiene alertas meteorológicas activas ahora mismo</p>
@@ -155,7 +155,7 @@ export const AdminMap = ({ points, loading, onEditCp, onNewCp }: AdminMapProps) 
         <section className="bg-surface rounded-2xl border border-line/30 shadow-sm overflow-hidden">
             <header className="px-5 py-4 border-b border-line/30 flex items-center gap-3 flex-wrap">
                 <div className="w-9 h-9 rounded-lg bg-brand/15 flex items-center justify-center flex-shrink-0">
-                    <span className="material-symbols-outlined text-brand-ink" style={{ fontSize: 20 }}>map</span>
+                    <span className="material-symbols-outlined text-brand-ink" style={{ fontSize: 20 }} aria-hidden="true">map</span>
                 </div>
                 <div className="flex-1 min-w-0">
                     <h2 className="font-extrabold text-sm text-ink leading-tight">Mapa de alertas por código postal</h2>
@@ -166,14 +166,14 @@ export const AdminMap = ({ points, loading, onEditCp, onNewCp }: AdminMapProps) 
                 <div className="flex items-center gap-3 flex-wrap">
                     {AEMET_SEV_ORDER.map(s => (
                         <span key={s} className="flex items-center gap-1.5 text-[11px] font-bold text-ink-700">
-                            <span className="w-2.5 h-2.5 rounded-full" style={{ background: sevMeta(s).hex }} />
+                            <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full" style={{ background: sevMeta(s).hex }} />
                             {sevMeta(s).label}
                         </span>
                     ))}
                     {onNewCp && (
-                        <button onClick={onNewCp}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand text-white text-xs font-bold shadow hover:brightness-110 transition-all active:scale-[.97]">
-                            <span className="material-symbols-outlined" style={{ fontSize: 14 }}>add</span>Nuevo CP
+                        <button type="button" onClick={onNewCp}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand text-white text-xs font-bold shadow hover:brightness-110 transition-all active:scale-[.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
+                            <span className="material-symbols-outlined" style={{ fontSize: 14 }} aria-hidden="true">add</span>Nuevo CP
                         </button>
                     )}
                 </div>
@@ -181,7 +181,7 @@ export const AdminMap = ({ points, loading, onEditCp, onNewCp }: AdminMapProps) 
 
             <div className="grid lg:grid-cols-[1fr_340px]">
                 {/* Mapa */}
-                <div className="relative h-[62vh] min-h-[400px] z-0">
+                <div role="region" aria-label="Mapa interactivo de alertas por código postal" className="relative h-[62vh] min-h-[400px] z-0">
                     <MapContainer
                         center={[40.2, -3.7]}
                         zoom={6}
@@ -205,6 +205,8 @@ export const AdminMap = ({ points, loading, onEditCp, onNewCp }: AdminMapProps) 
                                     key={p.postalCode}
                                     position={[c.lat, c.lng]}
                                     icon={markerIcons[`${color}-${active}`] || markerIcons[`${color}-false`]}
+                                    title={`${p.postalCode} · ${p.zone} · ${p.alerts.length} alerta${p.alerts.length > 1 ? 's' : ''}`}
+                                    alt={`${p.postalCode} · ${p.zone} · ${p.alerts.length} alerta${p.alerts.length > 1 ? 's' : ''}`}
                                     eventHandlers={{ click: () => setSelectedCp(p.postalCode) }}
                                 >
                                     <Tooltip direction="top" offset={[0, -10]} opacity={1}>
@@ -218,8 +220,8 @@ export const AdminMap = ({ points, loading, onEditCp, onNewCp }: AdminMapProps) 
                     </MapContainer>
 
                     {geo.loading && (
-                        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1000] bg-surface rounded-full shadow-lg border border-line/40 px-4 py-2 flex items-center gap-2.5">
-                            <span className="w-4 h-4 border-2 border-brand/25 border-t-brand rounded-full animate-spin" />
+                        <div role="status" aria-live="polite" className="absolute top-3 left-1/2 -translate-x-1/2 z-[1000] bg-surface rounded-full shadow-lg border border-line/40 px-4 py-2 flex items-center gap-2.5">
+                            <span aria-hidden="true" className="w-4 h-4 border-2 border-brand/25 border-t-brand rounded-full animate-spin" />
                             <p className="text-xs font-bold text-ink-700">Geocodificando CP {geo.done}/{geo.total}…</p>
                         </div>
                     )}
@@ -231,7 +233,7 @@ export const AdminMap = ({ points, loading, onEditCp, onNewCp }: AdminMapProps) 
                         <div className="flex-1 flex items-center justify-center p-6 text-center">
                             <div>
                                 <div className="w-14 h-14 rounded-2xl bg-surface border border-line/40 flex items-center justify-center mx-auto mb-3">
-                                    <span className="material-symbols-outlined text-ink-500" style={{ fontSize: 26 }}>pin_drop</span>
+                                    <span className="material-symbols-outlined text-ink-500" style={{ fontSize: 26 }} aria-hidden="true">pin_drop</span>
                                 </div>
                                 <p className="text-sm font-bold text-ink-700">Selecciona un punto</p>
                                 <p className="text-xs text-ink-500 mt-1">Haz clic en un código postal del mapa para ver sus alertas activas</p>
@@ -251,14 +253,14 @@ export const AdminMap = ({ points, loading, onEditCp, onNewCp }: AdminMapProps) 
                                 </div>
                                 <div className="flex items-center gap-1.5 flex-shrink-0">
                                     {onEditCp && (
-                                        <button onClick={() => onEditCp(selected.postalCode)} title="Editar este código postal"
-                                            className="text-brand-ink hover:text-white hover:bg-brand rounded-lg p-1 transition-colors">
-                                            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>edit</span>
+                                        <button type="button" onClick={() => onEditCp(selected.postalCode)} aria-label={`Editar el código postal ${selected.postalCode}`} title="Editar este código postal"
+                                            className="text-brand-ink hover:text-white hover:bg-brand rounded-lg p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                                            <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">edit</span>
                                         </button>
                                     )}
-                                    <button onClick={() => setSelectedCp(null)} title="Cerrar"
-                                        className="text-ink-500 hover:text-ink hover:bg-surface-3 rounded-lg p-1 transition-colors">
-                                        <span className="material-symbols-outlined" style={{ fontSize: 18 }}>close</span>
+                                    <button type="button" onClick={() => setSelectedCp(null)} aria-label="Cerrar detalle del código postal" title="Cerrar"
+                                        className="text-ink-500 hover:text-ink hover:bg-surface-3 rounded-lg p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                                        <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">close</span>
                                     </button>
                                 </div>
                             </div>
@@ -268,17 +270,17 @@ export const AdminMap = ({ points, loading, onEditCp, onNewCp }: AdminMapProps) 
                                     return (
                                         <div key={a.id} className="bg-surface rounded-xl border border-line/30 shadow-sm p-3.5">
                                             <div className="flex items-start gap-2.5">
-                                                <span className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: `${s.hex}22` }}>
-                                                    <span className="material-symbols-outlined" style={{ fontSize: 17, color: s.hex }}>{s.icon}</span>
+                                                <span className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: s.bg }}>
+                                                    <span className="material-symbols-outlined" style={{ fontSize: 17, color: s.fg }} aria-hidden="true">{s.icon}</span>
                                                 </span>
                                                 <div className="min-w-0 flex-1">
                                                     <div className="flex items-center gap-1.5 flex-wrap">
                                                         <p className="text-xs font-bold text-ink leading-tight">{a.event}</p>
-                                                        <span className="text-xs font-extrabold px-1.5 py-0.5 rounded-full" style={{ background: `${s.hex}22`, color: s.hex }}>{s.label}</span>
+                                                        <span className="text-xs font-extrabold px-1.5 py-0.5 rounded-full" style={{ background: s.bg, color: s.fg }}>{s.label}</span>
                                                     </div>
                                                     {a.headline && <p className="text-xs text-ink-700 mt-1 leading-snug line-clamp-2">{a.headline}</p>}
                                                     <p className={`text-[11px] font-bold mt-1.5 ${expiresSoon(a.expires) ? 'text-[var(--warn-ink)]' : 'text-ink-500'}`}>
-                                                        {expiresSoon(a.expires) ? '⚡ ' : ''}Expira {fmtDT(a.expires)}
+                                                        {expiresSoon(a.expires) ? <span aria-hidden="true">⚡ </span> : null}Expira {fmtDT(a.expires)}
                                                     </p>
                                                 </div>
                                             </div>

@@ -17,7 +17,7 @@ export const Countdown = ({ timing, className = '' }: { timing: AlertTiming; cla
     ) : (
       <>
         Quedan{' '}
-        <strong className={timing.urgent ? 'text-[var(--sev-red)]' : 'text-ink'}>{timing.label}</strong>
+        <strong className={timing.urgent ? 'text-[var(--danger)]' : 'text-ink'}>{timing.label}</strong>
         {timing.expiresAt && <span className="text-ink-500"> · hasta {timing.expiresAt}</span>}
       </>
     )}

@@ -53,15 +53,15 @@ export const MapTab = () => {
                             </h4>
                             <div className="flex gap-4">
                               <div className="flex items-center gap-1.5">
-                                <div className="w-2.5 h-2.5 rounded-full bg-[var(--sev-red)]"></div>
-                                <span className="text-[11px] font-extrabold uppercase text-[var(--sev-red)]">EXTREMO</span>
+                                <div className="w-2.5 h-2.5 rounded-full bg-[var(--sev-red)]" aria-hidden="true"></div>
+                                <span className="text-[11px] font-extrabold uppercase text-[var(--danger)]">EXTREMO</span>
                               </div>
                               <div className="flex items-center gap-1.5">
-                                <div className="w-2.5 h-2.5 rounded-full bg-[var(--sev-orange)]"></div>
-                                <span className="text-[11px] font-extrabold uppercase text-[var(--sev-orange)]">IMPORTANTE</span>
+                                <div className="w-2.5 h-2.5 rounded-full bg-[var(--sev-orange)]" aria-hidden="true"></div>
+                                <span className="text-[11px] font-extrabold uppercase text-[var(--sev-orange-ink)]">IMPORTANTE</span>
                               </div>
                               <div className="flex items-center gap-1.5">
-                                <div className="w-2.5 h-2.5 rounded-full bg-[var(--sev-yellow)]"></div>
+                                <div className="w-2.5 h-2.5 rounded-full bg-[var(--sev-yellow)]" aria-hidden="true"></div>
                                 <span className="text-[11px] font-extrabold uppercase text-[var(--sev-yellow-deep)]">RIESGO</span>
                               </div>
                             </div>
@@ -78,7 +78,7 @@ export const MapTab = () => {
                               <div className="absolute inset-0 z-10 bg-surface-2">
                                 <Skeleton className="absolute inset-0 rounded-none" />
                                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-                                  <span className="material-symbols-outlined text-brand-ink text-3xl">satellite_alt</span>
+                                  <span className="material-symbols-outlined text-brand-ink text-3xl" aria-hidden="true">satellite_alt</span>
                                   <p className="text-xs font-bold text-ink-500">Cargando radar…</p>
                                 </div>
                               </div>
@@ -89,6 +89,7 @@ export const MapTab = () => {
                               muted
                               playsInline
                               controls
+                              aria-label="Radar satelital animado de Europa"
                               preload="metadata"
                               onCanPlay={() => setVideoReady(true)}
                               onLoadedData={() => setVideoReady(true)}
@@ -136,7 +137,7 @@ export const MapTab = () => {
                                 : 'bg-surface border-line/40 text-ink-700 hover:border-brand/40'
                             }`}
                           >
-                            <span className="material-symbols-outlined" style={{ fontSize: 14 }}>
+                            <span className="material-symbols-outlined" style={{ fontSize: 14 }} aria-hidden="true">
                               {zoneStatus === 'loading' ? 'hourglass_empty' : 'location_on'}
                             </span>
                             {zoneStatus === 'loading' ? 'Cargando…' : 'Mi zona'}
@@ -144,7 +145,7 @@ export const MapTab = () => {
                         </div>
                         {zoneStatus === 'error' && (
                           <p role="status" className="text-[11px] font-semibold text-[var(--danger-ink)] flex items-center gap-1">
-                            <span className="material-symbols-outlined text-sm">error</span>
+                            <span className="material-symbols-outlined text-sm" aria-hidden="true">error</span>
                             No se pudo cargar tu zona (CP {user?.postalCode || '—'}): se muestran todas las alertas.
                           </p>
                         )}
@@ -158,7 +159,7 @@ export const MapTab = () => {
 
                         {alertsError && alerts.length > 0 && (
                           <div role="status" className="bg-[var(--sev-yellow-tint)] border border-[rgb(var(--sev-yellow-rgb)/0.4)] text-[var(--sev-yellow-ink)] rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-2">
-                            <span className="material-symbols-outlined text-sm">cloud_off</span>
+                            <span className="material-symbols-outlined text-sm" aria-hidden="true">cloud_off</span>
                             Sin conexión · mostrando datos guardados
                           </div>
                         )}
@@ -170,7 +171,7 @@ export const MapTab = () => {
                           </div>
                         ) : alertsError && alerts.length === 0 ? (
                           <div className="bg-[var(--danger-tint)] border border-[rgb(var(--sev-red-rgb)/0.25)] rounded-xl p-8 text-center text-[var(--danger-ink)]">
-                            <span className="material-symbols-outlined text-3xl text-[var(--sev-red)] mb-2">cloud_off</span>
+                            <span className="material-symbols-outlined text-3xl text-[var(--sev-red)] mb-2" aria-hidden="true">cloud_off</span>
                             <p className="text-sm font-semibold">No se pudo conectar</p>
                             <p className="text-xs opacity-80 mt-1">Comprueba tu conexión e inténtalo de nuevo.</p>
                             <button
@@ -250,9 +251,6 @@ export const MapTab = () => {
                                 <motion.article
                                   key={alert.id}
                                   layout
-                                  role="button"
-                                  tabIndex={0}
-                                  aria-label={`Alerta de ${alert.event} en ${alert.area}`}
                                   initial={{ opacity: 0, y: 12 }}
                                   animate={{
                                     opacity: 1,
@@ -260,28 +258,16 @@ export const MapTab = () => {
                                     transition: { duration: 0.3, delay: Math.min(idx * 0.05, 0.4) },
                                   }}
                                   exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.18 } }}
-                                  whileTap={{ scale: 0.98 }}
-                                  onClick={() => {
-                                    setSelectedAlert(alert);
-                                    setCurrentTab('alertas');
-                                  }}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter' || e.key === ' ') {
-                                      e.preventDefault();
-                                      setSelectedAlert(alert);
-                                      setCurrentTab('alertas');
-                                    }
-                                  }}
-                                  className="bg-surface rounded-xl shadow-sm border border-line/30 flex flex-shrink-0 min-h-[120px] overflow-hidden hover:shadow-md transition-shadow duration-200 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                                  className="relative bg-surface rounded-xl shadow-sm border border-line/30 flex flex-shrink-0 min-h-[120px] overflow-hidden hover:shadow-md transition-shadow duration-200 group"
                                 >
-                                  <div className={`active-alert-indicator ${sevStyle.bar} ${timing.urgent ? 'urgent-bar-pulse' : ''}`}></div>
+                                  <div aria-hidden="true" className={`active-alert-indicator ${sevStyle.bar} ${timing.urgent ? 'urgent-bar-pulse' : ''}`}></div>
                                   {/* Aro de severidad al hacer hover */}
                                   <div
                                     aria-hidden="true"
                                     className="pointer-events-none absolute inset-0 border-2 opacity-0 group-hover:opacity-90 transition-opacity"
                                     style={{ borderColor: `var(--sev-${sevKey})` }}
                                   />
-                                  <div className="p-4 flex-grow flex flex-col justify-between">
+                                  <div className="p-4 flex-grow flex flex-col justify-between min-w-0">
                                     <div>
                                       <div className="flex justify-between items-start mb-2">
                                         <div className="flex flex-wrap items-center gap-1.5">
@@ -290,12 +276,22 @@ export const MapTab = () => {
                                           </span>
                                           {timing.isNew && <NuevaBadge />}
                                         </div>
-                                        <span className={`material-symbols-outlined ${sevStyle.icon} group-hover:scale-110 transition-transform`}>
+                                        <span className={`material-symbols-outlined ${sevStyle.icon} group-hover:scale-110 transition-transform`} aria-hidden="true">
                                           {iconName}
                                         </span>
                                       </div>
-                                      <h3 className="text-sm font-bold text-ink line-clamp-1 mb-1 leading-snug">
-                                        {alert.event}
+                                      <h3 className="text-sm font-bold text-ink mb-1 leading-snug">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setSelectedAlert(alert);
+                                            setCurrentTab('alertas');
+                                          }}
+                                          aria-label={`Ver alerta de ${alert.event} en ${alert.area}`}
+                                          className="text-left w-full rounded-md hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+                                        >
+                                          <span className="line-clamp-1">{alert.event}</span>
+                                        </button>
                                       </h3>
                                       <p className="text-xs font-semibold text-ink-700 line-clamp-2">
                                         {alert.area}
@@ -304,7 +300,7 @@ export const MapTab = () => {
                                     <div>
                                       <div className="flex items-center justify-between gap-1.5 text-ink-700 mt-3 border-t border-line/10 pt-2 text-[11px] font-semibold">
                                         <span className="flex items-center gap-1.5 min-w-0">
-                                          <span className="material-symbols-outlined text-[14px]">schedule</span>
+                                          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
                                           <span className="truncate">
                                             <Countdown timing={timing} />
                                           </span>
@@ -312,18 +308,14 @@ export const MapTab = () => {
                                         <button
                                           type="button"
                                           aria-expanded={isExpanded}
+                                          aria-controls={`alert-desc-${alert.id}`}
                                           aria-label={isExpanded ? 'Ocultar descripción de la alerta' : 'Ver descripción de la alerta'}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setExpandedCardId(isExpanded ? null : alert.id);
-                                          }}
-                                          onKeyDown={(e) => e.stopPropagation()}
+                                          onClick={() => setExpandedCardId(isExpanded ? null : alert.id)}
                                           className="flex-shrink-0 flex items-center justify-center w-6 h-6 rounded-md text-brand-ink hover:bg-brand-100/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                                         >
                                           <span
                                             className="material-symbols-outlined text-[16px] transition-transform duration-200"
-                                            style={{ transform: isExpanded ? 'rotate(180deg)' : 'none' }}
-                                          >
+                                            style={{ transform: isExpanded ? 'rotate(180deg)' : 'none' }} aria-hidden="true">
                                             expand_more
                                           </span>
                                         </button>
@@ -333,6 +325,9 @@ export const MapTab = () => {
                                       <AnimatePresence initial={false}>
                                         {isExpanded && (
                                           <motion.div
+                                            id={`alert-desc-${alert.id}`}
+                                            role="region"
+                                            aria-label={`Descripción de ${alert.event}`}
                                             initial={{ height: 0, opacity: 0 }}
                                             animate={{ height: 'auto', opacity: 1 }}
                                             exit={{ height: 0, opacity: 0 }}

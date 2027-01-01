@@ -7,6 +7,13 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-1.1.0/) y
 ## [No publicado] — 2026-12-30
 
 ### Añadido
+- **Accesibilidad WCAG 2.1 AA**:
+  - Auditoría con **axe-core** (`src/test/a11y.test.tsx`, 6 tests) sobre `AlertCard`, `UnsubscribePage`, `EulaPage`, `DonationSection`, `DataTable` y `LoginScreen`; nuevo `axe-core` como dependencia de desarrollo. Total **226/226** tests en 31 archivos.
+  - Formularios con `label`/`htmlFor`, tipos e `inputMode`/`autoComplete` correctos, botones «mostrar contraseña» con `aria-pressed`, errores con `role="alert"` y estados anunciados con `aria-live`.
+  - Navegación por teclado: filas de `DataTable` enfocables y activables con Enter/Espacio, cabeceras ordenables como botones con `aria-sort`, `aria-expanded`/`aria-controls` en detalles de alerta y sección de donaciones (cierre con Escape), y foco visible (`focus-visible`) en botones, campos y filas.
+  - Iconos decorativos con `aria-hidden`, controles solo-icono con `aria-label`, modales y paneles con roles/etiquetas accesibles y `MotionConfig reducedMotion="user"` en rutas EULA y panel.
+  - Contraste AA revisado en tokens claros y oscuros (`--text-faint`, `--brand*`, colores de canal de notificación oscurecidos) y `html lang` sincronizado con el idioma en `EulaPage`.
+  - Mapa: región etiquetada (`role="region"`), marcadores/clústeres con título y texto alternativo, tooltips decorativos ocultos a lectores de pantalla y popups con etiquetas de severidad legibles.
 - **Rendimiento del mapa y de las listas largas**:
   - **Precarga de tiles**: nuevo `src/utils/tilePrefetch.ts` que calcula los tiles del anillo alrededor del viewport actual (1 tile de margen) y los del siguiente zoom alrededor del centro, con `TilePrefetcher` en `MapView` que aplica debounce de 250 ms e `requestIdleCallback` (con fallback) y se activa en `moveend`/`zoomend`; cada tile se descarga una sola vez (tope de 500 URLs en memoria) y respeta el `maxZoom` 18 de la capa.
   - **Virtualización de listas**: nuevo `VirtualList` (`src/components/VirtualList.tsx`) que por debajo de 24 elementos renderiza el DOM completo y por encima solo monta la ventana visible + overscan, midiendo alturas reales con `ResizeObserver`; se aplica a la lista de alertas de `MapTab` (filas de zona + tarjetas, con scroll) y a la lista rápida de `AlertsTab`. `findVisibleRange` queda aislado en `src/utils/virtualList.ts`.

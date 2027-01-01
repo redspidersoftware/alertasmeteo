@@ -21,27 +21,27 @@ export const PanelTab = () => {
             return (
                 <div className="space-y-5">
                     {panelError && (
-                        <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
+                        <motion.div role="alert" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
                             className="bg-[var(--err-tint)] border border-[var(--err-border)] rounded-2xl px-4 sm:px-5 py-3.5 flex flex-wrap items-center gap-3">
                             <span className="w-9 h-9 rounded-xl bg-surface flex items-center justify-center flex-shrink-0">
-                                <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 20 }}>cloud_off</span>
+                                <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 20 }} aria-hidden="true">cloud_off</span>
                             </span>
                             <div className="flex-1 min-w-[200px]">
                                 <p className="text-xs font-extrabold text-[var(--err-ink)]">Datos parciales</p>
                                 <p className="text-xs text-ink-500">{panelError}</p>
                             </div>
-                            <button onClick={() => void loadPanel(true)} disabled={panelLoading}
+                            <button type="button" onClick={() => void loadPanel(true)} disabled={panelLoading} aria-busy={panelLoading}
                                 className={`${BTN} px-3.5 py-2 bg-surface border border-line text-ink-700 hover:border-brand/60 hover:text-brand-ink`}>
-                                <span className="material-symbols-outlined" style={{ fontSize: 15 }}>refresh</span>Reintentar
+                                <span className="material-symbols-outlined" style={{ fontSize: 15 }} aria-hidden="true">refresh</span>Reintentar
                             </button>
                         </motion.div>
                     )}
 
                     {downServices.length > 0 && (
-                        <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
+                        <motion.div role="alert" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
                             className="bg-[var(--err-tint)] border border-[var(--err-border)] rounded-2xl px-4 sm:px-5 py-3.5 flex flex-wrap items-center gap-3">
                             <span className="w-9 h-9 rounded-xl bg-surface flex items-center justify-center flex-shrink-0">
-                                <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 20 }}>error</span>
+                                <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 20 }} aria-hidden="true">error</span>
                             </span>
                             <div className="flex-1 min-w-[200px]">
                                 <p className="text-xs font-extrabold text-[var(--err-ink)]">
@@ -49,18 +49,18 @@ export const PanelTab = () => {
                                 </p>
                                 <p className="text-xs text-ink-500">{downServices.map(s => s.label).join(' · ')}</p>
                             </div>
-                            <button onClick={() => goto('tests')}
+                            <button type="button" onClick={() => goto('tests')}
                                 className={`${BTN} px-3.5 py-2 bg-surface border border-line text-ink-700 hover:border-brand/60 hover:text-brand-ink`}>
-                                <span className="material-symbols-outlined" style={{ fontSize: 15 }}>science</span>Probar ahora
+                                <span className="material-symbols-outlined" style={{ fontSize: 15 }} aria-hidden="true">science</span>Probar ahora
                             </button>
                         </motion.div>
                     )}
 
                     {postal.length > 0 && coverage.unmapped.length > 0 && (
-                        <motion.button initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} onClick={() => goto('codigos')}
-                            className="w-full bg-[var(--warn-tint)] border border-[var(--warn-border)] rounded-2xl px-4 sm:px-5 py-3 flex items-center gap-3 text-left hover:brightness-[0.98] dark:hover:brightness-110 transition-all">
+                        <motion.button type="button" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} onClick={() => goto('codigos')}
+                            className="w-full bg-[var(--warn-tint)] border border-[var(--warn-border)] rounded-2xl px-4 sm:px-5 py-3 flex items-center gap-3 text-left hover:brightness-[0.98] dark:hover:brightness-110 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
                             <span className="w-8 h-8 rounded-lg bg-surface flex items-center justify-center flex-shrink-0">
-                                <span className="material-symbols-outlined text-[var(--warn-ink)]" style={{ fontSize: 18 }}>coverage</span>
+                                <span className="material-symbols-outlined text-[var(--warn-ink)]" style={{ fontSize: 18 }} aria-hidden="true">coverage</span>
                             </span>
                             <div className="flex-1 min-w-0">
                                 <p className="text-xs font-extrabold text-[var(--warn-ink)]">
@@ -68,7 +68,7 @@ export const PanelTab = () => {
                                 </p>
                                 <p className="text-xs text-ink-500 truncate">Cobertura actual: {coverage.pct}% de las alertas · pulsa para revisar el mapeo</p>
                             </div>
-                            <span className="material-symbols-outlined text-[var(--warn-ink)] flex-shrink-0" style={{ fontSize: 18 }}>arrow_forward</span>
+                            <span className="material-symbols-outlined text-[var(--warn-ink)] flex-shrink-0" style={{ fontSize: 18 }} aria-hidden="true">arrow_forward</span>
                         </motion.button>
                     )}
 
@@ -84,7 +84,7 @@ export const PanelTab = () => {
                     <div className="grid lg:grid-cols-5 gap-5">
                         <div className="lg:col-span-3 space-y-5">
                             <Card icon="warning" title="Alertas activas" sub="Pulsa una fila para ver el detalle completo"
-                                action={<button onClick={() => goto('alertas')} className={`${BTN} px-3 py-2 bg-surface-3 text-ink-700 hover:bg-surface-2`}>Ver todas</button>}>
+                                action={<button type="button" onClick={() => goto('alertas')} className={`${BTN} px-3 py-2 bg-surface-3 text-ink-700 hover:bg-surface-2`}>Ver todas</button>}>
                                 {panelLoading ? <Loading rows={4} text="Cargando alertas activas..." /> : activeAlerts.length === 0 ? (
                                     <Empty icon="weather_sunny" title="Sin alertas activas" sub="Todo tranquilo por ahora" />
                                 ) : (
@@ -94,7 +94,7 @@ export const PanelTab = () => {
                                             return (
                                                 <div key={a.id} className="flex items-center gap-3 p-3 rounded-xl border border-line/30 bg-canvas hover:border-brand/40 transition-colors">
                                                     <span className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: s.bg }}>
-                                                        <span className="material-symbols-outlined" style={{ fontSize: 19, color: s.fg }}>{s.icon}</span>
+                                                        <span className="material-symbols-outlined" style={{ fontSize: 19, color: s.fg }} aria-hidden="true">{s.icon}</span>
                                                     </span>
                                                     <div className="min-w-0 flex-1">
                                                         <p className="text-sm font-bold text-ink truncate">{a.event}</p>
@@ -116,7 +116,7 @@ export const PanelTab = () => {
                                             <div key={svc.id} className="p-5 rounded-2xl bg-canvas border border-line/40 min-w-0 flex flex-col gap-3">
                                                 <div className="flex items-start gap-3 min-w-0">
                                                     <span className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${svc.color}1f` }}>
-                                                        <span className="material-symbols-outlined" style={{ fontSize: 23, color: svc.color }}>{svc.icon}</span>
+                                                        <span className="material-symbols-outlined" style={{ fontSize: 23, color: svc.color }} aria-hidden="true">{svc.icon}</span>
                                                     </span>
                                                     <div className="min-w-0 flex-1">
                                                         <div className="flex items-center justify-between gap-2">
@@ -131,22 +131,22 @@ export const PanelTab = () => {
                                                 </div>
                                                 <p className="text-xs text-ink-500 leading-relaxed">{svc.desc}</p>
                                                 <p className="text-xs text-ink-700 font-semibold flex items-center gap-1.5 mt-auto">
-                                                    <span className="material-symbols-outlined text-brand-ink" style={{ fontSize: 14 }}>schedule</span>
+                                                    <span className="material-symbols-outlined text-brand-ink" style={{ fontSize: 14 }} aria-hidden="true">schedule</span>
                                                     {svc.hint}
                                                 </p>
                                                 <div className="flex items-center gap-2">
-                                                    <button onClick={() => runServiceTest(svc)} disabled={!svc.test || res?.loading}
+                                                    <button type="button" onClick={() => runServiceTest(svc)} disabled={!svc.test || res?.loading} aria-busy={res?.loading}
                                                         className={`${BTN} h-9 px-4 bg-surface border border-line text-ink-700 hover:border-brand/60 hover:text-brand-ink hover:shadow-sm`}>
                                                         {res?.loading
-                                                            ? <span className="inline-flex items-center gap-2"><span className="w-3.5 h-3.5 border-2 border-brand/30 border-t-brand rounded-full animate-spin" />Probando…</span>
-                                                            : <><span className="material-symbols-outlined" style={{ fontSize: 15 }}>bolt</span>Probar ahora</>}
+                                                            ? <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="w-3.5 h-3.5 border-2 border-brand/30 border-t-brand rounded-full animate-spin" />Probando…</span>
+                                                            : <><span className="material-symbols-outlined" style={{ fontSize: 15 }} aria-hidden="true">bolt</span>Probar ahora</>}
                                                     </button>
                                                 </div>
                                                 {res && !res.loading && (
-                                                    <p className={`text-xs font-semibold px-3 py-2 rounded-xl border break-words ${res.ok
+                                                    <p role={res.ok ? 'status' : 'alert'} className={`text-xs font-semibold px-3 py-2 rounded-xl border break-words ${res.ok
                                                         ? 'bg-[var(--ok-tint)] text-[var(--ok-ink)] border-[var(--ok-border)]'
                                                         : 'bg-[var(--err-tint)] text-[var(--err-ink)] border-[var(--err-border)]'}`}>
-                                                        {res.ok ? '✓ ' : '✗ '}{res.msg.replace(/\s+/g, ' ').slice(0, 160)}
+                                                        <span aria-hidden="true">{res.ok ? '✓ ' : '✗ '}</span>{res.msg.replace(/\s+/g, ' ').slice(0, 160)}
                                                     </p>
                                                 )}
                                             </div>
@@ -161,9 +161,9 @@ export const PanelTab = () => {
                                         <div className="flex items-center justify-between gap-2 mb-3">
                                             <p className="text-xs font-extrabold text-ink-700">Notificaciones · 30 días</p>
                                             <div className="flex items-center gap-2.5 flex-wrap justify-end">
-                                                <span className="flex items-center gap-1 text-xs font-bold text-ink-500"><span className="w-2 h-2 rounded-sm" style={{ background: ADMIN_HEX.email }} />{logs30Stats.email} email</span>
-                                                <span className="flex items-center gap-1 text-xs font-bold text-ink-500"><span className="w-2 h-2 rounded-sm" style={{ background: ADMIN_HEX.telegram }} />{logs30Stats.telegram} tg</span>
-                                                <span className="flex items-center gap-1 text-xs font-bold text-ink-500"><span className="w-2 h-2 rounded-sm" style={{ background: ADMIN_HEX.push }} />{logs30Stats.push} push</span>
+                                                <span className="flex items-center gap-1 text-xs font-bold text-ink-500"><span aria-hidden="true" className="w-2 h-2 rounded-sm" style={{ background: ADMIN_HEX.email }} />{logs30Stats.email} email</span>
+                                                <span className="flex items-center gap-1 text-xs font-bold text-ink-500"><span aria-hidden="true" className="w-2 h-2 rounded-sm" style={{ background: ADMIN_HEX.telegram }} />{logs30Stats.telegram} tg</span>
+                                                <span className="flex items-center gap-1 text-xs font-bold text-ink-500"><span aria-hidden="true" className="w-2 h-2 rounded-sm" style={{ background: ADMIN_HEX.push }} />{logs30Stats.push} push</span>
                                             </div>
                                         </div>
                                         <BarChart data={notifDaily} color={ADMIN_HEX.cyan} />
@@ -198,7 +198,7 @@ export const PanelTab = () => {
 
                         <div className="lg:col-span-2">
                             <Card icon="notifications" title="Actividad reciente" sub="Últimas notificaciones enviadas"
-                                action={<button onClick={() => goto('notificaciones')} className={`${BTN} px-3 py-2 bg-surface-3 text-ink-700 hover:bg-surface-2`}>Historial</button>}>
+                                action={<button type="button" onClick={() => goto('notificaciones')} className={`${BTN} px-3 py-2 bg-surface-3 text-ink-700 hover:bg-surface-2`}>Historial</button>}>
                                 {panelLoading ? <Loading rows={4} text="Cargando actividad reciente..." /> : logs.length === 0 ? (
                                     <Empty icon="notifications_off" title="Sin notificaciones" />
                                 ) : (
@@ -208,7 +208,7 @@ export const PanelTab = () => {
                                             return (
                                                 <div key={l.id} className="flex items-start gap-2.5 p-2.5 rounded-xl hover:bg-canvas transition-colors">
                                                     <span className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5" style={{ background: c.bg }}>
-                                                        <span className="material-symbols-outlined" style={{ fontSize: 15, color: c.fg }}>{c.icon}</span>
+                                                        <span className="material-symbols-outlined" style={{ fontSize: 15, color: c.fg }} aria-hidden="true">{c.icon}</span>
                                                     </span>
                                                     <div className="min-w-0 flex-1">
                                                         <p className="text-xs font-bold text-ink truncate">{l.users?.email || l.recipient || '—'}</p>

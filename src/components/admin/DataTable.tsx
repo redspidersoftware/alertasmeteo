@@ -81,17 +81,21 @@ export function DataTable<T>({
                                 const active = sortKey === c.key;
                                 return (
                                     <th key={c.key}
-                                        className={`px-5 py-3 font-bold ${c.className || 'text-left'} ${c.sortValue ? 'cursor-pointer select-none hover:text-brand-ink' : ''}`}
-                                        aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
-                                        onClick={() => c.sortValue && toggleSort(c.key)}>
-                                        <span className="inline-flex items-center gap-1">
-                                            {c.label}
-                                            {c.sortValue && (
-                                                <span className="material-symbols-outlined" style={{ fontSize: 15, opacity: active ? 1 : 0.35 }}>
+                                        scope="col"
+                                        className={`px-5 py-3 font-bold ${c.className || 'text-left'} ${c.sortValue ? 'select-none' : ''}`}
+                                        aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                                        {c.sortValue ? (
+                                            <button type="button"
+                                                onClick={() => toggleSort(c.key)}
+                                                className="inline-flex items-center gap-1 rounded-md hover:text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                                                {c.label}
+                                                <span className="material-symbols-outlined" style={{ fontSize: 15, opacity: active ? 1 : 0.35 }} aria-hidden="true">
                                                     {active ? (sortDir === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'unfold_more'}
                                                 </span>
-                                            )}
-                                        </span>
+                                            </button>
+                                        ) : (
+                                            <span className="inline-flex items-center gap-1">{c.label}</span>
+                                        )}
                                     </th>
                                 );
                             })}
@@ -99,8 +103,17 @@ export function DataTable<T>({
                     </thead>
                     <tbody>
                         {shown.map((row, i) => (
-                            <tr key={rowKey(row)} onClick={() => onRowClick?.(row)}
-                                className={`border-t border-line/20 transition-colors ${onRowClick ? 'hover:bg-canvas cursor-pointer' : ''} ${striped && i % 2 === 1 ? 'bg-canvas/60' : ''}`}>
+                            <tr key={rowKey(row)}
+                                onClick={() => onRowClick?.(row)}
+                                tabIndex={onRowClick ? 0 : undefined}
+                                onKeyDown={onRowClick ? (e) => {
+                                    if (e.target !== e.currentTarget) return;
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        onRowClick(row);
+                                    }
+                                } : undefined}
+                                className={`border-t border-line/20 transition-colors ${onRowClick ? 'hover:bg-canvas cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand' : ''} ${striped && i % 2 === 1 ? 'bg-canvas/60' : ''}`}>
                                 {columns.map(c => (
                                     <td key={c.key} className={`px-5 py-3 ${c.className || ''}`}>{c.render(row)}</td>
                                 ))}
@@ -116,14 +129,16 @@ export function DataTable<T>({
                 </p>
                 {pageCount > 1 && (
                     <div className="flex items-center gap-1.5">
-                        <button onClick={() => setPage(p => Math.max(0, p - 1))} disabled={safePage === 0}
-                            className="px-2.5 py-1.5 rounded-lg border border-line text-xs font-bold text-ink-700 hover:border-brand/60 hover:text-brand-ink disabled:opacity-40 disabled:pointer-events-none transition-all">
-                            <span className="material-symbols-outlined" style={{ fontSize: 16 }}>chevron_left</span>
+                        <button type="button" onClick={() => setPage(p => Math.max(0, p - 1))} disabled={safePage === 0}
+                            aria-label="Página anterior"
+                            className="px-2.5 py-1.5 rounded-lg border border-line text-xs font-bold text-ink-700 hover:border-brand/60 hover:text-brand-ink disabled:opacity-40 disabled:pointer-events-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                            <span className="material-symbols-outlined" style={{ fontSize: 16 }} aria-hidden="true">chevron_left</span>
                         </button>
-                        <span className="text-xs font-bold text-ink-700 px-1">Pág. {safePage + 1} / {pageCount}</span>
-                        <button onClick={() => setPage(p => Math.min(pageCount - 1, p + 1))} disabled={safePage >= pageCount - 1}
-                            className="px-2.5 py-1.5 rounded-lg border border-line text-xs font-bold text-ink-700 hover:border-brand/60 hover:text-brand-ink disabled:opacity-40 disabled:pointer-events-none transition-all">
-                            <span className="material-symbols-outlined" style={{ fontSize: 16 }}>chevron_right</span>
+                        <span className="text-xs font-bold text-ink-700 px-1" aria-live="polite">Pág. {safePage + 1} / {pageCount}</span>
+                        <button type="button" onClick={() => setPage(p => Math.min(pageCount - 1, p + 1))} disabled={safePage >= pageCount - 1}
+                            aria-label="Página siguiente"
+                            className="px-2.5 py-1.5 rounded-lg border border-line text-xs font-bold text-ink-700 hover:border-brand/60 hover:text-brand-ink disabled:opacity-40 disabled:pointer-events-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                            <span className="material-symbols-outlined" style={{ fontSize: 16 }} aria-hidden="true">chevron_right</span>
                         </button>
                     </div>
                 )}

@@ -37,16 +37,17 @@ export const LegalModals = () => {
               <div className="flex items-center justify-between px-5 py-4 border-b border-surface-2">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #003f87, #0066cc)' }}>
-                    <span className="material-symbols-outlined text-white" style={{ fontSize: 18 }}>gavel</span>
+                    <span className="material-symbols-outlined text-white" style={{ fontSize: 18 }} aria-hidden="true">gavel</span>
                   </div>
                   <h2 id="tos-modal-title" className="text-base font-extrabold text-ink">Términos de Servicio</h2>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setShowToSModal(false)}
                   aria-label="Cerrar"
-                  className="ui-btn w-11 h-11 rounded-lg flex items-center justify-center hover:bg-surface-3 transition-colors cursor-pointer bg-transparent border-none"
+                  className="ui-btn w-11 h-11 rounded-lg flex items-center justify-center hover:bg-surface-3 transition-colors cursor-pointer bg-transparent border-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 >
-                  <span className="material-symbols-outlined text-ink-500" style={{ fontSize: 20 }}>close</span>
+                  <span className="material-symbols-outlined text-ink-500" style={{ fontSize: 20 }} aria-hidden="true">close</span>
                 </button>
               </div>
 
@@ -155,8 +156,9 @@ export const LegalModals = () => {
               {/* Footer */}
               <div className="px-5 py-3.5 border-t border-surface-2 flex justify-end">
                 <button
+                  type="button"
                   onClick={() => setShowToSModal(false)}
-                  className="px-5 py-2 rounded-lg text-white text-sm font-bold cursor-pointer border-none transition-all duration-200 hover:shadow-lg"
+                  className="px-5 py-2 rounded-lg text-white text-sm font-bold cursor-pointer border-none transition-all duration-200 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
                   style={{ background: 'linear-gradient(135deg, #003f87, #0066cc)' }}
                 >
                   Entendido
@@ -197,16 +199,17 @@ export const LegalModals = () => {
               <div className="flex items-center justify-between px-5 py-4 border-b border-surface-2">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #003f87, #0066cc)' }}>
-                    <span className="material-symbols-outlined text-white" style={{ fontSize: 18 }}>security</span>
+                    <span className="material-symbols-outlined text-white" style={{ fontSize: 18 }} aria-hidden="true">security</span>
                   </div>
                   <h2 id="privacy-modal-title" className="text-base font-extrabold text-ink">Política de Privacidad</h2>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setShowPrivacyModal(false)}
                   aria-label="Cerrar"
-                  className="ui-btn w-11 h-11 rounded-lg flex items-center justify-center hover:bg-surface-3 transition-colors cursor-pointer bg-transparent border-none"
+                  className="ui-btn w-11 h-11 rounded-lg flex items-center justify-center hover:bg-surface-3 transition-colors cursor-pointer bg-transparent border-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 >
-                  <span className="material-symbols-outlined text-ink-500" style={{ fontSize: 20 }}>close</span>
+                  <span className="material-symbols-outlined text-ink-500" style={{ fontSize: 20 }} aria-hidden="true">close</span>
                 </button>
               </div>
 
@@ -264,8 +267,9 @@ export const LegalModals = () => {
               {/* Footer */}
               <div className="px-5 py-3.5 border-t border-surface-2 flex justify-end">
                 <button
+                  type="button"
                   onClick={() => setShowPrivacyModal(false)}
-                  className="px-5 py-2 rounded-lg text-white text-sm font-bold cursor-pointer border-none transition-all duration-200 hover:shadow-lg"
+                  className="px-5 py-2 rounded-lg text-white text-sm font-bold cursor-pointer border-none transition-all duration-200 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
                   style={{ background: 'linear-gradient(135deg, #003f87, #0066cc)' }}
                 >
                   Cerrar

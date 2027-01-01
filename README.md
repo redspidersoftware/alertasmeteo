@@ -28,7 +28,7 @@ La fuente de verdad del estado del proyecto es **[ROADMAP.md](ROADMAP.md)** (pen
 - ✈️ **Notificaciones multicanal** — email, push, Telegram y resumen diario.
 - 🛠️ **Panel de administración** (`/admin`) con tests del Worker, auditoría, gestión de CP y usuarios.
 - 🌐 **Interfaz en español** — la internacionalización completa está planificada en el roadmap.
-- ♿ **Accesibilidad y modo oscuro** — con auditoría WCAG completa pendiente en el roadmap.
+- ♿ **Accesibilidad y modo oscuro** — auditoría WCAG 2.1 AA (axe-core en tests, navegación por teclado, contraste y modo oscuro).
 
 ## Stack tecnológico
 

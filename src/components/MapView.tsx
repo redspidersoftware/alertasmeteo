@@ -244,11 +244,17 @@ const AlertMarkers = ({ points, onSelectAlert }: AlertMarkersProps) => {
             ? clusterIcon(severity, cluster.items.length)
             : pinIcon(severity, urgent);
 
+        const label = isCluster
+            ? `${cluster.items.length} alertas en esta zona`
+            : `${first.headline || first.event}${first.area ? ` · ${first.area}` : ''}`;
+
         return (
             <Marker
                 key={`${cluster.lat.toFixed(3)}-${cluster.lng.toFixed(3)}-${i}`}
                 position={[cluster.lat, cluster.lng]}
                 icon={icon}
+                title={label}
+                alt={label}
                 eventHandlers={{
                     click: () => {
                         if (isCluster) {
@@ -273,8 +279,8 @@ const StyledPopup = ({ alert, onSelectAlert }: { alert: WeatherAlert; onSelectAl
             <span
                 className="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider"
                 style={{
-                    backgroundColor: `var(--sev-${sev})`,
-                    color: sev === 'yellow' || sev === 'unknown' ? `var(--sev-${sev}-ink)` : '#fff',
+                    backgroundColor: `var(--sev-${sev}-tint)`,
+                    color: `var(--sev-${sev}-ink)`,
                 }}
             >
                 {severityLabel(alert.severity)}
@@ -295,7 +301,7 @@ const StyledPopup = ({ alert, onSelectAlert }: { alert: WeatherAlert; onSelectAl
             <button
                 type="button"
                 onClick={() => onSelectAlert?.(alert)}
-                className="w-full py-1.5 rounded-lg text-[11px] font-bold text-white transition-colors"
+                className="w-full py-1.5 rounded-lg text-[11px] font-bold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
                 style={{ backgroundColor: 'var(--brand)' }}
                 onMouseOver={(e) => (e.currentTarget.style.backgroundColor = 'var(--brand-soft)')}
                 onMouseOut={(e) => (e.currentTarget.style.backgroundColor = 'var(--brand)')}
@@ -345,7 +351,7 @@ export const MapView = ({ alerts, darkMode = false, onSelectAlert }: MapViewProp
     };
 
     return (
-        <div className="h-full w-full relative z-0">
+        <div role="region" aria-label="Mapa interactivo de alertas meteorológicas" className="h-full w-full relative z-0">
             <MapContainer
                 center={[40.0, -3.5]}
                 zoom={5}
@@ -408,6 +414,7 @@ export const MapView = ({ alerts, darkMode = false, onSelectAlert }: MapViewProp
 
             {hoveredAlert && (
                 <div
+                    aria-hidden="true"
                     className="fixed pointer-events-none z-[9999]"
                     style={{
                         left: mousePos.x + 20,

@@ -3,16 +3,16 @@
 > Documento vivo de **pendientes priorizados y deuda técnica**. Lo que ya está hecho se registra en [CHANGELOG.md](CHANGELOG.md).
 > Leyenda: `⬜ Pendiente` · `🔄 En curso` · `⏸️ Aplazado` · `P0` urgente · `P1` siguiente · `P2` medio plazo · `P3` largo plazo
 
-**Última revisión**: 2026-12-30 · **Versión**: 3.1.0 (`package.json`)
+**Última revisión**: 2027-01-01 · **Versión**: 3.1.0 (`package.json`)
 
 ## Estado actual
 
 | Señal | Valor |
 |---|---|
-| Tests | **204/204** en 27 archivos (Vitest) + **68/68** del Worker en 9 archivos |
-| Cobertura | **95,81 %** de líneas (`src/services` 99,48 %, `src/context` 88,17 %); umbral 60 % en CI |
+| Tests | **226/226** en 31 archivos (Vitest) + **68/68** del Worker en 9 archivos |
+| Cobertura | **95,80 %** de líneas (`src/services` 99,48 %, `src/context` 88,17 %); umbral 60 % en CI |
 | Lint / typecheck | **0 errores, 0 warnings** (frontend, Worker y Edge Functions) |
-| Build | Chunk principal **205 KB** (57 KB gzip); precache PWA 1,28 MB |
+| Build | Chunk principal **213 KB** (59 KB gzip); precache PWA 1,30 MB |
 | Auditoría de dependencias | Raíz (completa): **0** · Worker: **0** |
 | Base de datos | `supabase/migrations/` **0001–0004 ejecutados y verificados** en producción (2026-12-28) |
 | Producción | Frontend en Vercel (bundle `index-YWx91VdL.js`) · 6 Edge Functions desplegadas (2026-12-30) · Worker desplegado el 2026-12-30 (versión `d58dabc4-e733-4c38-8d83-4e539c9430c2`) · CI en verde (`1f22d01`) |
@@ -36,7 +36,6 @@ Sin pendientes abiertos.
 - ⬜ **Emails transaccionales**: bienvenida, resumen diario, alertas relevantes (base en `send-confirmation`).
 - ⬜ **Favoritos / alertas guardadas** por usuario.
 - ⬜ **Modo widget embebible** (iframe) para sitios de terceros.
-- ⬜ **Accesibilidad WCAG 2.1 AA**: auditoría completa con herramientas automáticas y revisión manual.
 - ⬜ **Tests E2E** (Playwright) de login, alertas, baja de cuenta y panel admin.
 - ⬜ **Tests de Edge Functions**: cubrir `_shared/` (CORS, token admin, errores, borrado de cuenta).
 - ⏸️ **Internacionalización completa**: claves de `LanguageProvider`, textos hardcodeados y tests de i18n (aplazado por decisión del usuario; hoy la UI está en español).

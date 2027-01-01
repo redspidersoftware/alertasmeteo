@@ -1,61 +1,69 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { MotionConfig, motion } from 'framer-motion';
 import { ArrowLeft, FileText, Globe } from 'lucide-react';
 
 export const EulaPage = () => {
     const [lang, setLang] = useState<'es' | 'en'>('es');
 
+    useEffect(() => {
+        document.documentElement.lang = lang;
+    }, [lang]);
+
     return (
-        <div className="min-h-screen flex flex-col selection:bg-blue-500/30">
-            {/* Header */}
-            <header className="sticky top-0 z-50 glass border-b border-white/5 px-4 sm:px-8 py-4 flex items-center justify-between">
-                <Link
-                    to="/"
-                    className="flex items-center gap-2 text-slate-300 hover:text-white transition-colors text-sm font-semibold group"
-                >
-                    <ArrowLeft size={18} className="group-hover:-translate-x-1 transition-transform" />
-                    {lang === 'es' ? 'Volver al inicio' : 'Back to home'}
-                </Link>
+        <MotionConfig reducedMotion="user">
+            <div className="min-h-screen flex flex-col bg-slate-950 text-slate-200 selection:bg-blue-500/30">
+                {/* Header */}
+                <header className="sticky top-0 z-50 glass border-b border-white/5 px-4 sm:px-8 py-4 flex items-center justify-between">
+                    <Link
+                        to="/"
+                        className="flex items-center gap-2 text-slate-300 hover:text-white transition-colors text-sm font-semibold group"
+                    >
+                        <ArrowLeft size={18} aria-hidden="true" className="group-hover:-translate-x-1 transition-transform" />
+                        {lang === 'es' ? 'Volver al inicio' : 'Back to home'}
+                    </Link>
 
-                <div className="flex items-center gap-2 text-white font-black tracking-tight">
-                    <FileText size={20} className="text-blue-400" />
-                    <span className="text-gradient">EULA</span>
-                </div>
+                    <div className="flex items-center gap-2 text-white font-black tracking-tight">
+                        <FileText size={20} aria-hidden="true" className="text-blue-400" />
+                        <span className="text-gradient">EULA</span>
+                    </div>
 
-                <button
-                    onClick={() => setLang(l => l === 'es' ? 'en' : 'es')}
-                    className="flex items-center gap-2 text-slate-300 hover:text-white transition-colors text-sm font-semibold bg-white/5 hover:bg-white/10 px-3 py-1.5 rounded-lg border border-white/10"
-                >
-                    <Globe size={14} />
-                    {lang === 'es' ? '🇬🇧 English' : '🇪🇸 Español'}
-                </button>
-            </header>
+                    <button
+                        type="button"
+                        onClick={() => setLang(l => l === 'es' ? 'en' : 'es')}
+                        aria-label={lang === 'es' ? '🇬🇧 English — cambiar idioma' : '🇪🇸 Español — cambiar idioma'}
+                        className="flex items-center gap-2 text-slate-300 hover:text-white transition-colors text-sm font-semibold bg-white/5 hover:bg-white/10 px-3 py-1.5 rounded-lg border border-white/10"
+                    >
+                        <Globe size={14} aria-hidden="true" />
+                        {lang === 'es' ? '🇬🇧 English' : '🇪🇸 Español'}
+                    </button>
+                </header>
 
-            <main className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 py-12">
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5 }}
-                >
-                    {lang === 'es' ? <EulaEs /> : <EulaEn />}
-                </motion.div>
-            </main>
+                <main className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 py-12">
+                    <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.5 }}
+                    >
+                        {lang === 'es' ? <EulaEs /> : <EulaEn />}
+                    </motion.div>
+                </main>
 
-            <footer className="py-8 glass border-t border-white/5 text-center text-slate-500 text-sm font-medium">
-                © {new Date().getFullYear()} — <span className="text-gradient font-bold">Alertas Meteo</span>
-            </footer>
-        </div>
+                <footer className="py-8 glass border-t border-white/5 text-center text-slate-400 text-sm font-medium">
+                    © {new Date().getFullYear()} — <span className="text-gradient font-bold">Alertas Meteo</span>
+                </footer>
+            </div>
+        </MotionConfig>
     );
 };
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
     <div className="mb-8">
         <h2 className="text-lg font-bold text-blue-400 mb-3 flex items-center gap-2">
-            <span className="w-1.5 h-5 bg-blue-500 rounded-full inline-block" />
+            <span aria-hidden="true" className="w-1.5 h-5 bg-blue-500 rounded-full inline-block" />
             {title}
         </h2>
-        <div className="text-slate-300 text-sm leading-relaxed space-y-2">{children}</div>
+        <div className="text-slate-200 text-sm leading-relaxed space-y-2">{children}</div>
     </div>
 );
 

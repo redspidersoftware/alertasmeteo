@@ -47,13 +47,14 @@ export const LoginScreen = () => {
                         Correo electrónico
                       </label>
                       <div className="relative group">
-                        <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-ink-500 group-focus-within:text-brand-ink transition-colors">
+                        <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-ink-500 group-focus-within:text-brand-ink transition-colors" aria-hidden="true">
                           mail
                         </span>
                         <input
-                          className="w-full pl-11 pr-4 py-3 bg-canvas border border-line rounded-lg text-sm text-ink focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-all"
+                          className="w-full pl-11 pr-4 py-3 bg-canvas border border-line rounded-lg text-sm text-ink focus:border-brand focus:ring-1 focus:ring-brand transition-all"
                           id="email"
                           type="email"
+                          autoComplete="email"
                           placeholder="ejemplo@correo.es"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
@@ -70,6 +71,8 @@ export const LoginScreen = () => {
                         </label>
                         <button
                           type="button"
+                          aria-expanded={showForgot}
+                          aria-controls="forgot-password-panel"
                           onClick={() => {
                             setShowForgot((v) => !v);
                             setAuthError(null);
@@ -77,18 +80,19 @@ export const LoginScreen = () => {
                             setForgotError(null);
                             if (!forgotEmail && email) setForgotEmail(email);
                           }}
-                          className="text-xs text-brand-ink hover:underline font-semibold transition-all bg-transparent border-none p-0 font-inherit cursor-pointer"
+                          className="text-xs text-brand-ink hover:underline font-semibold transition-all bg-transparent border-none p-0 font-inherit cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                         >
                           ¿Olvidaste tu contraseña?
                         </button>
                       </div>
                       <div className="relative group">
-                        <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-ink-500 group-focus-within:text-brand-ink transition-colors">
+                        <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-ink-500 group-focus-within:text-brand-ink transition-colors" aria-hidden="true">
                           lock
                         </span>
                         <input
-                          className="w-full pl-11 pr-11 py-3 bg-canvas border border-line rounded-lg text-sm text-ink focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-all"
+                          className="w-full pl-11 pr-11 py-3 bg-canvas border border-line rounded-lg text-sm text-ink focus:border-brand focus:ring-1 focus:ring-brand transition-all"
                           id="password"
+                          autoComplete="current-password"
                           type={showPassword ? 'text' : 'password'}
                           placeholder="••••••••"
                           value={password}
@@ -96,11 +100,14 @@ export const LoginScreen = () => {
                           required
                         />
                         <button
-                          className="absolute right-2 top-1/2 -translate-y-1/2 p-2.5 text-ink-500 hover:text-ink-700 transition-colors"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 p-2.5 rounded-lg text-ink-500 hover:text-ink-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                           type="button"
+                          aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                          aria-pressed={showPassword}
+                          aria-controls="password"
                           onClick={() => setShowPassword(!showPassword)}
                         >
-                          <span className="material-symbols-outlined">
+                          <span className="material-symbols-outlined" aria-hidden="true">
                             {showPassword ? 'visibility_off' : 'visibility'}
                           </span>
                         </button>
@@ -110,21 +117,22 @@ export const LoginScreen = () => {
                     {/* Forgot password panel */}
                     {showForgot && (
                       forgotState === 'sent' ? (
-                        <div role="status" className="bg-surface-2 border border-line p-3 rounded-lg flex items-start gap-2 text-ink-700 text-xs font-semibold">
-                          <span className="material-symbols-outlined text-sm flex-shrink-0 mt-0.5">mark_email_read</span>
+                        <div id="forgot-password-panel" role="status" className="bg-surface-2 border border-line p-3 rounded-lg flex items-start gap-2 text-ink-700 text-xs font-semibold">
+                          <span className="material-symbols-outlined text-sm flex-shrink-0 mt-0.5" aria-hidden="true">mark_email_read</span>
                           <p>
                             Si el correo existe, recibirás un enlace para restablecer tu contraseña. Revisa también la carpeta de spam.
                           </p>
                         </div>
                       ) : (
-                        <form onSubmit={handleForgotSubmit} className="flex flex-col gap-2 bg-surface-2 border border-line p-3 rounded-lg">
+                        <form id="forgot-password-panel" onSubmit={handleForgotSubmit} className="flex flex-col gap-2 bg-surface-2 border border-line p-3 rounded-lg">
                           <label className="text-xs font-semibold text-ink" htmlFor="forgot-email">
                             Te enviaremos un enlace de recuperación a tu correo
                           </label>
                           <input
-                            className="w-full px-3 py-2.5 bg-canvas border border-line rounded-lg text-sm text-ink focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-all"
+                            className="w-full px-3 py-2.5 bg-canvas border border-line rounded-lg text-sm text-ink focus:border-brand focus:ring-1 focus:ring-brand transition-all"
                             id="forgot-email"
                             type="email"
+                            autoComplete="email"
                             placeholder="ejemplo@correo.es"
                             value={forgotEmail}
                             onChange={(e) => setForgotEmail(e.target.value)}
@@ -137,10 +145,14 @@ export const LoginScreen = () => {
                             <button
                               type="submit"
                               disabled={forgotState === 'sending'}
-                              className="flex-1 py-2.5 bg-brand text-white text-xs font-bold rounded-lg hover:bg-brand-500 transition-all active:scale-[0.98] disabled:opacity-60 flex justify-center items-center gap-2"
+                              aria-busy={forgotState === 'sending'}
+                              className="flex-1 py-2.5 bg-brand text-white text-xs font-bold rounded-lg hover:bg-brand-500 transition-all active:scale-[0.98] disabled:opacity-60 flex justify-center items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
                             >
                               {forgotState === 'sending' ? (
-                                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                <>
+                                  <span aria-hidden="true" className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                  <span className="sr-only">Enviando enlace…</span>
+                                </>
                               ) : (
                                 'Enviar enlace'
                               )}
@@ -148,7 +160,7 @@ export const LoginScreen = () => {
                             <button
                               type="button"
                               onClick={() => { setShowForgot(false); setForgotState('idle'); setForgotError(null); }}
-                              className="py-2.5 px-3 text-xs font-bold text-ink-500 hover:text-ink-700 transition-colors"
+                              className="py-2.5 px-3 rounded-lg text-xs font-bold text-ink-500 hover:text-ink-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                             >
                               Cancelar
                             </button>
@@ -160,23 +172,27 @@ export const LoginScreen = () => {
                     {/* Error Alert */}
                     {authError && (
                       <div role="alert" className="bg-[var(--danger-tint)] border border-[rgb(var(--sev-red-rgb)/0.25)] p-3 rounded-lg flex items-start gap-2 text-[var(--danger-ink)] text-xs font-semibold">
-                        <span className="material-symbols-outlined text-sm flex-shrink-0 mt-0.5">error</span>
+                        <span className="material-symbols-outlined text-sm flex-shrink-0 mt-0.5" aria-hidden="true">error</span>
                         <p>{authError}</p>
                       </div>
                     )}
 
                     {/* Submit Button */}
                     <button
-                      className="w-full mt-2 py-3 bg-brand text-white font-bold text-sm rounded-lg shadow-sm hover:bg-brand-500 transition-all active:scale-[0.98] flex justify-center items-center gap-2"
+                      className="w-full mt-2 py-3 bg-brand text-white font-bold text-sm rounded-lg shadow-sm hover:bg-brand-500 transition-all active:scale-[0.98] flex justify-center items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
                       type="submit"
                       disabled={loading}
+                      aria-busy={loading}
                     >
                       {loading ? (
-                        <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        <>
+                          <span aria-hidden="true" className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                          <span className="sr-only">Iniciando sesión…</span>
+                        </>
                       ) : (
                         <>
                           <span>Iniciar Sesión</span>
-                          <span className="material-symbols-outlined">login</span>
+                          <span className="material-symbols-outlined" aria-hidden="true">login</span>
                         </>
                       )}
                     </button>
@@ -196,9 +212,9 @@ export const LoginScreen = () => {
                     onClick={handleGoogleLogin} 
                     disabled={loading}
                     type="button"
-                    className="w-full py-3 bg-canvas border border-line rounded-lg text-sm text-ink font-semibold flex items-center justify-center gap-3 hover:bg-surface-2 transition-all active:scale-[0.98] disabled:opacity-50"
+                    className="w-full py-3 bg-canvas border border-line rounded-lg text-sm text-ink font-semibold flex items-center justify-center gap-3 hover:bg-surface-2 transition-all active:scale-[0.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
                   >
-                    <svg height="18" viewBox="0 0 24 24" width="18">
+                    <svg height="18" viewBox="0 0 24 24" width="18" aria-hidden="true" focusable="false">
                       <path
                         d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
                         fill="#4285F4"
@@ -221,12 +237,12 @@ export const LoginScreen = () => {
 
                   <p className="text-center text-sm text-ink-700">
                     ¿No tienes una cuenta?{' '}
-                    <button
+                    <button type="button"
                       onClick={() => {
                         setAuthState('register');
                         setAuthError(null);
                       }}
-                      className="text-brand-ink font-bold hover:underline"
+                      className="text-brand-ink font-bold hover:underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                     >
                       Crear una cuenta nueva
                     </button>
@@ -236,16 +252,16 @@ export const LoginScreen = () => {
                 {/* Footer Links */}
                 <footer className="mt-4 flex flex-col items-center gap-2">
                   <div className="flex gap-4 flex-wrap justify-center text-xs">
-                    <button onClick={() => setShowToSModal(true)} className="text-ink-500 hover:text-ink-700 transition-colors cursor-pointer bg-transparent border-none p-0 font-inherit text-xs">
+                    <button type="button" onClick={() => setShowToSModal(true)} className="text-ink-500 hover:text-ink-700 transition-colors cursor-pointer bg-transparent border-none p-0 font-inherit text-xs rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
                       Términos de servicio
                     </button>
-                    <button onClick={() => setShowPrivacyModal(true)} className="text-ink-500 hover:text-ink-700 transition-colors cursor-pointer bg-transparent border-none p-0 font-inherit text-xs">
+                    <button type="button" onClick={() => setShowPrivacyModal(true)} className="text-ink-500 hover:text-ink-700 transition-colors cursor-pointer bg-transparent border-none p-0 font-inherit text-xs rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
                       Política de privacidad
                     </button>
-                    <button onClick={() => setShowSupportModal(true)} className="text-ink-500 hover:text-ink-700 transition-colors cursor-pointer bg-transparent border-none p-0 font-inherit text-xs">
+                    <button type="button" onClick={() => setShowSupportModal(true)} className="text-ink-500 hover:text-ink-700 transition-colors cursor-pointer bg-transparent border-none p-0 font-inherit text-xs rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
                       Soporte técnico
                     </button>
-                    <Link to="/eula" className="text-ink-500 hover:text-ink-700 transition-colors text-xs">
+                    <Link to="/eula" className="text-ink-500 hover:text-ink-700 transition-colors text-xs rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
                       EULA
                     </Link>
                   </div>

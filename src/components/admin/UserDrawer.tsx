@@ -39,19 +39,19 @@ export const UserDrawer = () => {
                         </div>
                         <div className="min-w-0 flex-1">
                             <p className="font-extrabold leading-tight truncate">{u.name || 'Sin nombre'}</p>
-                            <p className="text-xs text-white/75 truncate">{u.email}</p>
+                            <p className="text-xs text-white truncate">{u.email}</p>
                             <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                                <span className={`text-xs font-extrabold px-2 py-0.5 rounded-full ${u.isVerified ? 'bg-green-400/25 text-green-100' : 'bg-white/15 text-white/80'}`}>
+                                <span className={`text-xs font-extrabold px-2 py-0.5 rounded-full ${u.isVerified ? 'bg-green-800 text-white' : 'bg-white/15 text-white'}`}>
                                     {u.isVerified ? '✓ Verificado' : 'Sin verificar'}
                                 </span>
-                                <span className="text-xs font-extrabold px-2 py-0.5 rounded-full bg-white/15 text-white/80 font-mono">
+                                <span className="text-xs font-extrabold px-2 py-0.5 rounded-full bg-white/15 text-white font-mono">
                                     {u.postalCode || 'sin CP'}
                                 </span>
                             </div>
                         </div>
-                        <button onClick={() => setSelUser(null)} aria-label="Cerrar ficha"
-                            className="hover:bg-white/20 rounded-lg p-1 transition-colors flex-shrink-0">
-                            <span className="material-symbols-outlined" style={{ fontSize: 20 }}>close</span>
+                        <button type="button" onClick={() => setSelUser(null)} aria-label="Cerrar ficha"
+                            className="hover:bg-white/20 rounded-lg p-1 transition-colors flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                            <span className="material-symbols-outlined" style={{ fontSize: 20 }} aria-hidden="true">close</span>
                         </button>
                     </header>
 
@@ -70,9 +70,9 @@ export const UserDrawer = () => {
                                     Este usuario no tiene código postal: no recibe alertas por zona.
                                 </div>
                             ) : postal.length === 0 ? (
-                                <button onClick={() => void loadPostalCodes()} disabled={postalProgress.loading}
+                                <button type="button" onClick={() => void loadPostalCodes()} disabled={postalProgress.loading}
                                     className={`${BTN} h-10 px-4 bg-surface border border-line text-brand-ink hover:border-brand/50`}>
-                                    <span className="material-symbols-outlined" style={{ fontSize: 15 }}>download</span>
+                                    <span className="material-symbols-outlined" style={{ fontSize: 15 }} aria-hidden="true">download</span>
                                     {postalProgress.loading ? 'Descargando zonas…' : 'Cargar zonas AEMET para ver su zona'}
                                 </button>
                             ) : !zone ? (
@@ -82,7 +82,7 @@ export const UserDrawer = () => {
                             ) : (
                                 <div className="space-y-2">
                                     <div className="flex items-center gap-2 flex-wrap">
-                                        <span className="material-symbols-outlined text-brand-ink" style={{ fontSize: 15 }}>location_on</span>
+                                        <span className="material-symbols-outlined text-brand-ink" style={{ fontSize: 15 }} aria-hidden="true">location_on</span>
                                         <p className="text-xs font-extrabold text-ink">{zone}</p>
                                         <span className="text-[11px] text-ink-500">· {zoneAlerts.length} alerta{zoneAlerts.length === 1 ? '' : 's'} activa{zoneAlerts.length === 1 ? '' : 's'}</span>
                                     </div>
@@ -95,7 +95,7 @@ export const UserDrawer = () => {
                                         return (
                                             <div key={a.id} className="flex items-center gap-2.5 p-2.5 rounded-xl border border-line/30 bg-canvas">
                                                 <span className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: s.bg }}>
-                                                    <span className="material-symbols-outlined" style={{ fontSize: 15, color: s.fg }}>{s.icon}</span>
+                                                    <span className="material-symbols-outlined" style={{ fontSize: 15, color: s.fg }} aria-hidden="true">{s.icon}</span>
                                                 </span>
                                                 <div className="min-w-0 flex-1">
                                                     <p className="text-xs font-bold text-ink truncate">{a.event}</p>
@@ -141,7 +141,7 @@ export const UserDrawer = () => {
                                         return (
                                             <div key={l.id} className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-canvas border border-line/25">
                                                 <span className="w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0" style={{ background: c.bg }}>
-                                                    <span className="material-symbols-outlined" style={{ fontSize: 13, color: c.fg }}>{c.icon}</span>
+                                                    <span className="material-symbols-outlined" style={{ fontSize: 13, color: c.fg }} aria-hidden="true">{c.icon}</span>
                                                 </span>
                                                 <p className="text-xs font-semibold text-ink-700 truncate flex-1">{c.label}{l.alert_id ? ` · ${l.alert_id.slice(0, 18)}` : ''}</p>
                                                 <span className="text-[11px] text-ink-500 flex-shrink-0">{rel(l.created_at)}</span>
@@ -155,42 +155,42 @@ export const UserDrawer = () => {
 
                     <footer className="p-4 border-t border-line/30 flex-shrink-0 space-y-2.5">
                         <div className="grid grid-cols-2 gap-2.5">
-                            <button onClick={async () => {
+                            <button type="button" onClick={async () => {
                                 if (!targetId) return;
                                 await askThenRun(`Se enviará una alerta de prueba por email a ${u.email}. ¿Continuar?`,
                                     () => runTest(`u-mail-${u.id}`, '/test-email', { id: targetId, email: u.email }));
-                            }} disabled={!targetId || mailRes?.loading}
+                            }} disabled={!targetId || mailRes?.loading} aria-busy={mailRes?.loading}
                             title={targetId ? 'Envía una alerta activa por email a este usuario' : 'No hay alertas activas para probar'}
                             className={`${BTN} h-10 bg-channel-email text-white hover:brightness-110`}>
                                 {mailRes?.loading
-                                    ? <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />Enviando…</span>
-                                    : <><span className="material-symbols-outlined" style={{ fontSize: 15 }}>mail</span>Email de prueba</>}
+                                    ? <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />Enviando…</span>
+                                    : <><span className="material-symbols-outlined" style={{ fontSize: 15 }} aria-hidden="true">mail</span>Email de prueba</>}
                             </button>
-                            <button onClick={async () => {
+                            <button type="button" onClick={async () => {
                                 if (!targetId) return;
                                 await askThenRun(`Se enviará una notificación push de prueba a ${u.email}. ¿Continuar?`,
                                     () => runTest(`u-push-${u.id}`, '/test-push-notification', { userId: u.id, alertId: targetId }));
-                            }} disabled={!targetId || pushRes?.loading}
+                            }} disabled={!targetId || pushRes?.loading} aria-busy={pushRes?.loading}
                             title={targetId ? 'Envía una alerta activa por push a este usuario' : 'No hay alertas activas para probar'}
                             className={`${BTN} h-10 bg-channel-push text-white hover:brightness-110`}>
                                 {pushRes?.loading
-                                    ? <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />Enviando…</span>
-                                    : <><span className="material-symbols-outlined" style={{ fontSize: 15 }}>notifications_active</span>Push de prueba</>}
+                                    ? <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />Enviando…</span>
+                                    : <><span className="material-symbols-outlined" style={{ fontSize: 15 }} aria-hidden="true">notifications_active</span>Push de prueba</>}
                             </button>
                         </div>
                         {mailRes && !mailRes.loading && (
-                            <p className={`text-[11px] font-semibold px-3 py-2 rounded-xl border break-words ${mailRes.ok ? 'bg-[var(--ok-tint)] text-[var(--ok-ink)] border-[var(--ok-border)]' : 'bg-[var(--err-tint)] text-[var(--err-ink)] border-[var(--err-border)]'}`}>
+                            <p role={mailRes.ok ? 'status' : 'alert'} className={`text-[11px] font-semibold px-3 py-2 rounded-xl border break-words ${mailRes.ok ? 'bg-[var(--ok-tint)] text-[var(--ok-ink)] border-[var(--ok-border)]' : 'bg-[var(--err-tint)] text-[var(--err-ink)] border-[var(--err-border)]'}`}>
                                 <span className="font-bold">Email: </span>{mailRes.msg.replace(/\s+/g, ' ').slice(0, 200)}
                             </p>
                         )}
                         {pushRes && !pushRes.loading && (
-                            <p className={`text-[11px] font-semibold px-3 py-2 rounded-xl border break-words ${pushRes.ok ? 'bg-[var(--ok-tint)] text-[var(--ok-ink)] border-[var(--ok-border)]' : 'bg-[var(--err-tint)] text-[var(--err-ink)] border-[var(--err-border)]'}`}>
+                            <p role={pushRes.ok ? 'status' : 'alert'} className={`text-[11px] font-semibold px-3 py-2 rounded-xl border break-words ${pushRes.ok ? 'bg-[var(--ok-tint)] text-[var(--ok-ink)] border-[var(--ok-border)]' : 'bg-[var(--err-tint)] text-[var(--err-ink)] border-[var(--err-border)]'}`}>
                                 <span className="font-bold">Push: </span>{pushRes.msg.replace(/\s+/g, ' ').slice(0, 200)}
                             </p>
                         )}
-                        <button onClick={() => handleDeleteUser(u)}
+                        <button type="button" onClick={() => handleDeleteUser(u)}
                             className={`${BTN} h-10 w-full bg-[var(--err-tint)] border border-[var(--err-border)] text-[var(--err-ink)] hover:brightness-95 dark:hover:brightness-125`}>
-                            <span className="material-symbols-outlined" style={{ fontSize: 15 }}>delete</span>Eliminar usuario
+                            <span className="material-symbols-outlined" style={{ fontSize: 15 }} aria-hidden="true">delete</span>Eliminar usuario
                         </button>
                     </footer>
                 </motion.aside>

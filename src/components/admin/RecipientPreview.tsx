@@ -73,8 +73,8 @@ export const RecipientPreview = ({ alert, postal, users, loadingPostal, onMapCp 
 
     if (postal.length === 0) {
         return (
-            <div className="p-4 rounded-xl bg-[var(--warn-tint)] border border-[var(--warn-border)] text-xs text-[var(--warn-ink)] flex items-center gap-2">
-                <span className="material-symbols-outlined" style={{ fontSize: 16 }}>hourglass_empty</span>
+            <div role="status" className="p-4 rounded-xl bg-[var(--warn-tint)] border border-[var(--warn-border)] text-xs text-[var(--warn-ink)] flex items-center gap-2">
+                <span className="material-symbols-outlined" style={{ fontSize: 16 }} aria-hidden="true">hourglass_empty</span>
                 {loadingPostal ? 'Cargando la base de códigos postales…' : 'Carga la base de códigos postales para ver los destinatarios.'}
             </div>
         );
@@ -102,14 +102,14 @@ export const RecipientPreview = ({ alert, postal, users, loadingPostal, onMapCp 
             {uncovered.length > 0 && (
                 <div className="p-3.5 rounded-xl bg-[var(--err-tint)] border border-[var(--err-border)]">
                     <p className="text-xs font-extrabold text-[var(--err-ink)] flex items-center gap-1.5">
-                        <span className="material-symbols-outlined" style={{ fontSize: 16 }}>error</span>
+                        <span className="material-symbols-outlined" style={{ fontSize: 16 }} aria-hidden="true">error</span>
                         {uncovered.length} zona{uncovered.length > 1 ? 's' : ''} sin ningún código postal
                     </p>
                     <p className="text-[11px] text-[var(--err-ink)] mt-1">Nadie recibiría esta alerta en: {uncovered.map(g => g.zoneLabel).join(' · ')}</p>
                     {onMapCp && (
-                        <button onClick={() => onMapCp(uncovered[0]?.zoneLabel ?? '')}
-                            className={`${'inline-flex items-center gap-1.5 mt-2 px-3 py-1.5 rounded-xl text-xs font-bold bg-surface border border-[var(--err-border)] text-[var(--err-ink)] hover:brightness-95 dark:hover:brightness-125 transition-all active:scale-[.97]'}`}>
-                            <span className="material-symbols-outlined" style={{ fontSize: 14 }}>add_location</span>Mapear zona
+                        <button type="button" onClick={() => onMapCp(uncovered[0]?.zoneLabel ?? '')}
+                            className={`${'inline-flex items-center gap-1.5 mt-2 px-3 py-1.5 rounded-xl text-xs font-bold bg-surface border border-[var(--err-border)] text-[var(--err-ink)] hover:brightness-95 dark:hover:brightness-125 transition-all active:scale-[.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand'}`}>
+                            <span className="material-symbols-outlined" style={{ fontSize: 14 }} aria-hidden="true">add_location</span>Mapear zona
                         </button>
                     )}
                 </div>
@@ -121,7 +121,7 @@ export const RecipientPreview = ({ alert, postal, users, loadingPostal, onMapCp 
                     <div key={g.zone} className="p-3 rounded-xl border border-line/30 bg-canvas">
                         <div className="flex items-center gap-2 flex-wrap">
                             <span className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: s.bg }}>
-                                <span className="material-symbols-outlined" style={{ fontSize: 15, color: s.fg }}>{s.icon}</span>
+                                <span className="material-symbols-outlined" style={{ fontSize: 15, color: s.fg }} aria-hidden="true">{s.icon}</span>
                             </span>
                             <p className="text-xs font-extrabold text-ink flex-1 min-w-0 truncate">{g.zoneLabel}</p>
                             <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${g.cps.length === 0 ? 'bg-[var(--err-tint)] text-[var(--err-ink)]' : 'bg-surface-2 text-ink-700'}`}>

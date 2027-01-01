@@ -47,43 +47,43 @@ export const UsuariosTab = () => {
                     <Card icon="person_search" title="Usuarios registrados" sub="Busca por nombre, email o código postal · pulsa una fila para ver la ficha" pad={false}
                         action={
                             <div className="flex gap-2">
-                                <button onClick={() => loadUsers(true)} disabled={usersLoading} className={`${BTN} px-3 py-2 bg-surface-3 text-ink-700 hover:bg-surface-2`}>
-                                    <span className="material-symbols-outlined" style={{ fontSize: 15 }}>refresh</span>Recargar
+                                <button type="button" onClick={() => loadUsers(true)} disabled={usersLoading} aria-busy={usersLoading} className={`${BTN} px-3 py-2 bg-surface-3 text-ink-700 hover:bg-surface-2`}>
+                                    <span className="material-symbols-outlined" style={{ fontSize: 15 }} aria-hidden="true">refresh</span>Recargar
                                 </button>
-                                <button onClick={exportUsersCsv} disabled={filteredUsers.length === 0}
-                                    className={`${BTN} px-3.5 py-2 bg-[var(--ok)] text-white shadow hover:brightness-110`}>
-                                    <span className="material-symbols-outlined" style={{ fontSize: 15 }}>download</span>CSV
+                                <button type="button" onClick={exportUsersCsv} disabled={filteredUsers.length === 0}
+                                    className={`${BTN} px-3.5 py-2 bg-[var(--ok-solid)] text-white shadow hover:brightness-110`}>
+                                    <span className="material-symbols-outlined" style={{ fontSize: 15 }} aria-hidden="true">download</span>CSV
                                 </button>
                             </div>
                         }>
                         <div className="flex flex-col gap-3 p-4 border-b border-line/30">
-                            <SearchBox value={search} onChange={setSearch} placeholder="Buscar por nombre, email o código postal..." />
+                            <SearchBox value={search} onChange={setSearch} label="Buscar usuarios" placeholder="Buscar por nombre, email o código postal..." />
                             <div className="flex items-center gap-2 flex-wrap">
                                 {([
                                     ['all', 'Todos'], ['verified', 'Verificados'], ['unverified', 'Sin verificar'],
                                     ['withcp', 'Con CP'], ['nocp', 'Sin CP'],
                                 ] as const).map(([id, label]) => (
-                                    <button key={id} onClick={() => setUserFilter(id)} className={chipCls(userFilter === id)}>
+                                    <button type="button" key={id} onClick={() => setUserFilter(id)} aria-pressed={userFilter === id} className={chipCls(userFilter === id)}>
                                         {label} <span className={userFilter === id ? 'text-white/70' : 'text-ink-500'}>({counts[id]})</span>
                                     </button>
                                 ))}
                                 {provinceOptions.length > 0 ? (
-                                    <select value={userProv} onChange={e => setUserProv(e.target.value)}
-                                        className="h-8 pl-2.5 pr-8 rounded-full border border-line bg-surface text-xs font-bold text-ink-700 outline-none focus:border-brand cursor-pointer">
+                                    <select value={userProv} onChange={e => setUserProv(e.target.value)} aria-label="Filtrar por provincia"
+                                        className="h-8 pl-2.5 pr-8 rounded-full border border-line bg-surface text-xs font-bold text-ink-700 outline-none focus:border-brand focus:ring-2 focus:ring-brand cursor-pointer">
                                         <option value="">Provincia (todas)</option>
                                         {provinceOptions.map(([pref, name]) => <option key={pref} value={pref}>{name}</option>)}
                                     </select>
                                 ) : (
-                                    <button onClick={() => void loadPostalCodes()} disabled={postalProgress.loading}
-                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-dashed transition-all ${postalProgress.loading
+                                    <button type="button" onClick={() => void loadPostalCodes()} disabled={postalProgress.loading} aria-busy={postalProgress.loading}
+                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-dashed transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60 ${postalProgress.loading
                                             ? 'text-ink-500 border-line cursor-wait'
                                             : 'text-brand-ink border-brand/50 hover:bg-brand/5'}`}>
-                                        <span className="material-symbols-outlined" style={{ fontSize: 13 }}>download</span>
+                                        <span className={`material-symbols-outlined ${postalProgress.loading ? 'animate-spin' : ''}`} style={{ fontSize: 13 }} aria-hidden="true">{postalProgress.loading ? 'progress_activity' : 'download'}</span>
                                         {postalProgress.loading ? `Cargando CP ${postalProgress.done}/${TOTAL_POSTAL_PAGES}…` : 'Cargar provincias'}
                                     </button>
                                 )}
                                 {hasFilters && (
-                                    <button onClick={() => { setSearch(''); setUserFilter('all'); setUserProv(''); }}
+                                    <button type="button" onClick={() => { setSearch(''); setUserFilter('all'); setUserProv(''); }}
                                         className="px-3 py-1.5 rounded-full text-xs font-bold text-[var(--err-ink)] bg-[var(--err-tint)] border border-[var(--err-border)] hover:brightness-95 dark:hover:brightness-125 transition-all">
                                         Limpiar filtros
                                     </button>
@@ -91,8 +91,8 @@ export const UsuariosTab = () => {
                             </div>
                         </div>
                         {usersError && (
-                            <div className="mx-4 mt-4 bg-[var(--err-tint)] border border-[var(--err-border)] rounded-xl px-4 py-3 flex items-center gap-2">
-                                <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 17 }}>error</span>
+                            <div role="alert" className="mx-4 mt-4 bg-[var(--err-tint)] border border-[var(--err-border)] rounded-xl px-4 py-3 flex items-center gap-2">
+                                <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 17 }} aria-hidden="true">error</span>
                                 <p className="text-xs text-[var(--err-ink)]">{usersError}</p>
                             </div>
                         )}
@@ -110,7 +110,7 @@ export const UsuariosTab = () => {
                                                 <div className="min-w-0">
                                                     <div className="flex items-center gap-1.5">
                                                         <p className="font-bold truncate max-w-[180px]">{u.name || '—'}</p>
-                                                        {u.isVerified && <span className="material-symbols-outlined text-[var(--ok-ink)] flex-shrink-0" style={{ fontSize: 14 }} title="Verificado">verified</span>}
+                                                        {u.isVerified && <><span className="material-symbols-outlined text-[var(--ok-ink)] flex-shrink-0" style={{ fontSize: 14 }} title="Verificado" aria-hidden="true">verified</span><span className="sr-only">Verificado</span></>}
                                                     </div>
                                                     <p className="text-xs text-ink-500 truncate max-w-[180px]">{u.email}</p>
                                                 </div>
@@ -135,9 +135,9 @@ export const UsuariosTab = () => {
                                     {
                                         key: 'acciones', label: 'Acciones', className: 'text-right',
                                         render: u => (
-                                            <button onClick={e => { e.stopPropagation(); handleDeleteUser(u); }}
+                                            <button type="button" onClick={e => { e.stopPropagation(); handleDeleteUser(u); }} aria-label={`Eliminar usuario ${u.email}`}
                                                 className={`${BTN} px-3 py-1.5 bg-[var(--err-tint)] hover:brightness-95 dark:hover:brightness-125 text-[var(--err-ink)] ml-auto`}>
-                                                <span className="material-symbols-outlined" style={{ fontSize: 14 }}>delete</span><span className="hidden sm:inline">Eliminar</span>
+                                                <span className="material-symbols-outlined" style={{ fontSize: 14 }} aria-hidden="true">delete</span><span className="hidden sm:inline">Eliminar</span>
                                             </button>
                                         ),
                                     },

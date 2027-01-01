@@ -20,7 +20,7 @@ export const HealthBadge = ({ state, text }: { state: HealthState; text?: string
     return (
         <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wide"
             style={{ background: m.bg, color: m.fg }} role="status">
-            <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: m.dot, boxShadow: state === 'down' ? `0 0 0 3px ${m.dot}30` : 'none' }} />
+            <span aria-hidden="true" className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: m.dot, boxShadow: state === 'down' ? `0 0 0 3px ${m.dot}30` : 'none' }} />
             {text || m.label}
         </span>
     );
@@ -121,7 +121,7 @@ export const DonutChart = ({ slices, size = 132, thickness = 18, centerLabel, ce
     return (
         <div className="flex items-center gap-4">
             <div className="relative flex-shrink-0" style={{ width: size, height: size }}>
-                <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} role="img" aria-label="Distribución por severidad">
+                <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} aria-hidden="true" focusable="false">
                     <g transform={`rotate(-90 ${size / 2} ${size / 2})`}>
                         {segs.map(s => (
                             <circle key={s.label} cx={size / 2} cy={size / 2} r={r} fill="none"
@@ -141,7 +141,7 @@ export const DonutChart = ({ slices, size = 132, thickness = 18, centerLabel, ce
             <ul className="flex flex-col gap-1.5 min-w-0">
                 {slices.map(s => (
                     <li key={s.label} className="flex items-center gap-2 text-xs min-w-0">
-                        <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: s.color }} />
+                        <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: s.color }} />
                         <span className="font-semibold text-ink-700 truncate">{s.label}</span>
                         <span className="font-extrabold text-ink ml-auto pl-2">{s.value}</span>
                         <span className="text-ink-500 w-10 text-right">{total ? Math.round((s.value / total) * 100) : 0}%</span>

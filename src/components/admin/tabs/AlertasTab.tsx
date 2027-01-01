@@ -16,27 +16,27 @@ export const AlertasTab = () => {
             <div className="space-y-5">
                 <Card icon="filter_alt" title="Filtros" sub="Busca por zona o tipo de fenómeno (búsqueda parcial)">
                     <div className="grid sm:grid-cols-2 xl:grid-cols-5 gap-3 items-end">
-                        <Field label="Severidad">
-                            <select value={wForm.severity} onChange={e => setWForm(f => ({ ...f, severity: e.target.value }))} className={inputCls}>
+                        <Field label="Severidad" htmlFor="alert-severity">
+                            <select id="alert-severity" value={wForm.severity} onChange={e => setWForm(f => ({ ...f, severity: e.target.value }))} className={inputCls}>
                                 <option value="">Todas</option><option value="Extreme">Extrema</option><option value="Severe">Severa</option>
                                 <option value="Moderate">Moderada</option><option value="Minor">Leve</option>
                             </select>
                         </Field>
-                        <Field label="Estado">
-                            <select value={wForm.active} onChange={e => setWForm(f => ({ ...f, active: e.target.value }))} className={inputCls}>
+                        <Field label="Estado" htmlFor="alert-active">
+                            <select id="alert-active" value={wForm.active} onChange={e => setWForm(f => ({ ...f, active: e.target.value }))} className={inputCls}>
                                 <option value="true">Activas</option><option value="false">Archivadas</option>
                             </select>
                         </Field>
-                        <Field label="Zona">
-                            <input type="text" value={wForm.area} onChange={e => setWForm(f => ({ ...f, area: e.target.value }))}
+                        <Field label="Zona" htmlFor="alert-zone">
+                            <input id="alert-zone" type="text" value={wForm.area} onChange={e => setWForm(f => ({ ...f, area: e.target.value }))}
                                 placeholder="Ej: costa, A Mariña..." className={inputCls} />
                         </Field>
-                        <Field label="Máx. resultados">
-                            <input type="number" min={1} max={500} value={wForm.limit} onChange={e => setWForm(f => ({ ...f, limit: e.target.value }))} className={inputCls} />
+                        <Field label="Máx. resultados" htmlFor="alert-limit">
+                            <input id="alert-limit" type="number" min={1} max={500} value={wForm.limit} onChange={e => setWForm(f => ({ ...f, limit: e.target.value }))} className={inputCls} />
                         </Field>
-                        <button onClick={() => loadWeather(true, wForm)} disabled={alertsLoading}
+                        <button type="button" onClick={() => loadWeather(true, wForm)} disabled={alertsLoading} aria-busy={alertsLoading}
                             className={`${BTN} h-11 px-5 bg-brand text-white shadow hover:brightness-110`}>
-                            {alertsLoading ? 'Buscando...' : <><span className="material-symbols-outlined" style={{ fontSize: 16 }}>search</span>Buscar</>}
+                            {alertsLoading ? 'Buscando...' : <><span className="material-symbols-outlined" style={{ fontSize: 16 }} aria-hidden="true">search</span>Buscar</>}
                         </button>
                     </div>
                 </Card>
@@ -51,14 +51,14 @@ export const AlertasTab = () => {
 
                 <Card icon="warning" title="Alertas meteorológicas" sub={`${alertList.length} de ${alerts.length} resultados · pulsa una fila para desplegar`} pad={false}>
                     <div className="p-4 border-b border-line/30">
-                        <SearchBox value={alertQuery} onChange={v => { setAlertQuery(v); setAlertLimit(20); }}
+                        <SearchBox value={alertQuery} onChange={v => { setAlertQuery(v); setAlertLimit(20); }} label="Buscar alertas"
                             placeholder="Buscar por título, zona o ID..." />
                     </div>
                     {weatherError && (
-                        <div className="mx-4 mt-4 bg-[var(--err-tint)] border border-[var(--err-border)] rounded-xl px-4 py-3 flex items-center gap-2">
-                            <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 17 }}>error</span>
+                        <div role="alert" className="mx-4 mt-4 bg-[var(--err-tint)] border border-[var(--err-border)] rounded-xl px-4 py-3 flex items-center gap-2">
+                            <span className="material-symbols-outlined text-[var(--err-ink)]" style={{ fontSize: 17 }} aria-hidden="true">error</span>
                             <p className="text-xs text-[var(--err-ink)] flex-1">No se pudieron cargar las alertas: {weatherError}</p>
-                            <button onClick={() => loadWeather(true, wForm)} disabled={alertsLoading}
+                            <button type="button" onClick={() => loadWeather(true, wForm)} disabled={alertsLoading} aria-busy={alertsLoading}
                                 className={`${BTN} px-3 py-1.5 bg-surface border border-line text-ink-700 hover:border-brand/60`}>
                                 {alertsLoading ? 'Reintentando…' : 'Reintentar'}
                             </button>
@@ -75,10 +75,11 @@ export const AlertasTab = () => {
                                 const open = openAlert === a.id;
                                 return (
                                     <div key={a.id}>
-                                        <button onClick={() => setOpenAlert(open ? null : a.id)}
-                                            className="w-full text-left px-5 py-3.5 flex items-center gap-3 hover:bg-canvas transition-colors">
+                                        <button type="button" onClick={() => setOpenAlert(open ? null : a.id)}
+                                            aria-expanded={open} aria-controls={`alert-detail-${a.id}`}
+                                            className="w-full text-left px-5 py-3.5 flex items-center gap-3 hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand">
                                             <span className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: s.bg }}>
-                                                <span className="material-symbols-outlined" style={{ fontSize: 19, color: s.fg }}>{s.icon}</span>
+                                                <span className="material-symbols-outlined" style={{ fontSize: 19, color: s.fg }} aria-hidden="true">{s.icon}</span>
                                             </span>
                                             <div className="min-w-0 flex-1">
                                                 <div className="flex items-center gap-2 flex-wrap">
@@ -88,14 +89,14 @@ export const AlertasTab = () => {
                                                 <p className="text-xs text-ink-500 truncate">{a.area_desc || 'España'}</p>
                                             </div>
                                             <div className="text-right flex-shrink-0 hidden sm:block">
-                                                <p className={`text-xs font-bold ${expiresSoon(a.expires) ? 'text-[var(--warn-ink)]' : 'text-ink-500'}`}>{expiresSoon(a.expires) ? '⚡ ' : ''}Expira {fmtDT(a.expires)}</p>
+                                                <p className={`text-xs font-bold ${expiresSoon(a.expires) ? 'text-[var(--warn-ink)]' : 'text-ink-500'}`}>{expiresSoon(a.expires) ? <span aria-hidden="true">⚡ </span> : null}Expira {fmtDT(a.expires)}</p>
                                                 <p className="text-[11px] text-ink-500">Recibida {rel(a.created_at)}</p>
                                             </div>
-                                            <span className="material-symbols-outlined text-ink-500 transition-transform" style={{ fontSize: 20, transform: open ? 'rotate(180deg)' : 'none' }}>expand_more</span>
+                                            <span className="material-symbols-outlined text-ink-500 transition-transform" style={{ fontSize: 20, transform: open ? 'rotate(180deg)' : 'none' }} aria-hidden="true">expand_more</span>
                                         </button>
                                         <AnimatePresence initial={false}>
                                             {open && (
-                                                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+                                                <motion.div id={`alert-detail-${a.id}`} role="region" aria-label={`Detalle de ${a.event}`} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
                                                     transition={{ duration: .22 }} className="overflow-hidden bg-canvas">
                                                     <div className="px-5 py-4 grid md:grid-cols-2 gap-4 border-t border-line/30">
                                                         <div>
@@ -112,13 +113,13 @@ export const AlertasTab = () => {
                                                             <span className="font-mono"><strong className="font-sans text-ink-700">ID:</strong> {a.aemet_id || a.id}</span>
                                                         </div>
                                                         <div className="md:col-span-2">
-                                                            <button onClick={() => {
+                                                            <button type="button" onClick={() => {
                                                                 if (postal.length === 0 && !postalProgress.loading) void loadPostalCodes();
                                                                 if (users.length === 0 && !usersLoading) void loadUsers();
                                                                 setPreviewAlert(a);
                                                             }}
                                                                 className={`${BTN} px-3.5 py-2 bg-brand text-white shadow hover:brightness-110`}>
-                                                                <span className="material-symbols-outlined" style={{ fontSize: 15 }}>groups</span>Ver quién la recibe
+                                                                <span className="material-symbols-outlined" style={{ fontSize: 15 }} aria-hidden="true">groups</span>Ver quién la recibe
                                                             </button>
                                                         </div>
                                                     </div>
@@ -135,9 +136,9 @@ export const AlertasTab = () => {
                             <p className="text-xs text-ink-500">
                                 Mostrando {shown.length} de {alertList.length} alertas
                             </p>
-                            <button onClick={() => setAlertLimit(l => l + 20)}
+                            <button type="button" onClick={() => setAlertLimit(l => l + 20)}
                                 className={`${BTN} px-4 py-2 bg-surface-3 text-ink-700 hover:bg-surface-2`}>
-                                <span className="material-symbols-outlined" style={{ fontSize: 15 }}>expand_more</span>
+                                <span className="material-symbols-outlined" style={{ fontSize: 15 }} aria-hidden="true">expand_more</span>
                                 Mostrar 20 más
                             </button>
                         </div>

@@ -44,39 +44,34 @@ function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
-      <Suspense fallback={<RouteFallback />}>
-        <Routes>
-          <Route
-            path="/eula"
-            element={
-              <LanguageProvider>
-                <EulaPage />
-              </LanguageProvider>
-            }
-          />
-          <Route
-            path="/unsubscribe"
-            element={
-              <LanguageProvider>
-                <UnsubscribePage />
-              </LanguageProvider>
-            }
-          />
-          <Route
-            path="/admin"
-            element={
-              <MotionConfig reducedMotion="user">
-                <AdminPage />
-              </MotionConfig>
-            }
-          />
-          <Route path="/" element={<Home />} />
-          {/* Deep-link del OAuth de Google (AuthContext usa /nueva como redirectTo) */}
-          <Route path="/nueva" element={<Home />} />
-          {/* Cualquier otra URL → home (antes mostraba la home sin redirigir) */}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
+      <MotionConfig reducedMotion="user">
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route
+              path="/eula"
+              element={
+                <LanguageProvider>
+                  <EulaPage />
+                </LanguageProvider>
+              }
+            />
+            <Route
+              path="/unsubscribe"
+              element={
+                <LanguageProvider>
+                  <UnsubscribePage />
+                </LanguageProvider>
+              }
+            />
+            <Route path="/admin" element={<AdminPage />} />
+            <Route path="/" element={<Home />} />
+            {/* Deep-link del OAuth de Google (AuthContext usa /nueva como redirectTo) */}
+            <Route path="/nueva" element={<Home />} />
+            {/* Cualquier otra URL → home (antes mostraba la home sin redirigir) */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </MotionConfig>
     </BrowserRouter>
   );
 }
